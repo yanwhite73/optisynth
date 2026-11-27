@@ -289,7 +289,8 @@ public:
                 // Requests 137 and 151: every Mala and Halo parameter has a knob, switch or lit button, inside the face, none overlapping.
                 std::vector<juce::Component*> parts;
                 if(test.isTape())parts={&test.freezeButton,&test.seedButton,&test.qualityButton,&test.assignButton};
-                else parts={&test.polyButton,&test.modelButton};
+                else if(test.isHalo())parts={&test.polyButton,&test.modelButton};
+                else parts={&test.cloudFreeze,&test.blendButton};
                 for(auto& k:test.knobs)if(k->isVisible())parts.push_back(k.get());
                 require(parts.size()==test.knobs.size(),"Every custom-face parameter has a control or button");
                 for(size_t i=0;i<parts.size();++i){

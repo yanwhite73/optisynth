@@ -3,6 +3,7 @@
 #include "../src/modular/player.h"
 #include "../src/modular/granular_tape.h"
 #include "../src/modular/physical_resonator.h"
+#include "../src/modular/texture_clouds.h"
 #include "../plugin/Source/TypingKeyboard.h"
 #include <ApplicationServices/ApplicationServices.h>
 #include <map>
@@ -25,6 +26,7 @@ Colour panelColour(const std::string& id) {
     if(id=="fx.prism_tank")return Colour(0xffabb8d7);
     if(id=="fx.granular_tape")return Colour(0xffdcdbd5);
     if(id=="resonator.physical")return Colour(0xffd3d7dc);   // Halo: brushed light grey
+    if(id=="fx.granular_texture")return Colour(0xffcfd2cc);   // Cumulus: warm light grey
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
     if(id=="modal.voice")return Colour(0xffdac9bd);
@@ -409,6 +411,13 @@ struct Jack : Button {
 // Request 137: Mala's readouts follow the hardware laws (pitch notches, attenurandomizer dead band).
 // face: the module card, where the attenurandomizers sit in their own row with short labels.
 inline void customiseControl(const std::string& type,Control& c,bool face){
+    if(type=="fx.granular_texture"){   // Cumulus (request 151): Clouds' quantised pitch law
+        if(c.param.id=="pitch")c.slider.textFromValueFunction=[](double v){const float st=textureCloudsPitch(float(v));
+            return (st>0?"+":"")+String(st,std::abs(st-std::round(st))<.05f?0:1)+" st";};
+        if(face&&c.param.id=="spread")c.label.setText("SPREAD",dontSendNotification);
+        c.slider.updateText();
+        return;
+    }
     if(type=="resonator.physical"){   // Halo (request 151): Rings' knob laws
         const auto& id=c.param.id;
         if(id=="frequency")c.slider.textFromValueFunction=[](double v){const int st=int(std::lround(physicalResonatorTranspose(float(v))));return (st>0?"+":"")+String(st)+" st";};
@@ -517,6 +526,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     float inputLight=0,lampState=-1;bool synthLight=false;
     // Request 151: Halo's polyphony and resonator buttons, each with its two-colour light.
     LitButton polyButton,modelButton;std::shared_ptr<Controls> haloControls;uint32_t modelDownAt=0;bool modelDown=false;
+    // Cumulus: lit Freeze, and the Blend button (press: CV target; hold 1 s: quality; hold 4 s: mode), as ui.cc.
+    LitButton cloudFreeze,blendButton;std::shared_ptr<Controls> cloudControls;uint32_t blendDownAt=0;bool blendDown=false;float cloudLevel=-1;
     Rectangle<int> content,waveArea;int dividerY=0,jackTop=headerHeight;
     const Faceplate* plate=nullptr;
     static constexpr int legendHeight=16;
@@ -537,14 +548,15 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         more.onClick=[this]{++subpage;resized();repaint();};
         presetButton.onClick=[this]{if(choosePreset)choosePreset();};section.onChange=[this]{subpage=0;resized();repaint();};
         presetName.setFont(font(12));presetName.setColour(Label::textColourId,ink);
-        setupTape();setupHalo();
+        setupTape();setupHalo();setupClouds();
     }
     ~ModulePanel() override {removeMouseListener(this);}
     bool isTape() const {return current=="fx.granular_tape";}
     bool isHalo() const {return current=="resonator.physical";}
-    bool hasCustomFace() const {return isTape()||isHalo();}
+    bool isClouds() const {return current=="fx.granular_texture";}
+    bool hasCustomFace() const {return isTape()||isHalo()||isClouds();}
     float tapeValue(const char* id) const {auto* c=control(id);return c?float(c->slider.getValue()):0.f;}
-    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();}
+    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();}
     void setupTape(){
         freezeButton.legend="FREEZE";seedButton.legend="SEED";qualityButton.legend="QUALITY";assignButton.legend="ASSIGN";
         qualityButton.diameter=assignButton.diameter=16;qualityButton.led=movementColour(1);
@@ -607,7 +619,58 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"CV amounts",{cell("fm_amt",S),cell("structure_amt",S),cell("brightness_amt",S),cell("damping_amt",S),cell("position_amt",S)}},
             {"Hidden functions",{toggle("string_synth")}}};
     }
-    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isHalo()?haloRows():tapeRows();}
+    void setupClouds(){
+        cloudFreeze.legend="FREEZE";blendButton.legend="BLEND";blendButton.diameter=16;
+        cloudFreeze.setTooltip("Freeze: stop recording into the buffer. A gate on the Freeze socket does the same.");
+        blendButton.setTooltip("Press: choose which Blend value the Blend CV moves. Hold 1 s: next quality. Hold 4 s: next playback mode.");
+        for(auto* b:{&cloudFreeze,&blendButton})addChildComponent(*b);
+        cloudFreeze.onClick=[this]{setTapeValue("freeze",tapeValue("freeze")>=.5f?0.f:1.f);};
+        blendButton.onStateChange=[this]{
+            const bool down=blendButton.isDown();if(down==blendDown)return;blendDown=down;
+            if(down){blendDownAt=Time::getMillisecondCounter();return;}
+            const auto held=Time::getMillisecondCounter()-blendDownAt;
+            if(held>=4000)setTapeValue("mode",float((int(std::lround(tapeValue("mode")))+1)%4));
+            else if(held>=1000)setTapeValue("quality",float((int(std::lround(tapeValue("quality")))+1)%4));
+            else setTapeValue("blend_target",float((int(std::lround(tapeValue("blend_target")))+1)%4));
+        };
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> cloudsRows() const {
+        const int L=knob*3/2,M=knob*23/20,S=std::max(28,knob*7/10);
+        auto cell=[&](const char* id,int d)->TapeItem{auto* c=control(id);return {c,std::max(c->textWidth()+8,d+12),d+Control::labelHeight+Control::valueHeight};};
+        auto lit=[&](const LitButton& b,int w,int lines)->TapeItem{return {const_cast<LitButton*>(&b),w,b.diameter+6+lines*Control::labelHeight};};
+        return {
+            {"",{lit(cloudFreeze,70,1),lit(blendButton,150,2)}},
+            {"",{cell("position",L),cell("size",L),cell("pitch",L)}},
+            {"",{cell("input_gain",S),cell("density",M),cell("texture",M)}},
+            {"Blend",{cell("dry_wet",S),cell("spread",S),cell("feedback",S),cell("reverb",S)}},
+            {"Hidden functions",{cell("quality",S),cell("mode",S)}}};
+    }
+    // ui.cc: the four LEDs follow the input level (the output when frozen); the last lights on clipping.
+    void tickClouds(){
+        if(!isClouds())return;
+        const auto meter=[&](int i){return cloudControls?cloudControls->meters[size_t(i)].load(std::memory_order_relaxed):0.f;};
+        static const char* targets[4]={"DRY/WET","SPREAD","FEEDBACK","REVERB"};
+        const String legend=String("BLEND CV: ")+targets[std::clamp(int(std::lround(tapeValue("blend_target"))),0,3)];
+        const float glow=meter(kCumulusFrozen);
+        const float level=meter(kCumulusLevel)+(meter(kCumulusClipping)>.5f?10.f:0.f);
+        if(blendButton.legend!=legend||std::abs(cloudFreeze.glow-glow)>.01f){blendButton.legend=legend;cloudFreeze.glow=glow;blendButton.repaint();cloudFreeze.repaint();}
+        if(std::abs(level-cloudLevel)>.01f){cloudLevel=level;repaint();}
+    }
+    void paintCloudLights(Graphics& g){
+        const auto a=cloudFreeze.getBounds(),b=blendButton.getBounds();
+        const float level=std::max(0.f,cloudLevel),y=float(a.getY()+10);
+        const bool clipping=cloudLevel>=10;
+        const float span=float(b.getX()-a.getRight());
+        for(int i=0;i<4;++i){
+            const float x=float(a.getRight())+span*(.2f+.2f*float(i));
+            const float threshold=std::pow(10.f,(-36.f+12.f*float(i))/20.f);   // -36, -24, -12, 0 dBFS
+            const bool on=i==3?clipping:std::fmod(level,10.f)>=threshold;
+            const auto light=Rectangle<float>(x-4,y-4,8,8);
+            g.setColour(Colour(0xff26282a));g.fillEllipse(light.expanded(1.5f));
+            g.setColour((i==3?Colour(0xffe8503c):Colour(0xff58d46a)).withMultipliedBrightness(on?1.f:.2f));g.fillEllipse(light);
+        }
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
     // ui.cc: green, yellow (both) and red lights; the hidden models pulse.
     static Colour haloColour(int step){const Colour c[3]={Colour(0xff58d46a),Colour(0xffe8c040),Colour(0xffe8503c)};return c[std::clamp(step,0,2)];}
     void tickHalo(){
@@ -734,6 +797,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         tapeControls=type=="fx.granular_tape"?controls:nullptr;seedHeld=false;
         for(auto* b:{&polyButton,&modelButton}){b->setVisible(type=="resonator.physical");b->legendColour=panelInk(type);}
         haloControls=type=="resonator.physical"?controls:nullptr;modelDown=false;
+        for(auto* b:{&cloudFreeze,&blendButton}){b->setVisible(type=="fx.granular_texture");b->legendColour=panelInk(type);}
+        cloudControls=type=="fx.granular_texture"?controls:nullptr;blendDown=false;cloudLevel=-1;
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
         const auto& d=panel(type);
         for(size_t i=0;i<d.parameters.size();++i){auto p=d.parameters[i];auto& saved=state[type];if(!saved.count(p.id))saved[p.id]=p.initial;
@@ -753,6 +818,10 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(isHalo()){
             for(const char* hidden:{"polyphony","model"})if(auto* c=control(hidden))c->setVisible(false);
             tickHalo();
+        }
+        if(isClouds()){
+            for(const char* hidden:{"freeze","blend_target"})if(auto* c=control(hidden))c->setVisible(false);
+            tickClouds();
         }
         if(isReferenceSequencer(type)){referenceSequence=std::make_unique<optiui::ReferenceSequenceLauncher>(type,state[type],controls);referenceSequence->parameterChanged=changed;addAndMakeVisible(*referenceSequence);}
         if(type=="seq.performance"){performance=std::make_unique<optiui::PerformanceLauncher>(controls,state[type]);performance->parameterChanged=changed;addAndMakeVisible(*performance);}
@@ -809,8 +878,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();}
-    void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);}
+    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();}
+    void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);if(isClouds())paintCloudLights(g);}
     void setConnections(const GraphSpec& graph) {
         bindMovement(graph);
         if(current=="analog.filter")if(auto* fm=control("fm_depth"))fm->showFilterFmSource(graph,instance);

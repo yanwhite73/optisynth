@@ -380,6 +380,132 @@
     {
       "path": "rings/resources.h",
       "sha256": "0bd2344f4acc9aa3e8f82ab6d20c1d54a1030d673c8ef04f5b1fa6884a249a7e"
+    },
+    {
+      "path": "clouds/drivers/debug_pin.h",
+      "sha256": "ce4bb1645135f4580283975568a3fb69a04daa3004f1e9f921b0869de989edd2"
+    },
+    {
+      "path": "clouds/dsp/audio_buffer.h",
+      "sha256": "110c63276ec84cbb211f98a5897d075307471da25ae1845da82dac504d052657"
+    },
+    {
+      "path": "clouds/dsp/correlator.cc",
+      "sha256": "f2b929b8cbd92031f207c377aa862a46ec910ce2520549eb5fa1be8c5dc134fb"
+    },
+    {
+      "path": "clouds/dsp/correlator.h",
+      "sha256": "b0f5ed2d1c3816d961e8a5af13feb5cef2e5d38ee1eee4d6a75fb3ae1f219bae"
+    },
+    {
+      "path": "clouds/dsp/frame.h",
+      "sha256": "203a758cd626f7d5ca0d3bd70457ba15b36d2ddc9fea5a2c56eab3cdd15ec3b4"
+    },
+    {
+      "path": "clouds/dsp/fx/diffuser.h",
+      "sha256": "e411e3fd0df62d556942286b3c957ab594c5d45e1b16ec416cd6b21e09d650c9"
+    },
+    {
+      "path": "clouds/dsp/fx/pitch_shifter.h",
+      "sha256": "ef2e082d95105946941b56905a4c62966374f9b5dc1f99610fd2cb9ce3d10a9b"
+    },
+    {
+      "path": "clouds/dsp/fx/reverb.h",
+      "sha256": "0073b0535623a008d0619f508e4e813ac6087ebd9a02f22d856f49ac2ce458be"
+    },
+    {
+      "path": "clouds/dsp/grain.h",
+      "sha256": "08feb5ac5408e2cb30eb037a844f6ee187d8dedd53fee913d1b5ab2c74ebfac3"
+    },
+    {
+      "path": "clouds/dsp/granular_processor.cc",
+      "sha256": "b269442f850c344b4598424c7ccc3750f1ca090979d975af3af6e2e96ecd8d88"
+    },
+    {
+      "path": "clouds/dsp/granular_processor.h",
+      "sha256": "193ec74cf3d3eef3f072f181ddcf1688c8b9de0ea8fdbfce3cdab395ffd9e568"
+    },
+    {
+      "path": "clouds/dsp/granular_sample_player.h",
+      "sha256": "1cabcbe9d39b5d9eeeaf31d9c71783d9349bf63f0ec9e92167ee181ccd22a406"
+    },
+    {
+      "path": "clouds/dsp/looping_sample_player.h",
+      "sha256": "09e9fc5a9697edb0d4bd354a037d593c232c54282896ca4005b55476bb32de65"
+    },
+    {
+      "path": "clouds/dsp/mu_law.cc",
+      "sha256": "8bc0c3ff12760bd1bc839c5f862f4190ecf1bf54fe219081aaba9549573d2b20"
+    },
+    {
+      "path": "clouds/dsp/mu_law.h",
+      "sha256": "9c79d3ad8680cef63db102f70f54c00fb2a94077c880dc8b6250de058a138666"
+    },
+    {
+      "path": "clouds/dsp/parameters.h",
+      "sha256": "1d41ec7d86063204ef8f2301ee62170df0cf5933a955545be37e9ab400c46e64"
+    },
+    {
+      "path": "clouds/dsp/pvoc/frame_transformation.cc",
+      "sha256": "fb8b7d9fcd83be693de27055e26a99cc3cc2034bf4719e618086ea6e25044b92"
+    },
+    {
+      "path": "clouds/dsp/pvoc/frame_transformation.h",
+      "sha256": "ecdf17d9f0d585d165ec578f33f0318c13def2465789fafea49fabc9bb618e8a"
+    },
+    {
+      "path": "clouds/dsp/pvoc/phase_vocoder.cc",
+      "sha256": "131998e77aa157a6364fb5bd300b7200e305a0abb58be1f217b04bb8d43d1047"
+    },
+    {
+      "path": "clouds/dsp/pvoc/phase_vocoder.h",
+      "sha256": "1b88908fc19f037db4db51015a461ec8616b7c2d97e4225eee070d271f925982"
+    },
+    {
+      "path": "clouds/dsp/pvoc/stft.cc",
+      "sha256": "ba437b924c33eee0933670fadeb1cf21830cf5056614bef75b94ee7c3f215961"
+    },
+    {
+      "path": "clouds/dsp/pvoc/stft.h",
+      "sha256": "919fc70c6aea1276f867785e915de54e9074ebb2d7cfb39bc1cd99a482a41fa3"
+    },
+    {
+      "path": "clouds/dsp/sample_rate_converter.h",
+      "sha256": "e5da3a3133556709cc6263b75a4e9797d9fc8546d24e0847a752f7931f0793c3"
+    },
+    {
+      "path": "clouds/dsp/window.h",
+      "sha256": "d2d20dace4686c108e4c1c3c8216364f7e51125505e86dd49ed2e3d2169c2dbf",
+      "revision": "2a468734bdd53bea0f25165bf34d92a4c571db13",
+      "note": "Shipped-firmware version: the pinned revision lost done_ = false in Window::Start (fbb53ba, 0e3756f), silencing time-stretch."
+    },
+    {
+      "path": "clouds/dsp/wsola_sample_player.h",
+      "sha256": "17599b3c7c4632ca7d92c6ef7b88f582a71127734674412002ad822f76e0eff6"
+    },
+    {
+      "path": "clouds/resources.cc",
+      "sha256": "167b5371080dfd1c8c493cdbb9ea8170cada7153fafea333e6d5657dd70f3568"
+    },
+    {
+      "path": "clouds/resources.h",
+      "sha256": "5935cca20a9e4df6cfd73b93fd40477154e761e724901fc42d4853eb0945b634"
+    },
+    {
+      "path": "stmlib/dsp/atan.h",
+      "sha256": "e386018f41ddb81acda4c56503dd38eee45a5e7d54c7328dbe07ebf362f2b333"
+    },
+    {
+      "path": "stmlib/dsp/atan.cc",
+      "sha256": "2bca8c181f004136a30ff24bcdc8f9b8a0765d513e9f0fd77e1dbbac8da718d1"
+    },
+    {
+      "path": "stmlib/fft/shy_fft.h",
+      "sha256": "2f94838eb928ec6f042c816e5976b9635b142465d9100e45992f66a8d7bdff6c"
+    },
+    {
+      "path": "stmlib/utils/buffer_allocator.h",
+      "sha256": "5f29d58fa9fd5cb0872326cf42b17345a059940c485c6b64a44353d38e7bc2e0"
     }
   ]
 }

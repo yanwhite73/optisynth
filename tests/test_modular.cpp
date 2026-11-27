@@ -40,6 +40,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "prism_checks.h"
 #include "granular_tape_checks.h"
 #include "physical_resonator_checks.h"
+#include "texture_clouds_checks.h"
 #include "pattern_checks.h"
 #include "performance_checks.h"
 #include "reference_sequencer_checks.h"
@@ -114,6 +115,7 @@ int main(int argc,char** argv){try {
     prismChecks();
     granularTapeChecks();
     physicalResonatorChecks();
+    textureCloudsChecks();
     gateDelayChecks();
     if(argc==2 && std::string(argv[1])=="--gate-delay"){std::printf("%d device checks passed\n",checks);return 0;}
     analogChecks();
