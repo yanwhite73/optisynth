@@ -92,6 +92,7 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {21,1795378702,{"Reed squelch","Bass","Two struck optical gates blend a resonant saw and a short sub. Play short notes with varying velocity.",{"low-pass-gate","squelch","pluck"}},"panel"},
         {22,1795378702,{"Glass loops","Percussion","Struck modal glass into independent clocked echoes. Hold one side and play over it.",{"modal","looping-delay","glass"}},"panel"},
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"low-pass-gate","polyphonic","swell"}},"panel"},
+        {42,1795782633,{"Halo into Cumulus","Texture","A sequence strums Halo's sympathetic strings and Cumulus turns them into a granular cloud with reverb. Try Halo's Resonator button and Cumulus' Freeze.",{"resonator","granular","sequence","ambient"}},"panel"},
         {41,1795778989,{"Mala / Handpan drift","Texture","A steel handpan improvises in D minor and Mala turns it into slow clouds: long smooth grains, then an octave shimmer, then Freeze holds the harmony while the melody carries on. Each pass wanders differently.",{"granular","generative","handpan","ambient"}},"panel"},
         {40,1795734175,{"Seed rain","Texture","The reed chord falling through Mala's grains. Density sets how often seeds fall and Time how far back they reach. Press Freeze to hold the cloud.",{"granular","texture","reverb"}},"panel"},
         {24,1795523516,{"Prism afterimage","Ostinato","A pitched triangle mallet with a changing ceramic strike. Play seq for the four-bar mallet phrase and dotted echo.",{"mallet","modal","echo"}},"panel"},
@@ -274,7 +275,34 @@ inline RackDocument handpanDrift(float gain) {
         {"MALA / SPACE",{{"mala","feedback","Feedback"},{"mala","dry_wet","Dry/wet"},{"mala","reverb","Reverb"},{"mala","freeze","Freeze"}}}}};
     return d;
 }
+// Request 156: the classic pairing. One sequence strums Halo's sympathetic strings with its internal
+// exciter (the Rings manual: one CV line from a sequencer is enough), and Cumulus turns the strings into
+// a granular cloud with reverb. Both stay close to their own defaults.
+inline RackDocument haloIntoCumulus(float gain) {
+    RackDocument d;d.gain=gain*1.3f;d.tempo=72;
+    auto data=std::make_shared<PerformanceData>();
+    const char* names[]={"Strings","Track 2","Track 3","Track 4"};
+    for(int t=0;t<4;++t){auto& track=data->tracks[size_t(t)];track.name=names[t];
+        for(auto& bank:track.patterns){bank.scale=0;for(auto& step:bank.steps)step.on=false;}}
+    auto& line=data->tracks[0].patterns[0];line.last=15;line.division=2;
+    for(auto [at,pitch,chance]:std::initializer_list<std::tuple<int,int,float>>{
+            {0,50,1.f},{2,57,.8f},{3,62,.5f},{4,65,.9f},{6,67,.6f},{8,62,1.f},{10,57,.7f},{11,60,.5f},{12,53,.9f},{14,57,.6f}}){
+        auto& s=line.steps[size_t(at)];s.on=true;s.pitch=pitch;s.velocity=.8f;s.gate=.5f;s.chance=chance;
+    }
+    d.graph.nodes={{"sequence","seq.performance",{},data},
+        {"halo","resonator.physical",{{"model",1},{"polyphony",3},{"structure",.3f},{"brightness",.5f},{"damping",.7f},{"position",.3f}}},
+        {"cumulus","fx.granular_texture",{{"position",.35f},{"size",.6f},{"density",.65f},{"texture",.62f},
+            {"dry_wet",.45f},{"spread",.7f},{"feedback",.2f},{"reverb",.5f}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"halo","notes"}},{{"halo","out"},{"cumulus","in"}}};
+    d.graph.outputs={{"cumulus","out"}};
+    d.panel={"slate",{{"HALO",{{"halo","frequency","Frequency"},{"halo","structure","Structure"},{"halo","brightness","Brightness"},
+                                 {"halo","damping","Damping"},{"halo","position","Position"}}},
+        {"CUMULUS",{{"cumulus","position","Position"},{"cumulus","size","Size"},{"cumulus","density","Density"},{"cumulus","texture","Texture"},
+                    {"cumulus","dry_wet","Dry/wet"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
+    return d;
+}
 inline RackDocument starterDocument(int which,float gain) {
+    if(which==42)return haloIntoCumulus(gain);
     if(which==41)return handpanDrift(gain);
     // Programme item 1 (request 136): the open Beads design as Mala, fed by the Optical vapour reeds.
     if(which==40){

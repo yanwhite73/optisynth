@@ -568,7 +568,7 @@ public:
             for(const auto& f:factoryPresets()){starters.insert(f.starter);
                 require(std::find(presetCategories().begin(),presetCategories().end(),f.info.category)!=presetCategories().end()&&!f.info.tags.empty()&&!f.info.description.empty(),"Factory metadata complete");
                 for(const auto& t:f.info.tags)require(normaliseTag(t)==t,"Factory tags normalised");}
-            require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41),"Factory catalogue lists every starter once");}
+            require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42),"Factory catalogue lists every starter once");}
         {
             const auto newest=std::max_element(factoryPresets().begin(),factoryPresets().end(),[](const FactoryPreset& a,const FactoryPreset& b){return a.updatedSeconds<b.updatedSeconds;});
             require(browser.visibleEntry(0).starter==newest->starter,"Newest factory revision comes first");
@@ -931,6 +931,32 @@ public:
             setView("panel",false);resized();
         }
         {
+            // Request 156: Halo into Cumulus, the Rings and Clouds pairing.
+            require(loadFactory(42),"Halo into Cumulus loads");drain();
+            require(document.graph.outputs.front().node=="cumulus" && synthPanel.control("halo","structure") && synthPanel.control("cumulus","freeze")
+                    && synthPanel.layoutSound(),"Halo and Cumulus share one panel");
+            capture("halo-into-cumulus-panel.png");
+            auto pairing=readRack(rackJSON(document));
+            require(nodeParameter(pairing.graph,"halo","model",-1)==1 && nodeParameter(pairing.graph,"cumulus","spread",-1)>.69f,"Halo and Cumulus settings survive save and recall");
+            {
+                Runtime instrument(pairing.graph);instrument.clock.tempo(pairing.tempo);
+                const int playFrames=int(std::lround(32*60*48000/pairing.tempo))/quantum*quantum,frames=playFrames+48000*8;
+                AudioBuffer<float> sound(2,frames);
+                for(int i=0;i+quantum<=frames;i+=quantum){
+                    if(i==0)instrument.clock.play(true);
+                    if(i==playFrames)instrument.clock.play(false);
+                    instrument.render(sound.getWritePointer(0,i),sound.getWritePointer(1,i),quantum,{},nullptr,nullptr);
+                }
+                sound.applyGain(pairing.gain);
+                const float peak=std::max(sound.getMagnitude(0,0,frames),sound.getMagnitude(1,0,frames));
+                const float rms=std::sqrt(.5f*(sound.getRMSLevel(0,0,playFrames)*sound.getRMSLevel(0,0,playFrames)+sound.getRMSLevel(1,0,playFrames)*sound.getRMSLevel(1,0,playFrames)));
+                std::printf("Halo into Cumulus: rms %.4f peak %.4f\n",rms,peak);
+                require(std::isfinite(peak)&&peak<.8f&&rms>.015f&&rms<.08f,"Halo into Cumulus renders with headroom at the factory loudness");
+                auto wav=directory.getChildFile("Halo into Cumulus.wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
+                std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
+                if(writer)stream.release();
+                require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Halo into Cumulus audition");
+            }
             // Requests 145-149: Handpan drift, an improvised steel melody in Mala's smooth clouds.
             require(loadFactory(41),"Handpan drift loads");drain();
             require(document.graph.outputs.front().node=="mala" && synthPanel.control("pan","structure") && synthPanel.control("mala","size")
