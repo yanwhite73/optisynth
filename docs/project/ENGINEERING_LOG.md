@@ -1595,3 +1595,19 @@ Installed three ordinary library presets with their own saved sequences. Both th
   - Measure artifacts against the dry source, not just level.
   - Never call a preset a module's best light on the strength of loudness and balance numbers. Say it has not been heard.
 
+
+## 27 November 2026 — Correcting the description of Handpan drift
+
+The 0.0.38 handoff described factory 41 as a steel handpan voice. The saved graph uses two general-purpose modal percussion nodes, and the native checks measured levels and patch recall. Neither the scale nor those checks established instrument identity. Yan had to correct both the sound description and the assumption that he wanted a handpan developed. For Mala, evaluate the processing using the source and musical role being asked for. A reference-instrument name requires recorded evidence for the claimed timbre. Requests 150–151 capture the feedback verbatim.
+
+## 27 November 2026 — Copper Undertow, request 152
+
+Installed one 96 BPM variation in the Mala Studies library. Verified with the released 0.0.38 executable over 40 seconds. Tapping the graph before Mala gave sample-identical output between Yan’s saved Copper and the variation. Two recalls of the installed variation also matched sample for sample. Compared with the moving render, parking the two delay LFOs and disconnecting the phrase lane produced a difference of −0.44 dB relative RMS. Disconnecting only the phrase lane produced −14.97 dB. Peak output was −3.88 dBFS. Renders are under `build/copper-152/installed` and `build/copper-152/native-delay-still`. The development renderer differed slightly from the installed executable, so both listening files and all reported comparisons use the installed executable.
+
+## 27 November 2026 — Repeated failure to manage files (requests 153–155)
+
+Yan had already asked for sorted documentation, a consistent build location, and clear access to the app. Request 53 explicitly called the build locations chaotic and sloppy. We fixed the standalone launch path, then continued putting unrelated work directly in `build/`. This was a recurring file-management failure. Yan had to hunt for the right output, ask for links and raise the same concern again. Requests 154–155 preserve this correction verbatim in [USER_REQUESTS.md](USER_REQUESTS.md#155--repeated-failure-to-manage-project-files).
+
+The root contained 187 entries, including one-off scripts, logs, recordings, review folders and a registered Git worktree. Several normal test and qualification commands themselves wrote loose files there. We relocated 169 entries and verified their filesystem identities. Finder shows 24 top-level entries. Old audition and review paths still resolve through relative compatibility links. The migration map is in `build/scratch/build-layout-154.json`. The signed standalone at the established Release location matches its delivery receipt.
+
+Going forward, choose an output's home before creating it. Keep maintained source and documentation in the tracked project folders, listening files in `build/auditions/`, review evidence in `build/reviews/`, logs in `build/logs/`, measurements in `build/studies/` and one-off scripts in `build/scratch/`. At handoff, inspect what the task created, open the exact path being handed over, and correct any producer that still writes to the wrong place. The operating rule is in [AGENTS.md](../../AGENTS.md#development-outputs). The core, graph, modular, timing and renderer tests passed after the path changes. A disposable Make clean test verified that it removes its own build products while retaining auditions, archives, reviews and worktree data.

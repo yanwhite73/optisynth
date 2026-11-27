@@ -1441,7 +1441,45 @@ that sounds awful. so is beads basically granular processing? It just sounds bro
 Response to Grain circle (0.0.37). Explain what Beads is for, check whether
 Mala itself has a defect, and replace the showcase with musical uses.
 
-## 151 — Clouds and Rings next
+## 150 — Handpan timbre and Copper audition feedback
+
+```text
+handpan sounds like bells
+I dont like any of youre presets really. Copper is almost beginning to sound like something I might use
+```
+
+## 151 — Handpan was not commissioned
+
+```text
+you cant just guess at what a handpan sounds like. Also, I didnt ask for that instrument. It's very complex and rich, and would need deep sample analysis
+```
+
+## 152 — What worked in Copper
+
+```text
+mostly the movement in the delay
+```
+
+## 153 — Build paths and the launch location
+
+```text
+/Users/yanwhite/Documents/Music\ docs/Code/optisynth/app/Builds/MacOSX/build/Optisynth.build/Release why are the paths so convoluted and messy? is this normal development practice?
+```
+
+## 154 — Organize the development build folder
+
+```text
+this folder is also like a general dump for too many things
+/Users/yanwhite/Documents/Music\ docs/Code/optisynth/build
+```
+
+## 155 — Repeated failure to manage project files
+
+```text
+general lack of discipline in managing files, I have flagged it repeatedly and it must be recorded
+```
+
+## 156 — Clouds and Rings next
 
 ```text
 Next I would like clouds and rings. I didnt like any of these sounds in mala yet
