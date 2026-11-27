@@ -2,6 +2,7 @@
 #include <JuceHeader.h>
 #include "../src/modular/player.h"
 #include "../src/modular/granular_tape.h"
+#include "../src/modular/physical_resonator.h"
 #include "../plugin/Source/TypingKeyboard.h"
 #include <ApplicationServices/ApplicationServices.h>
 #include <map>
@@ -23,6 +24,7 @@ Colour panelColour(const std::string& id) {
     if(id=="analog.dual_lpg")return Colour(0xff30383b);
     if(id=="fx.prism_tank")return Colour(0xffabb8d7);
     if(id=="fx.granular_tape")return Colour(0xffdcdbd5);
+    if(id=="resonator.physical")return Colour(0xffd3d7dc);   // Halo: brushed light grey
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
     if(id=="modal.voice")return Colour(0xffdac9bd);
@@ -205,7 +207,7 @@ struct Control : juce::Component {
         slider.setValue(value,dontSendNotification);slider.updateText();slider.setDoubleClickReturnValue(true,p.initial);
         slider.setTooltip(p.label+" / double-click to reset");
         slider.onValueChange=[this,changed]{toggle.setToggleState(slider.getValue()>=.5,dontSendNotification);changed(float(slider.getValue()));};addAndMakeVisible(label);addAndMakeVisible(slider);
-        const bool loopSwitch=p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
+        const bool loopSwitch=p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
         if(loopSwitch||p.id=="loop"||p.id=="retrigger"){
             isSwitch=true;label.setVisible(false);slider.setVisible(false);addAndMakeVisible(toggle);toggle.setButtonText(loopSwitch?String(p.label):p.id=="loop"?"Loop while held":"Reset on note");
             toggle.setColour(ToggleButton::textColourId,text);toggle.setColour(ToggleButton::tickColourId,text);toggle.setColour(ToggleButton::tickDisabledColourId,text.withAlpha(.5f));
@@ -407,6 +409,18 @@ struct Jack : Button {
 // Request 137: Mala's readouts follow the hardware laws (pitch notches, attenurandomizer dead band).
 // face: the module card, where the attenurandomizers sit in their own row with short labels.
 inline void customiseControl(const std::string& type,Control& c,bool face){
+    if(type=="resonator.physical"){   // Halo (request 151): Rings' knob laws
+        const auto& id=c.param.id;
+        if(id=="frequency")c.slider.textFromValueFunction=[](double v){const int st=int(std::lround(physicalResonatorTranspose(float(v))));return (st>0?"+":"")+String(st)+" st";};
+        if(id.size()>4&&id.compare(id.size()-4,4,"_amt")==0){
+            const bool fm=id=="fm_amt";
+            c.slider.textFromValueFunction=[fm](double v){const float a=physicalResonatorAmount(float(v),fm);
+                return std::abs(a)<.005f?String("0"):(a>0?"+":"")+String(a,2);};
+            if(face)c.label.setText(fm?"FM":String(id.substr(0,id.size()-4)).toUpperCase(),dontSendNotification);
+        }
+        c.slider.updateText();
+        return;
+    }
     if(type!="fx.granular_tape")return;
     const auto& id=c.param.id;
     if(id=="pitch")c.slider.textFromValueFunction=[](double v){const float st=granularTapePitch(float(v));
@@ -501,6 +515,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     // Request 137: Mala's face, laid out after the original panel and drawn by us.
     LitButton freezeButton,seedButton,qualityButton,assignButton;std::shared_ptr<Controls> tapeControls;bool seedHeld=false;
     float inputLight=0,lampState=-1;bool synthLight=false;
+    // Request 151: Halo's polyphony and resonator buttons, each with its two-colour light.
+    LitButton polyButton,modelButton;std::shared_ptr<Controls> haloControls;uint32_t modelDownAt=0;bool modelDown=false;
     Rectangle<int> content,waveArea;int dividerY=0,jackTop=headerHeight;
     const Faceplate* plate=nullptr;
     static constexpr int legendHeight=16;
@@ -521,12 +537,14 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         more.onClick=[this]{++subpage;resized();repaint();};
         presetButton.onClick=[this]{if(choosePreset)choosePreset();};section.onChange=[this]{subpage=0;resized();repaint();};
         presetName.setFont(font(12));presetName.setColour(Label::textColourId,ink);
-        setupTape();
+        setupTape();setupHalo();
     }
     ~ModulePanel() override {removeMouseListener(this);}
     bool isTape() const {return current=="fx.granular_tape";}
+    bool isHalo() const {return current=="resonator.physical";}
+    bool hasCustomFace() const {return isTape()||isHalo();}
     float tapeValue(const char* id) const {auto* c=control(id);return c?float(c->slider.getValue()):0.f;}
-    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();}
+    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();}
     void setupTape(){
         freezeButton.legend="FREEZE";seedButton.legend="SEED";qualityButton.legend="QUALITY";assignButton.legend="ASSIGN";
         qualityButton.diameter=assignButton.diameter=16;qualityButton.led=movementColour(1);
@@ -561,9 +579,58 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"Hidden functions",{toggle("seed_latch"),toggle("r_gate"),cell("input_gain",S)}},
             {"Custom assign amounts",{cell("assign_fb",S),cell("assign_dw",S),cell("assign_rv",S)}}};
     }
+    void setupHalo(){
+        polyButton.legend="POLYPHONY";modelButton.legend="RESONATOR";polyButton.diameter=modelButton.diameter=16;
+        polyButton.setTooltip("Polyphony: 1, 2 or 4 voices (3 is the string synth's default)");
+        modelButton.setTooltip("Resonator: click for Modal, Sympathetic strings, Inharmonic string. Hold for the hidden FM, quantised strings and string + reverb models.");
+        for(auto* b:{&polyButton,&modelButton})addChildComponent(*b);
+        // ui.cc: the polyphony button cycles 1, 2, 4 (3 goes to 4).
+        polyButton.onClick=[this]{const int voices=1+int(std::lround(tapeValue("polyphony")));const int next=voices>=4?1:voices==1?2:4;setTapeValue("polyphony",float(next-1));};
+        // ui.cc: a short press steps within the group of three, a long press swaps groups.
+        modelButton.onStateChange=[this]{
+            const bool down=modelButton.isDown();if(down==modelDown)return;modelDown=down;
+            if(down){modelDownAt=Time::getMillisecondCounter();return;}
+            const int model=int(std::lround(tapeValue("model")));
+            const bool longPress=Time::getMillisecondCounter()-modelDownAt>=600;
+            setTapeValue("model",float(longPress?(model>=3?model-3:model+3):model>=3?model:(model+1)%3));
+        };
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> haloRows() const {
+        const int L=knob*3/2,M=knob*23/20,S=std::max(28,knob*7/10);
+        auto cell=[&](const char* id,int d)->TapeItem{auto* c=control(id);return {c,std::max(c->textWidth()+8,d+12),d+Control::labelHeight+Control::valueHeight};};
+        auto lit=[&](const LitButton& b,int w)->TapeItem{return {const_cast<LitButton*>(&b),w,b.diameter+6+2*Control::labelHeight};};
+        auto toggle=[&](const char* id)->TapeItem{auto* c=control(id);return {c,c->textWidth()+8,Control::labelHeight+8};};
+        return {
+            {"",{lit(polyButton,110),lit(modelButton,150)}},
+            {"",{cell("frequency",L),cell("structure",L)}},
+            {"",{cell("brightness",M),cell("damping",M),cell("position",M)}},
+            {"CV amounts",{cell("fm_amt",S),cell("structure_amt",S),cell("brightness_amt",S),cell("damping_amt",S),cell("position_amt",S)}},
+            {"Hidden functions",{toggle("string_synth")}}};
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isHalo()?haloRows():tapeRows();}
+    // ui.cc: green, yellow (both) and red lights; the hidden models pulse.
+    static Colour haloColour(int step){const Colour c[3]={Colour(0xff58d46a),Colour(0xffe8c040),Colour(0xffe8503c)};return c[std::clamp(step,0,2)];}
+    void tickHalo(){
+        if(!isHalo())return;
+        const int voices=1+int(std::lround(tapeValue("polyphony")));
+        const int model=int(std::lround(tapeValue("model")));
+        const bool strings=tapeValue("string_synth")>=.5f;
+        static const char* models[6]={"MODAL","SYMPATHETIC","INHARMONIC","FM VOICE","QUANTISED","STRING + REVERB"};
+        static const char* effects[6]={"FORMANT","CHORUS","REVERB","FORMANT 2","ENSEMBLE","REVERB 2"};
+        const String polyLegend="POLYPHONY: "+String(voices);
+        const String modelLegend=String(strings?"STRINGS: ":"")+(strings?effects:models)[std::clamp(model,0,5)];
+        const float pulse=model>=3?.55f+.45f*std::sin(float(Time::getMillisecondCounter())*.006f):1.f;
+        const float strum=haloControls?haloControls->meters[kHaloStrum].load(std::memory_order_relaxed):0.f;
+        const Colour polyLed=haloColour(voices==1?0:voices<4?1:2),modelLed=haloColour(model%3);
+        const bool changed=polyButton.legend!=polyLegend||modelButton.legend!=modelLegend||polyButton.led!=polyLed||modelButton.led!=modelLed
+            ||std::abs(modelButton.ledLevel-pulse)>.02f||std::abs(modelButton.glow-strum)>.02f;
+        polyButton.legend=polyLegend;modelButton.legend=modelLegend;polyButton.led=polyLed;modelButton.led=modelLed;
+        polyButton.ledLevel=1;modelButton.ledLevel=pulse;modelButton.glow=strum;
+        if(changed){polyButton.repaint();modelButton.repaint();}
+    }
     Rectangle<int> tapeContentSize() const {
         int width=0,height=0;
-        for(const auto& [legend,items]:tapeRows()){
+        for(const auto& [legend,items]:customRows()){
             int w=0,h=0;for(const auto& item:items){w+=item.w+gap;h=std::max(h,item.h);}
             width=std::max(width,w-gap);height+=(legend.isEmpty()?0:legendHeight)+h+gap;
         }
@@ -571,7 +638,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     }
     void layoutTape(int inner){
         int y=content.getY();
-        for(const auto& [legend,items]:tapeRows()){
+        for(const auto& [legend,items]:customRows()){
             if(legend.isNotEmpty())y+=legendHeight;
             int h=0;for(const auto& item:items)h=std::max(h,item.h);
             FlexBox row;row.justifyContent=FlexBox::JustifyContent::spaceAround;row.alignItems=FlexBox::AlignItems::center;
@@ -582,7 +649,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     }
     void paintTapeLegends(Graphics& g,Colour ink2){
         int y=content.getY();
-        for(const auto& [legend,items]:tapeRows()){
+        for(const auto& [legend,items]:customRows()){
             int h=0;for(const auto& item:items)h=std::max(h,item.h);
             if(legend.isNotEmpty()){
                 const String title=legend.toUpperCase();
@@ -665,6 +732,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         sampleButton.setVisible(type=="sample.player");sampleName.setVisible(type=="sample.player");strokeRole.setVisible(type=="sample.player");
         for(auto* b:{&freezeButton,&seedButton,&qualityButton,&assignButton}){b->setVisible(type=="fx.granular_tape");b->legendColour=panelInk(type);}
         tapeControls=type=="fx.granular_tape"?controls:nullptr;seedHeld=false;
+        for(auto* b:{&polyButton,&modelButton}){b->setVisible(type=="resonator.physical");b->legendColour=panelInk(type);}
+        haloControls=type=="resonator.physical"?controls:nullptr;modelDown=false;
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
         const auto& d=panel(type);
         for(size_t i=0;i<d.parameters.size();++i){auto p=d.parameters[i];auto& saved=state[type];if(!saved.count(p.id))saved[p.id]=p.initial;
@@ -680,6 +749,10 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 c->slider.onValueChange=[this,previous]{if(previous)previous();if(int(std::lround(tapeValue("assign")))!=3)setTapeValue("assign",3);};
             }
             tickTape();
+        }
+        if(isHalo()){
+            for(const char* hidden:{"polyphony","model"})if(auto* c=control(hidden))c->setVisible(false);
+            tickHalo();
         }
         if(isReferenceSequencer(type)){referenceSequence=std::make_unique<optiui::ReferenceSequenceLauncher>(type,state[type],controls);referenceSequence->parameterChanged=changed;addAndMakeVisible(*referenceSequence);}
         if(type=="seq.performance"){performance=std::make_unique<optiui::PerformanceLauncher>(controls,state[type]);performance->parameterChanged=changed;addAndMakeVisible(*performance);}
@@ -736,7 +809,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();}
+    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();}
     void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);}
     void setConnections(const GraphSpec& graph) {
         bindMovement(graph);
@@ -778,7 +851,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     bool editorContent() const {return sequence||performance||referenceSequence;}
     Control* control(const std::string& id) const {const auto& ps=panel(current).parameters;for(size_t i=0;i<ps.size()&&i<knobs.size();++i)if(ps[i].id==id)return knobs[i].get();return nullptr;}
     Rectangle<int> contentSize() const {
-        if(isTape())return tapeContentSize();
+        if(hasCustomFace())return tapeContentSize();
         const int cw=cellWidth(),ch=cellHeight();
         if(plate){
             int width=0,height=0;
@@ -828,7 +901,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 y+=faceRowHeight(row)+gap;
             }
         }
-        if(isTape())paintTapeLegends(g,ink2);
+        if(hasCustomFace())paintTapeLegends(g,ink2);
         if(current=="sample.player"){
             const auto wave=waveArea.toFloat();g.setColour(ink);g.fillRoundedRectangle(wave,2);
             if(sample&&knobs.size()>3){const float start=float(knobs[2]->slider.getValue()),end=float(knobs[3]->slider.getValue());const float mid=wave.getCentreY(),half=wave.getHeight()*.45f;
@@ -868,7 +941,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         const auto size=contentSize();
         content={pad+std::max(0,(inner-size.getWidth())/2),headerHeight+cableLane+4,std::min(inner,size.getWidth()),size.getHeight()};
         if(current.empty())return;
-        if(isTape()){layoutTape(inner);return;}
+        if(hasCustomFace()){layoutTape(inner);return;}
         if(plate){
             int y=content.getY();
             for(const auto& row:*plate){

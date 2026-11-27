@@ -285,20 +285,22 @@ public:
                     require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Faceplate preview");
                 }
             }
-            if(test.isTape()){
-                // Request 137: every Mala parameter has a knob, switch or lit button, inside the face, none overlapping.
-                std::vector<juce::Component*> parts{&test.freezeButton,&test.seedButton,&test.qualityButton,&test.assignButton};
+            if(test.hasCustomFace()){
+                // Requests 137 and 151: every Mala and Halo parameter has a knob, switch or lit button, inside the face, none overlapping.
+                std::vector<juce::Component*> parts;
+                if(test.isTape())parts={&test.freezeButton,&test.seedButton,&test.qualityButton,&test.assignButton};
+                else parts={&test.polyButton,&test.modelButton};
                 for(auto& k:test.knobs)if(k->isVisible())parts.push_back(k.get());
-                require(parts.size()==test.knobs.size(),"Every Mala parameter has a control or button");
+                require(parts.size()==test.knobs.size(),"Every custom-face parameter has a control or button");
                 for(size_t i=0;i<parts.size();++i){
                     const auto r=parts[i]->getBounds();
-                    require(r.getY()>=test.content.getY()&&r.getBottom()<=test.content.getBottom()&&r.getX()>=ModulePanel::pad-1&&r.getRight()<=test.getWidth()-ModulePanel::pad+1,"Mala control inside the face");
-                    for(size_t j=i+1;j<parts.size();++j)require(!r.intersects(parts[j]->getBounds()),"Mala controls do not overlap");
+                    require(r.getY()>=test.content.getY()&&r.getBottom()<=test.content.getBottom()&&r.getX()>=ModulePanel::pad-1&&r.getRight()<=test.getWidth()-ModulePanel::pad+1,"Custom-face control inside the face");
+                    for(size_t j=i+1;j<parts.size();++j)require(!r.intersects(parts[j]->getBounds()),"Custom-face controls do not overlap");
                 }
                 if(density==44){
                     auto image=test.createComponentSnapshot(test.getLocalBounds());
-                    FileOutputStream stream(directory.getChildFile("fx.granular_tape-faceplate.png"));
-                    require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Mala faceplate preview");
+                    FileOutputStream stream(directory.getChildFile(String(spec.type)+"-faceplate.png"));
+                    require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Custom faceplate preview");
                 }
             }
         }

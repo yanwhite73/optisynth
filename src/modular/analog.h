@@ -5,11 +5,12 @@
 
 namespace optisynth {
 inline bool isAnalog(const std::string& id) {
-    return id.rfind("analog.",0)==0||id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0;
+    return id.rfind("analog.",0)==0||id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id=="resonator.physical";
 }
 // Modules that always run once per rack, even when patched upstream of a voice mixer.
 inline bool isGlobalOnly(const std::string& id) {
-    return id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id.rfind("seq.",0)==0||id=="spectral.engine";
+    // Halo (request 151) allocates its own voices, as the hardware does.
+    return id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id.rfind("seq.",0)==0||id=="spectral.engine"||id=="resonator.physical";
 }
 std::vector<Panel> analogPanels();
 void analogPorts(const std::string& id, ModuleType& type);

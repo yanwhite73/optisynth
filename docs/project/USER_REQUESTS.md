@@ -1440,3 +1440,13 @@ that sounds awful. so is beads basically granular processing? It just sounds bro
 
 Response to Grain circle (0.0.37). Explain what Beads is for, check whether
 Mala itself has a defect, and replace the showcase with musical uses.
+
+## 151 — Clouds and Rings next
+
+```text
+Next I would like clouds and rings. I didnt like any of these sounds in mala yet
+```
+
+Moves programme items 3 (Rings-derived resonator) and 4 (Clouds, all modes) ahead
+of item 2. Mala stays open: no preset has yet sounded good to Yan (see also
+request 150).

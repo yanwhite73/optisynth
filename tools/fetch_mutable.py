@@ -18,6 +18,17 @@ queue += [('eurorack', 'beads/' + p) for p in [
     'dsp/mu_law.cc', 'dsp/synth.cc', 'dsp/trigger_generator.cc', 'resources.cc', 'resources.h',
     'beads.cc', 'cv_reader.cc', 'pot_controller.h', 'gain_control.cc', 'normalization_detector.cc',
     'settings.cc', 'ui.cc', 'calibrator.h', 'test/beads_test.cc', 'test/makefile', 'makefile']]
+# Request 151: Rings and Clouds, read in full before the ports (DSP, main loop, CV scaling, UI, desktop tests).
+queue += [('eurorack', 'rings/' + p) for p in [
+    'dsp/part.cc', 'dsp/string_synth_part.cc', 'dsp/resonator.cc', 'dsp/string.cc', 'dsp/fm_voice.cc',
+    'dsp/patch.h', 'dsp/performance_state.h', 'dsp/strummer.h', 'dsp/note_filter.h', 'dsp/follower.h',
+    'resources.cc', 'resources.h', 'rings.cc', 'cv_scaler.cc', 'cv_scaler.h', 'ui.cc', 'ui.h',
+    'settings.cc', 'settings.h', 'test/rings_test.cc', 'test/makefile', 'makefile']]
+queue += [('eurorack', 'clouds/' + p) for p in [
+    'dsp/granular_processor.cc', 'dsp/granular_processor.h', 'dsp/correlator.cc', 'dsp/mu_law.cc',
+    'dsp/pvoc/frame_transformation.cc', 'dsp/pvoc/phase_vocoder.cc', 'dsp/pvoc/stft.cc',
+    'resources.cc', 'resources.h', 'clouds.cc', 'cv_scaler.cc', 'cv_scaler.h', 'ui.cc', 'ui.h',
+    'settings.cc', 'settings.h', 'meter.h', 'test/clouds_test.cc', 'test/makefile', 'makefile']]
 queue += [('stmlib', 'README.md'), ('stmlib', 'LICENSE'), ('stmlib', 'utils/random.cc'),
           ('stmlib', 'dsp/units.cc')]
 seen, receipts = set(), []
