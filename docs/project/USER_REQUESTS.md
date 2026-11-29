@@ -1561,3 +1561,15 @@ item 3. Claude works on branch `elements` in the worktree `../optisynth-elements
 ```text
 maybe a toggle for flattening out the feedback curve a bit would be useful
 ```
+
+## 167 — Hand the next programme module to a parallel agent
+
+```text
+handoff the next module in the list to another agent to work concurrently
+```
+
+Claude took "the next module in the list" as programme item 2, the complete
+Plaits-derived macro oscillator: the first module in the programme that nobody
+has started. Item 4 is the remainder of Cumulus. A parallel Claude agent works on
+item 2 on branch `plaits` in the worktree `../optisynth-plaits`, while Claude
+continues Elements on branch `elements`.
