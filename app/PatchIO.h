@@ -93,6 +93,7 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {22,1795378702,{"Glass loops","Percussion","Struck modal glass into independent clocked echoes. Hold one side and play over it.",{"modal","looping-delay","glass"}},"panel"},
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"low-pass-gate","polyphonic","swell"}},"panel"},
         {49,1795965000,{"Chord arp / Held wire","Ostinato","Press Play seq, then hold a chord. Latch keeps it sounding until the next chord. Save played steps on the arp card captures the phrase as an editable preset.",{"arpeggiator","held-chord","string","capture"}},"modular"},
+        {51,1795966800,{"Memory loom / Passing thread","Sequence","An eight-step plucked-string figure. The accents repeat while one pitch decision evolves each lap. Catch pitch to keep a pass, then use Change one below the rhythm strip to loosen its pattern of accents.",{"memory","generative","plucked-string","sequence"}},"modular"},
         {48,1795953141,{"Weft / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"macro-oscillator","sequence","generative","low-pass-gate"}},"panel"},
         {47,1795953140,{"Weft / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"macro-oscillator","fm","low-pass-gate","generative"}},"panel"},
         {46,1795953629,{"Aether / Bowed resonance","Texture","A slow, wandering line bowed on a modal body, with a soft mallet at each onset and the module's own reverb. Bow, Geometry and Position drift slowly; try Contour, Space and the Resonator choice.",{"elements","modal","bowed","sequence","generative"}},"panel"},
@@ -440,6 +441,14 @@ inline RackDocument starterDocument(int which,float gain) {
             aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.73f},{"mallet",.27f},{"brightness",.57f},{"damping",.53f},{"space",.64f}})};
         d.graph.connections={{{"arp","notes"},{"aether","notes"}}};d.graph.outputs={{"aether","out"}};
         return d;
+    }
+    if(which==51){
+        RackDocument d;d.gain=.78f;d.tempo=92;
+        d.graph.nodes={{"memory","seq.memory",{{"seed",719},{"length",8},{"division",2},{"pitch_drift",1},{"root",50},{"scale",5},{"spread",21},{"density",.74f}}},
+            aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.77f},{"mallet",.26f},{"geometry",.39f},{"brightness",.59f},{"damping",.49f},{"space",.45f}}),
+            {"answer","fx.delay",{{"time_l_ms",489.13f},{"time_r_ms",815.22f},{"feedback",.32f},{"mix",.24f},{"highpass_hz",320},{"lowpass_hz",2600}}}};
+        d.graph.connections={{{"memory","notes"},{"aether","notes"}},{{"memory","accent"},{"aether","strength"}},{{"aether","out"},{"answer","in"}}};
+        d.graph.outputs={{"answer","out"}};return d;
     }
     if(which==45)return aetherBowAndMallet(gain);
     if(which==46)return aetherBowedResonance(gain);

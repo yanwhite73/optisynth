@@ -40,7 +40,13 @@ inline NodeSpec rollSequence(const NodeSpec& source,bool total,juce::Random& ran
         }
         validatePerformance(*data);result.performance=data;return result;
     }
-    if(source.type=="seq.orbit"){
+    if(source.type=="seq.memory"){
+        // Take numbers recall the same decisions on reload. Advance from the
+        // patch's saved take independently for pitch and rhythm.
+        set("pitch_take",(get("pitch_take")+between(1,32))%65536);
+        set("rhythm_take",(get("rhythm_take")+between(1,32))%65536);
+        if(total){set("seed",between(1,65535));set("length",between(1,32));set("root",between(24,84));set("scale",between(0,6));set("division",between(0,3));}
+    }else if(source.type=="seq.orbit"){
         for(int r=1;r<=4;++r){
             const auto k="ring"+std::to_string(r)+"_";rhythm(k);
             set(k+"velocity",frac(55,98));if(total){set(k+"pitch",between(36,77));set(k+"drift",between(-2,2));}
