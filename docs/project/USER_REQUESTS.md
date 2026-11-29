@@ -1741,3 +1741,9 @@ theres no visual distinction between anything
 ```
 
 Requests 186, 188 and 189 come after the silence fix (0.0.50). They call for a redesign of Randomise, a module browser for Add module, and a clearer visual hierarchy.
+
+Continuation from Yan for requests 186–189:
+
+```text
+continue claudes work
+```

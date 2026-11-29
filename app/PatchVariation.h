@@ -8,7 +8,7 @@
 #include <random>
 
 namespace optisynth {
-enum class Roll { module, patch, subset, modulation, cable, chain, reroll };
+enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch };
 
 // Requests 172, 179, 180: Optimystery-style range controls. See docs/architecture/ROLL_RANGES.md.
 enum RollFamily { kSources, kResonators, kFilters, kEnvelopes, kModulation, kEffects, kSequencers, kRollFamilies };
@@ -31,7 +31,7 @@ inline int rollFamily(const std::string& type) {
 }
 
 struct RollSettings {
-    struct Family { int chance=100, warp=35; };
+    struct Family { int chance=100, warp=35; bool included=true; };
     int amount=35;                       // % of each control's range around its saved value
     bool perFamily=false;                // use each family's Warp instead of Amount
     int controlsMin=2, controlsMax=6;    // controls changed per rolled module, 1..16
@@ -43,6 +43,8 @@ struct RollSettings {
     float rateMin=.03f, rateMax=.5f;     // Hz, for new movements
     int depthMin=5, depthMax=20;         // % of the target's range
     RollSettings(){families[kSequencers].chance=0;}
+
+    int weight(int f) const { return families.at(size_t(f)).included ? families[size_t(f)].chance : 0; }
 
     void validate() const {
         auto in=[](int v,int lo,int hi){return v>=lo&&v<=hi;};
@@ -62,7 +64,7 @@ struct RollSettings {
         o->setProperty("soundShare",soundShare);o->setProperty("rateMin",rateMin);o->setProperty("rateMax",rateMax);
         o->setProperty("depthMin",depthMin);o->setProperty("depthMax",depthMax);
         juce::Array<juce::var> fam;
-        for(const auto& f:families){auto* e=new juce::DynamicObject;e->setProperty("chance",f.chance);e->setProperty("warp",f.warp);fam.add(juce::var(e));}
+        for(const auto& f:families){auto* e=new juce::DynamicObject;e->setProperty("included",f.included);e->setProperty("chance",f.chance);e->setProperty("warp",f.warp);fam.add(juce::var(e));}
         o->setProperty("families",fam);
         return juce::var(o);
     }
@@ -80,7 +82,7 @@ struct RollSettings {
             r.rateMin=v.hasProperty("rateMin")?float(double(v["rateMin"])):s.rateMin;r.rateMax=v.hasProperty("rateMax")?float(double(v["rateMax"])):s.rateMax;
             r.depthMin=num("depthMin",s.depthMin);r.depthMax=num("depthMax",s.depthMax);
             if(auto* fam=v["families"].getArray();fam&&fam->size()==kRollFamilies)
-                for(int i=0;i<kRollFamilies;++i){r.families[size_t(i)].chance=int((*fam)[i]["chance"]);r.families[size_t(i)].warp=int((*fam)[i]["warp"]);}
+                for(int i=0;i<kRollFamilies;++i){r.families[size_t(i)].chance=int((*fam)[i]["chance"]);r.families[size_t(i)].warp=int((*fam)[i]["warp"]);r.families[size_t(i)].included=(*fam)[i].hasProperty("included")?bool((*fam)[i]["included"]):r.families[size_t(i)].chance>0;}
             r.validate();return r;
         }catch(...){return s;}
     }
@@ -141,10 +143,10 @@ public:
             if(locked(d,n.id)) continue;
             const int family=rollFamily(n.type);
             if(mode==Roll::module){
-                if(n.id!=focus) continue;
+                if(n.id!=focus || (family>=0 && !s.families[size_t(family)].included)) continue;
             }else{
                 if(family<0 || std::find(active.begin(),active.end(),i)==active.end()) continue;
-                if(s.families[size_t(family)].chance==0) continue;
+                if(s.weight(family)==0) continue;
             }
             if(n.type.rfind("seq.",0)==0 || !controls(d,n).empty() || !choices(d,n).empty()) modules.push_back(i);
         }
@@ -181,6 +183,66 @@ public:
         if(models)out+=", switched "+std::to_string(models)+" model or mode setting(s)";
         if(sequences)out+=", re-rolled "+std::to_string(sequences)+" sequence(s)";
         return out;
+    }
+
+    // Request 186: a complete new patch from the included families. A voice that plays from notes
+    // alone, a sequencer if Sequencers are included, processors and effects as a chain, and movements
+    // if Modulation is included; every module rolled inside the ranges. The caller listens to it.
+    RackDocument generate(const RollSettings& s,const Registry& registry,std::string& summary){
+        s.validate();
+        const int sourceWeight=s.weight(kSources), resonatorWeight=s.weight(kResonators);
+        if(sourceWeight+resonatorWeight==0)
+            throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
+        const int budget=integer(s.modulesMin,s.modulesMax);
+        const bool useSource=integer(1,sourceWeight+resonatorWeight)<=sourceWeight;
+        const auto voiceType=useSource?pick(std::vector<std::string>{"osc.macro","modal.voice","drum.analog"})
+                                      :pick(std::vector<std::string>{"resonator.modal_synth","resonator.physical"});
+        RackDocument d;
+        d.tempo=float(integer(64,116));d.view="modular";
+        NodeSpec voice{"voice",voiceType,{}};
+        vary(d,voice,depth(s,rollFamily(voiceType)),s);
+        if(chance(s.modelChance))switchModel(d,voice);
+        d.graph.nodes.push_back(voice);
+        const auto& outputs=definition(registry,voiceType).outputs;
+        d.graph.outputs={{voice.id,outputs.front().id}};
+        int free=budget-1;
+        if(free && chance(s.weight(kSequencers))){
+            const auto type=pick(std::vector<std::string>{"seq.memory","seq.pattern","seq.probability"});
+            juce::Random random(integer(1,std::numeric_limits<int>::max()));
+            d.graph.nodes.push_back(rollSequence({"sequence",type,{}},true,random));
+            d.graph.connections.push_back({{"sequence","notes"},{"voice","notes"}});
+            --free;
+        }
+        if(free && chance(s.weight(kEnvelopes)) && (chance(40)||(!s.weight(kFilters)&&!s.weight(kEffects)&&!s.weight(kModulation)))){
+            const auto targets=controls(d,voice);
+            if(!targets.empty()){
+                NodeSpec env{"envelope",pick(std::vector<std::string>{"analog.env","spectral.adsr","spectral.ahdsfr"}),{}};
+                vary(d,env,depth(s,kEnvelopes),s);
+                d.graph.nodes.push_back(env);
+                if(d.graph.nodes[1].id=="sequence")d.graph.connections.push_back({{"sequence","notes"},{env.id,"notes"}});
+                d.graph.modulations.push_back({{env.id,"out"},{voice.id,pick(targets)->id},real(.10f,.32f)});
+                --free;
+            }
+        }
+        if(free>=s.routesMin && chance(s.weight(kModulation)) && (chance(60) || !(s.weight(kFilters)||s.weight(kEffects)||s.weight(kResonators)))){
+            auto movement=s;movement.routesMax=std::min(free,s.routesMax);
+            const int previous=int(d.graph.nodes.size());
+            modulation(d,compileGraph(d.graph,registry).nodes,registry,movement);
+            free-=int(d.graph.nodes.size())-previous;
+        }
+        if(free && (s.weight(kFilters)||s.weight(kResonators)||s.weight(kEffects))){
+            auto processors=s;processors.modulesMin=processors.modulesMax=free;
+            chain(d,compileGraph(d.graph,registry).nodes,registry,processors);
+        }
+        if(int(d.graph.nodes.size())<s.modulesMin)
+            throw std::invalid_argument("Include another processor family or lower the module minimum");
+        compileGraph(d.graph,registry);
+        d.info.name=panel(voiceType).name+" variation";
+        d.info.category="Template";d.info.tags={"generated"};
+        summary=panel(voiceType).name;
+        for(const auto& node:d.graph.nodes)if(node.id!=voice.id)summary+=", "+panel(node.type).name;
+        d.info.description=summary;
+        return d;
     }
 
     // Normalised position of a value in a parameter's range (logarithmic controls in log space).
@@ -299,7 +361,7 @@ private:
     }
     int weighted(const RackDocument& d,const std::vector<int>& modules,const RollSettings& s){
         std::vector<int> weights;int total=0;
-        for(int i:modules){const int f=rollFamily(d.graph.nodes[size_t(i)].type);const int w=f<0?0:s.families[size_t(f)].chance;weights.push_back(w);total+=w;}
+        for(int i:modules){const int f=rollFamily(d.graph.nodes[size_t(i)].type);const int w=f<0?0:s.weight(f);weights.push_back(w);total+=w;}
         if(total==0)return pick(modules);
         int r=integer(1,total);
         for(size_t k=0;k<modules.size();++k){r-=weights[k];if(r<=0)return modules[k];}
@@ -366,7 +428,7 @@ private:
         for(size_t k=0;k<order.size();++k){
             const auto& n=g.nodes[size_t(order[k])];
             const int f=rollFamily(n.type);
-            if(f<0||f==kModulation||f==kSequencers||locked(d,n.id)||s.families[size_t(f)].chance==0)continue;
+            if(f<0||f==kModulation||f==kSequencers||locked(d,n.id)||s.weight(f)==0)continue;
             for(const auto* p:controls(d,n))(f==kEffects?effects:sound).push_back({{n.id,p->id},int(k)});
         }
         if(sound.empty()&&effects.empty())throw std::invalid_argument("No modulation destination in this patch");
@@ -467,7 +529,7 @@ private:
         for(const auto& t:registry){
             const int f=rollFamily(t.id);
             if(f!=kEffects&&f!=kFilters&&f!=kResonators)continue;
-            const int weight=s.families[size_t(f)].chance;
+            const int weight=s.weight(f);
             if(weight==0||t.id=="filter.bypass"||(inVoice&&isGlobalOnly(t.id)))continue;
             const Port* in=nullptr;const Port* out=nullptr;
             for(const auto& p:t.inputs)if(p.type==SignalType::Audio&&p.channels==link.channels){in=&p;break;}
@@ -523,6 +585,29 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
         out.verdict=rollVerdict(before,after);
         if(out.verdict.accepted){out.doc=std::move(next);return out;}
         out.lastReason=out.verdict.reason;
+    }
+    return out;
+}
+// New patch: up to twelve candidates until one sounds (above -45 dBFS, finite, not clipping); then the
+// output gain brings it to about -22 dBFS RMS so new patches arrive at a consistent level.
+struct NewPatch { std::optional<RackDocument> doc; std::string summary,lastReason; int attempts=0; double level=0; };
+inline NewPatch generateChecked(PatchVariation& generator,const RollSettings& s,const Registry& registry){
+    NewPatch out;
+    s.validate();
+    if(!s.weight(kSources)&&!s.weight(kResonators))throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
+    for(int attempt=0;attempt<12;++attempt){
+        ++out.attempts;std::string summary;
+        RackDocument d;
+        try{d=generator.generate(s,registry,summary);}
+        catch(const std::exception& e){out.lastReason=e.what();continue;}
+        RollLoudness l;
+        try{prepareSamples(d);l=rollListen(d);}catch(const std::exception& e){out.lastReason=e.what();continue;}
+        if(!l.finite||l.rms<std::pow(10.0,-45/20.0)){out.lastReason="too quiet";continue;}
+        float gain=float(std::clamp(d.gain*std::pow(10.0,-22/20.0)/l.rms,.03,1.0));
+        if(l.peak*gain/d.gain>=.95f)gain=std::min(gain,.95f*d.gain/l.peak);
+        out.level=20*std::log10(l.rms*gain/d.gain+1e-12);d.gain=gain;
+        if(out.level<-45){out.lastReason="too quiet after peak protection";continue;}
+        out.summary=summary;out.doc=std::move(d);return out;
     }
     return out;
 }

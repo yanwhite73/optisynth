@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "PatchIO.h"
 #include "VariationPanel.h"
+#include "ModuleBrowser.h"
 #include "Icons.h"
 #include "SequenceRoll.h"
 #include "SampleLoader.h"
@@ -36,7 +37,7 @@ public:
     RackSynth(const File& settingsFile,const File& libraryFolder) : prefs(settingsFile), browser(prefs,libraryFolder),
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
-        for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&addChoice,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,
+        for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,
             &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&browseButton,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
         addChildComponent(flow);
         addAndMakeVisible(flowButton);flowButton.setClickingTogglesState(true);
@@ -117,9 +118,16 @@ public:
         focusMode.setClickingTogglesState(true);focusMode.onClick=[this]{showSelected();};
         rack.setRowHeight(62);rack.setColour(ListBox::backgroundColourId,Colour(0xff25343a));
         rack.setColour(ListBox::outlineColourId,Colours::transparentBlack);
-        int i=0;for(const auto& p:panels()){addTypes.push_back(p.type);addChoice.addItem(p.name,++i);}
-        addChoice.setSelectedId(1,dontSendNotification);
-        add.onClick=[this]{addModule(addTypes[size_t(addChoice.getSelectedId()-1)]);};
+        add.onClick=[this]{
+            auto browserPanel=std::make_unique<ModuleBrowser>([safe=SafePointer<RackSynth>(this)](const std::string& type){
+                if(!safe)return;
+                safe->addModule(type);
+                if(safe->moduleBrowser)if(auto* box=safe->moduleBrowser->findParentComponentOfClass<CallOutBox>())box->dismiss();
+            });
+            moduleBrowser=browserPanel.get();
+            CallOutBox::launchAsynchronously(std::move(browserPanel),add.getBounds(),this);
+            moduleBrowser->focus();
+        };
         remove.onClick=[this]{removeSelected();};
         editor.selectionChanged=[this]{
             if(refreshing||selected.empty())return;
@@ -205,8 +213,8 @@ public:
         status.setBounds(816,y2-6,std::max(100,w-816-24),44);
         // Rack tools (modular view only).
         const int y3=110;
-        for(auto* c:std::initializer_list<juce::Component*>{&addChoice,&add,&remove,&output,&matrixButton,&focusMode})c->setVisible(modular);
-        addChoice.setBounds(24,y3,190,30);add.setBounds(222,y3,90,30);remove.setBounds(318,y3,84,30);output.setBounds(474,y3,200,30);
+        for(auto* c:std::initializer_list<juce::Component*>{&add,&remove,&output,&matrixButton,&focusMode})c->setVisible(modular);
+        add.setBounds(24,y3,146,30);remove.setBounds(176,y3,84,30);output.setBounds(474,y3,200,30);
         const int zoomY=modular?y3:y2;
         zoomFit.setBounds(w-24-48,zoomY,48,30);zoomIn.setBounds(zoomFit.getX()-6-30,zoomY,30,30);zoomLabel.setBounds(zoomIn.getX()-76,zoomY,76,30);zoomOut.setBounds(zoomLabel.getX()-30,zoomY,30,30);
         for(auto* b:{&zoomOut,&zoomIn,&zoomLabel,&zoomFit})b->setVisible(!tracing);
@@ -385,8 +393,54 @@ public:
             require(rollSettings().amount==64,"Roll ranges persist in the preferences");
             {FileOutputStream stream(directory.getChildFile("roll-ranges-panel.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Roll ranges capture");}
+            auto button=[&](const String& name)->TextButton&{
+                for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(child);b&&b->getButtonText()==name)return *b;
+                throw std::runtime_error("Missing roll button: "+name.toStdString());
+            };
+            const auto original=JSON::toString(rackJSON(document)),key=String(presetKey);
+            ToggleButton* inclusion=nullptr;
+            for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<ToggleButton*>(child);b&&b->getButtonText()=="Include module")inclusion=b;
+            require(inclusion && inclusion->getToggleState(),"Selected module starts included");
+            inclusion->setToggleState(false,sendNotificationSync);
+            require(document.rollLocks.count("aether") && !button("Vary module").isEnabled(),"Exclude selected module from rolls");
+            inclusion->setToggleState(true,sendNotificationSync);
+            require(!document.rollLocks.count("aether") && button("Vary module").isEnabled(),"Include selected module again");
+            button("Effects").setToggleState(false,sendNotificationSync);
+            require(!rollSettings().families[kEffects].included && rollSettings().families[kEffects].chance==100,"Family toggle preserves its chance");
+            button("Family & LFO ranges").setToggleState(true,sendNotificationSync);
+            require(variations->find("Rate min")->isVisible()&&!variations->familySlider(kEffects,false)->isEnabled(),"Advanced tab shows ranges and excluded families");
+            {FileOutputStream stream(directory.getChildFile("roll-family-ranges.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Family ranges capture");}
+            button("Sources").setToggleState(false,sendNotificationSync);
+            button("Resonators").setToggleState(false,sendNotificationSync);
+            button("Generate new patch").onClick();
+            require(!rollUndo && JSON::toString(rackJSON(document))==original,"Incompatible family selection leaves the sounding patch intact");
+            button("Resonators").setToggleState(true,sendNotificationSync);
+            button("Generate new patch").onClick();drain();
+            require(rollUndo && presetKey.empty() && document.info.tags==std::vector<std::string>{"generated"},"Generate installs an unsaved patch");
+            require(std::none_of(document.graph.nodes.begin(),document.graph.nodes.end(),[](const NodeSpec& n){return rollFamily(n.type)==kEffects;}),"Generation respects excluded family");
+            const auto sound=probe(document);require(sound.rms>.005 && sound.peak<.99,"Generated patch sounds at a usable level");
+            button("Undo last roll").onClick();drain();
+            require(presetKey==key.toStdString()&&JSON::toString(rackJSON(document))==original,"Undo restores preset identity and contents");
             if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
             storeRollSettings(RollSettings{});
+        }
+        {
+            setView("modular",false);
+            add.onClick();
+            require(moduleBrowser && moduleBrowser->shown().size()==panels().size(),"Add module opens the full catalogue");
+            FileOutputStream capture(directory.getChildFile("module-browser.png"));capture.setPosition(0);capture.truncate();
+            require(PNGImageFormat().writeImageToStream(moduleBrowser->createComponentSnapshot(moduleBrowser->getLocalBounds()),capture),"Module catalogue capture");
+            moduleBrowser->setSortByName(true);
+            auto entries=moduleBrowser->shown();
+            require(std::is_sorted(entries.begin(),entries.end(),[](const auto& a,const auto& b){
+                return String(panel(a).name).compareNatural(String(panel(b).name))<0;}),"Alphabetical module list");
+            moduleBrowser->setFamily(optiui::kFamilyEffects);moduleBrowser->setSearch("no matching module");
+            require(moduleBrowser->shown().empty(),"Search and family filters intersect");
+            moduleBrowser->setSearch("Cumulus");
+            require(moduleBrowser->shown()==std::vector<std::string>{"fx.granular_texture"},"Search resolves the model by name");
+            const auto count=document.graph.nodes.size();moduleBrowser->addSelected();drain();
+            require(document.graph.nodes.size()==count+1&&modelOf(selected)=="fx.granular_texture","Add installs the selected module");
         }
         require(directory.getChildFile("roll-ranges-check.txt").replaceWithText(
             "PASS: Amount 0/20/100, controls count, family Chance and Warp, model change, routes count/side/rate/depth and reroll, "
@@ -1799,9 +1853,9 @@ private:
     HardwareRack hardware;Viewport rackView;SynthPanelView synthPanel;TextButton focusMode{"Focus module"};TooltipWindow tips{this,700};
     std::map<std::string,std::shared_ptr<Controls>> handles;
     std::vector<std::unique_ptr<InputRow>> inputs;
-    std::vector<std::string> addTypes;std::vector<Endpoint> outputPorts;
+    Component::SafePointer<ModuleBrowser> moduleBrowser;std::vector<Endpoint> outputPorts;
     std::vector<int> held;std::set<int> sustained;bool sustain=false;std::string selected;int activeCount=0;
-    ComboBox addChoice,output;
+    ComboBox output;
     TextButton add{"Add module"},remove{"Remove"},audio{"Start audio"},silence{"Silence"};
     PresetDisplay presetDisplay;
     TextButton prevPreset{String::fromUTF8("\xe2\x80\xb9")},nextPreset{String::fromUTF8("\xe2\x80\xba")},favouriteButton{starOff},savePreset{"Save"};
@@ -1930,9 +1984,9 @@ private:
         try{
             for(auto& n:next.graph.nodes)if(n.id==id){
                 n=rollSequence(n,total,Random::getSystemRandom());
-                auto before=document;const bool dirty=presetDirty;
+                auto before=document;const auto previousKey=presetKey;const bool dirty=presetDirty;
                 applyRollValues(next);
-                rollUndo=RollUndo{std::move(before),document,false,dirty};
+                rollUndo=RollUndo{std::move(before),document,false,dirty,presetKey,false};
                 if(variations)variations->setUndoEnabled(true);
                 message(String(id)+(total?" / Total random":" / Keep mode"));return;
             }
@@ -1940,7 +1994,7 @@ private:
     }
     TextButton variationButton{"Randomise"};
     Component::SafePointer<VariationPanel> variations;
-    struct RollUndo {RackDocument before,after; bool structural,dirty;};
+    struct RollUndo {RackDocument before,after; bool structural,dirty;std::string previousKey;bool generated;};
     std::optional<RollUndo> rollUndo;
     std::function<void()> pendingRollComplete;
     PatchVariation variation{uint32_t(Random::getSystemRandom().nextInt())};
@@ -1993,7 +2047,16 @@ private:
         if(loading)return "Wait for the patch to finish loading";
         try{
             // Level check (request 185): up to ten draws, easing a bold Amount after five refusals.
-            auto outcome=rollChecked(variation,document,mode,id,settings,registry);
+            const bool generating=mode==Roll::newPatch;
+            RollOutcome outcome;
+            if(generating){
+                auto fresh=generateChecked(variation,settings,registry);
+                if(!fresh.doc)return "Could not generate a playable patch: "+String(fresh.lastReason);
+                const bool sequenced=std::any_of(fresh.doc->graph.nodes.begin(),fresh.doc->graph.nodes.end(),
+                    [](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
+                outcome.result=std::string(sequenced?"Play seq: ":"Play keys: ")+fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
+                outcome.doc=std::move(fresh.doc);
+            }else outcome=rollChecked(variation,document,mode,id,settings,registry);
             if(!outcome.doc){
                 const String refusal=String("Ten draws failed the level check (")+outcome.lastReason+"). Nothing changed: lower Amount or Warp.";
                 message(refusal,true);return refusal;
@@ -2003,13 +2066,14 @@ private:
             if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
             auto accepted=std::move(outcome.doc);
             auto next=std::move(*accepted);
-            const bool structural=mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll;
-            auto before=document;const bool dirty=presetDirty;
+            const bool structural=generating || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll;
+            auto before=document;const auto previousKey=presetKey;const bool dirty=presetDirty;
             if(structural){
-                if(!commit(std::move(next),selected,{},true))return status.getText();
+                if(!commit(std::move(next),generating?"voice":selected,{},!generating))return status.getText();
             }else applyRollValues(next);
-            auto finish=[this,before=std::move(before),structural,dirty,result]() mutable {
-                rollUndo=RollUndo{std::move(before),document,structural,dirty};
+            auto finish=[this,before=std::move(before),structural,dirty,result,generating,previousKey]() mutable {
+                if(generating){presetKey.clear();updatePresetDisplay();}
+                rollUndo=RollUndo{std::move(before),document,structural,dirty,previousKey,generating};
                 if(variations){variations->setUndoEnabled(true);if(structural)variations->showModules(document,selected);}
                 message(result);
             };
@@ -2047,9 +2111,10 @@ private:
         }
         auto saved=*rollUndo;
         if(saved.structural){
-            if(!commit(std::move(saved.before),selected,{},true))return status.getText();
+            if(!commit(std::move(saved.before),selected,{},!saved.generated))return status.getText();
         }else applyRollValues(saved.before);
-        auto finish=[this,dirty=saved.dirty]{
+        auto finish=[this,dirty=saved.dirty,key=saved.previousKey]{
+            presetKey=key;
             presetDirty=dirty;updatePresetDisplay();rollUndo.reset();
             if(variations){variations->setUndoEnabled(false);variations->showModules(document,selected);}
             message("Restored the patch before the last roll");
@@ -2062,7 +2127,8 @@ private:
             [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node)->String{return safe?safe->rollPatch(mode,node):String();},
             [safe=SafePointer<RackSynth>(this)]()->String{return safe?safe->undoRoll():String();},bool(rollUndo),
             [safe=SafePointer<RackSynth>(this)](const RollSettings& s){if(safe)safe->storeRollSettings(s);},
-            [safe=SafePointer<RackSynth>(this)](const std::string& node,Component* target){if(safe)safe->showRollLocks(node,target);});
+            [safe=SafePointer<RackSynth>(this)](const std::string& node,Component* target){if(safe)safe->showRollLocks(node,target);},
+            [safe=SafePointer<RackSynth>(this)](const std::string& node){if(safe)safe->toggleRollLock(node);});
         variations=popup.get();
         CallOutBox::launchAsynchronously(std::move(popup),variationButton.getBounds(),this);
     }
@@ -2702,6 +2768,7 @@ private:
     void paintListBoxItem(int row,Graphics& g,int width,int height,bool isSelected) override {
         if(row<0||row>=getNumRows())return;const auto& n=document.graph.nodes[size_t(row)];
         g.setColour(isSelected?teal:Colour(0xff25343a));g.fillRoundedRectangle(0,2,float(width),float(height-4),5);
+        g.setColour(optiui::familyColour(optiui::moduleFamily(n.type)));g.fillRect(2,7,4,height-14);
         g.setColour(paper);g.setFont(font(14));g.drawText(panel(n.type).name,12,8,width-24,23,Justification::centredLeft);
         g.setFont(font(11));g.setColour(paper.withAlpha(.65f));g.drawText(String(n.id)+(handles[n.id]?"  /  active":"  /  unrouted"),12,33,width-24,19,Justification::centredLeft);
     }

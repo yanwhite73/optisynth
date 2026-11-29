@@ -83,6 +83,26 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         summary<<mode<<": "<<t.draws<<" draws. Old check accepted "<<t.legacyAccepted<<", of which "<<t.legacySilent<<" were silent or more than 20 dB down. "
                <<"New check: "<<t.accepted<<" sounding results ("<<t.eased<<" with Amount eased), "<<t.failed<<" refused after ten draws, "
                <<juce::String(t.accepted?double(t.drawsUsed)/t.accepted:0.0,1)<<" draws on average.\n";
+    juce::String generations="seed,modules,rms_dbfs,peak,attempts,patch\n";
+    constexpr int generationCount=64;
+    for(int seed=1;seed<=generationCount;++seed){
+        PatchVariation generator(uint32_t(65537*seed));
+        auto generationSettings=s;
+        // Exercise note-driven and clock-driven graphs at each range profile.
+        if(seed%2==0 && s.modulesMax>=2){generationSettings.families[kSequencers].included=true;generationSettings.families[kSequencers].chance=100;
+            generationSettings.modulesMin=std::max(2,s.modulesMin);}
+        auto result=generateChecked(generator,generationSettings,registry);
+        if(!result.doc)throw std::runtime_error("Generation seed "+std::to_string(seed)+": "+result.lastReason);
+        const auto& doc=*result.doc;
+        const auto l=rollListen(doc);
+        const int count=int(doc.graph.nodes.size());
+        if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>=.99f || count<generationSettings.modulesMin || count>generationSettings.modulesMax)
+            throw std::runtime_error("Generated rack failed independent playback or module-count check: seed "+std::to_string(seed));
+        generations<<seed<<","<<count<<","<<juce::String(20*std::log10(l.rms),2)<<","<<juce::String(l.peak,4)<<","<<result.attempts
+                   <<","<<juce::String(result.summary).replace(","," /")<<"\n";
+    }
+    summary<<generationCount<<" generated racks passed independent playback, peak and module-count checks.\n";
+    if(!folder.getChildFile("generated-racks.csv").replaceWithText(generations))throw std::runtime_error("Cannot write generation audit");
     folder.getChildFile("roll-audit.csv").replaceWithText(csv);
     folder.getChildFile("roll-audit.txt").replaceWithText(summary);
     return summary;

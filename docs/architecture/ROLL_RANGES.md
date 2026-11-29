@@ -74,3 +74,11 @@ Not yet built:
    Each roll reports its level change.
 10. The panel shows every control; wheel scrolling never changes them. The settings persist, and the
     existing variation receipt still passes.
+
+## New-patch generation and inclusion (0.0.51)
+
+Generate builds a new graph. The module range counts every node, including the voice, sequencer, envelope, processors and LFOs. Family buttons store their on/off state separately from their chance. Switching a family off and back on recalls its weight. A legacy zero chance starts switched off. In Current rack, the selected module has its own Include module switch. This uses its saved whole-module lock. Locks also exposes individual controls. A generated rack needs an enabled source or resonator. The initial voices are Weft, Modal percussion, Bass drum, Halo and Aether. A sequencer, when chosen, sends notes to the voice and any envelope. An envelope shapes a voice parameter. LFOs use the saved movement ranges. Inserted processors follow the audio path and its channel count.
+
+Generation renders three seconds of the candidate and targets −22 dBFS RMS, with a 0.95 linear peak ceiling for that render. It retries up to twelve draws if the combination is unplayable or too quiet. An incompatible family selection leaves the current sound in place. Undo restores the previous document, dirty flag and preset identity. Generation writes a library file only when the player saves it.
+
+The module catalogue searches name, type, family and description together. Text and family filters intersect. Enter, double-click and the Add button all add the selected module. The family colours also appear on the Randomise controls, rack cards and focus list. Native checks exercise both panels and use an isolated settings file and library. The roll audit writes each freshly generated graph's module count, measured RMS, peak and attempts to `generated-racks.csv`.

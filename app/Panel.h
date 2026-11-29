@@ -2,6 +2,7 @@
 #include <JuceHeader.h>
 #include "../src/modular/chord_arp.h"
 #include "MixerReadout.h"
+#include "Theme.h"
 #include "../src/modular/player.h"
 #include "../src/modular/granular_tape.h"
 #include "../src/modular/physical_resonator.h"
@@ -1175,6 +1176,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     void paint(Graphics& g) override {
         if(current.empty())return;auto r=getLocalBounds().toFloat();const auto ink2=panelInk(current);
         g.setColour(panelColour(current));g.fillRoundedRectangle(r,3);g.setColour(highlighted?Colour(0xfff0c76c):ink2.withAlpha(.6f));g.drawRoundedRectangle(r.reduced(1),3,highlighted?2:1);
+        g.setColour(optiui::familyColour(optiui::moduleFamily(current)));g.fillRect(3,5,4,15);
         g.setFont(font(text::header));g.setColour(ink2);g.drawText(String(instance).toUpperCase()+"  /  "+String(family).toUpperCase(),pad,4,getWidth()-2*pad-14,15,Justification::centredLeft,true);
         g.setColour(routed?Colour(0xffcbe0a8):Colour(0xff7b7b70));g.fillEllipse(float(getWidth()-pad-6),8,6,6);
         g.setColour(ink2.withAlpha(.35f));g.drawHorizontalLine(dividerY,float(pad),float(getWidth()-pad));

@@ -8,13 +8,19 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.51 — Generate a patch and browse modules
+
+Open **Randomise → Generate new patch** to build a playable rack. The coloured family buttons choose what can join it. **Modules** sets the total size, including sequencing and modulation. The result says whether to play keys or start the sequencer. **Vary whole patch** works on the current sound, and **Undo last roll** restores the previous patch. **Family & LFO ranges** holds the family weights, warp and movement ranges. In Modular view, **Add module** opens a searchable catalogue with family filters and two sort orders.
+
+Installed and verified in the usual Release location. The native UI suite, both modular test builds, 872 variation rolls and 128 freshly generated racks passed.
+
 ## 0.0.50 — Rolls keep the patch sounding
 
 Rolls no longer leave a patch silent. Each roll now listens to 3 seconds of the patch as a player would: its own sequencer, or three held notes, including on polyphonic pads. It refuses any draw more than 20 dB quieter, below −54 dBFS, clipping or more than 12 dB louder, and tries up to ten draws. With a bold Amount, it eases the Amount after five refusals rather than leaving the patch silent, and the status line says so.
 
 With your saved settings (Amount 83%, 12–16 controls, 3–8 modules, 46% model change), an audit of 1,242 rolls across all 62 factory and library patches found that the old check had passed 106 silent or nearly silent results. The new check delivered a sounding result every time, in 1.2 draws on average. [Audit and lesson](ENGINEERING_LOG.md)
 
-The Randomise redesign (requests 186, 188, 189) is next.
+The interface for requests 186, 188 and 189 is in 0.0.51.
 
 ## 0.0.49 — Cleaner header and a browser that closes itself
 
