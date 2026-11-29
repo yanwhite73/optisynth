@@ -36,4 +36,4 @@ For agent-assisted composition in Ableton, the platform milestone is a modular O
 
 ## Build progress, 29 November
 
-0.0.45 adds the two listening studies above, the chord arp and its capture, and **Turning Chords** to exercise the note input from a Performance score. The metered mixers and transport's dedicated sequencer roll are part of this milestone. The firmware delay and memory sequencer have separate implementation branches. [Controls and preset guide](STATUS.md)
+0.0.45 adds the two listening studies above, the chord arp and its capture, and **Turning Chords** to exercise the note input from a Performance score. The metered mixers and transport's dedicated sequencer roll are part of this milestone. 0.0.46 brings together the firmware delay and two-lane memory sequencer from the parallel builds, with the complete **Shuttle glass** and **Passing thread** factory patches. [Controls and preset guide](STATUS.md)

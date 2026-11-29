@@ -28,6 +28,8 @@ Every roll renders a moment of the patch first and refuses results that go silen
 
 **Twin loops / Shuttle glass** feeds a glassy plucked line into two clocked delays. Leave A answering the live phrase while you hold and reverse B. The module runs the 4ms DLD v5 looping engine in software. Presets recall its settings; recorded loop audio lives in the running instance. The earlier Dual looping delay remains available in patches made with it. [Firmware coverage and playing guide](../research/modules/TWIN_LOOPS.md)
 
+Both factory scores were rendered from the 48 kHz stereo standalone. Passing thread peaks at −4.62 dBFS over 22 seconds. Shuttle glass peaks at −12.20 dBFS over 18 seconds. The combined build passed the native UI suite, 649 modular checks and 635 under ASan/UBSan. The DLD reference comparison matched 2,304,000 digital output bytes. [Passing thread WAV](../../build/auditions/Passing%20thread.wav) · [Shuttle glass WAV](../../build/auditions/Shuttle%20glass.wav) · [Native captures](../../build/reviews/dual-modules-0.0.46)
+
 ## 0.0.45 — Sequencer rolls, chord arp and mixer meters
 
 **Roll seq** sits beside the transport in Panel and Modular views. In a patch with multiple sequencers, choose the one you want to change. **Keep mode** varies the played material within its current settings. Pattern and Performance draw from the pitches already in the phrase. **Total random** also draws a new clock division and model-specific choices such as traversal, scale or arp order. Both keep the module and its cables, respect protected steps and leave transport running. Performance rolls its populated banks, including later sections of a chain. **Undo last roll** restores the previous score, and **Save** keeps a roll as a regular patch.
