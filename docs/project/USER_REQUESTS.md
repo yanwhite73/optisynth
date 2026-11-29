@@ -1712,3 +1712,32 @@ random isnt working. I roll and get no sound.
 ```
 
 Reported on 0.0.49. Yan's saved roll settings: Amount 83%, Controls 12–16, Modules 3–8, Model change 46%. Claude first measures roll outcomes with these settings, then fixes the cause.
+
+## 186 — Randomise design: inclusion toggles, ranges, complete new patches
+
+```text
+its also a terrible design, both visually and ux wise.
+I want to to toggle thomgs to be included in the roll as well as set ranges and be able to quickly come up with completely new patches that work
+```
+
+## 187 — A roll audit should have come first
+
+```text
+you should have been writing a roll audit anyway
+```
+
+Recorded as a failure and lesson in the engineering log (request 185 entry).
+
+## 188 — Add module as a filterable, sorted list
+
+```text
+add module should show me a list of modules, filterable and sorted
+```
+
+## 189 — No visual distinction
+
+```text
+theres no visual distinction between anything
+```
+
+Requests 186, 188 and 189 come after the silence fix (0.0.50). They call for a redesign of Randomise, a module browser for Add module, and a clearer visual hierarchy.

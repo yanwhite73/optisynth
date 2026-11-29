@@ -1762,3 +1762,26 @@ Yan found the interface clunky and asked for a proper Browse control, settings i
 New native checks cover Browse, the click-away rules, the gear and its settings, and the icons on the header buttons. Development builds ran in `../optisynth-interface`, which has since been removed. The release captures, including `header-icons.png`, are in `build/reviews/interface-0.0.49/`.
 
 Delivered as 0.0.49 from the main checkout (executable SHA-256 `0962ab0603f5…`) after 649 optimised modular checks and the native suite passed there. Captures are in `build/reviews/interface-0.0.49/`.
+
+## 29 November 2026 — Silent rolls and the roll audit that should have come first (requests 185 and 187)
+
+Yan rolled on 0.0.49 and got no sound. His saved settings were bold: Amount 83%, Controls 12–16, Modules 3–8, Model change 46%.
+
+**Cause.** The 0.0.47 level check refused a draw only when it was 60 dB quieter than before. It listened for 1.5 s to one held note. A result 20–50 dB down passed, and it was effectively silent. The probe also sent no keyboard events, so polyphonic pads rendered silent before the roll and were never judged at all.
+
+**Evidence.** `Optisynth --roll-audit` is a new command-line audit that writes CSV rows and a summary. It applies real draws to every factory preset and every patch under `patches/`. With Yan's settings it made 1,242 draws over 62 patches.
+- The old check passed silent or more-than-20-dB-down results in:
+  - 56 of 288 chains;
+  - 27 of 282 whole-patch rolls;
+  - 18 of 153 selections;
+  - 5 of 287 routing rolls.
+- It never judged the seven polyphonic patches.
+- The new check delivered a sounding result for every draw, in 1.0–1.4 draws on average, easing Amount 4 times. Results are in `build/studies/roll-audit-185/yan-settings/`.
+
+**Fix.**
+- **Listening.** `rollListen` plays 3 s: the patch's own sequencer, or A3, C4 and E4 sent both as notes and as keyboard events.
+- **Rule.** `rollVerdict` refuses a draw that ends more than 20 dB down, below −54 dBFS, clipping, or more than 12 dB up.
+- **Retries.** `rollChecked` tries up to ten draws and eases a bold Amount after five refusals.
+- **Shared code.** The editor and the audit use the same functions. The native level check now uses Yan's settings.
+
+**Failure and prevention (request 187: "you should have been writing a roll audit anyway").** The roll ranges shipped with structural checks and one level check on three patches at moderate settings. Nothing measured what rolls do across the library at the settings a player would choose. Optimystery has kept a roll evaluation log since 16 November for the same reason, and that lesson was not carried over. Any feature that generates or changes sound now ships with an audit across every factory and library patch, at default and at extreme settings. Its receipt sits beside the native checks.

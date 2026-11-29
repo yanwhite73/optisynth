@@ -1,14 +1,25 @@
 #include "Panel.h"
 #include "RackEditor.h"
 #include "MovementAudit.h"
+#include "RollAudit.h"
 namespace {
 class App final : public JUCEApplication {
 public:
     const String getApplicationName() override {return "Optisynth";}
-    const String getApplicationVersion() override {return "0.0.49";}
+    const String getApplicationVersion() override {return "0.0.50";}
     void initialise(const String& args) override {
         // Native checks keep their settings and preset library inside the snapshot folder,
         // starting empty each run; the user's own files are never touched.
+        if(args.startsWith("--roll-audit ")){   // request 185: offline roll outcomes, no window or audio device
+            juce::StringArray words;words.addTokens(args.fromFirstOccurrenceOf("--roll-audit ",false,false),true);
+            words.removeEmptyStrings();for(auto& w:words)w=w.unquoted();
+            try{
+                if(words.isEmpty())throw std::runtime_error("Usage: --roll-audit \"<folder>\" [amount=83] [controls=12-16] [modules=3-8] [model=46] [rolls=8] [patches=<folder>]");
+                juce::StringArray options;for(int i=1;i<words.size();++i)options.add(words[i]);
+                std::printf("%s",optisynth::rollAudit(File(words[0]),options).toRawUTF8());
+            }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());setApplicationReturnValue(1);}
+            MessageManager::callAsync([]{JUCEApplicationBase::quit();});return;
+        }
         if(args.startsWith("--movement-audit ")){   // request 146: offline renders only, no window or audio device
             juce::StringArray words;words.addTokens(args.fromFirstOccurrenceOf("--movement-audit ",false,false),true);
             words.removeEmptyStrings();for(auto& w:words)w=w.unquoted();

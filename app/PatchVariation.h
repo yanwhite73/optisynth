@@ -86,6 +86,44 @@ struct RollSettings {
     }
 };
 
+// Request 185: what a player hears, and the check every roll must pass.
+// The patch's own sequencer if it has one, otherwise A3, C4 and E4 held 0.8 s each, one second apart.
+// Level after the patch's output gain. Three seconds also catches a roll that stretches an attack.
+struct RollLoudness { double rms=0; float peak=0; bool finite=true; };
+inline RollLoudness rollListen(const RackDocument& d,double seconds=3.0){
+    Runtime r(d.graph,sampleBank(d),d.spectral);
+    const bool sequenced=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
+    r.clock.tempo(d.tempo);if(sequenced)r.clock.play(true);
+    std::array<float,480> left{},right{};double sum=0;float peak=0;
+    const int blocks=int(seconds*100);
+    for(int block=0;block<blocks;++block){
+        const int second=block/100,within=block%100,pitch=second==0?57:second==1?60:64;
+        const bool held=!sequenced&&second<3&&within<80;
+        // Polyphonic patches take keyboard events through the voice mixer; single-voice modules read the note.
+        NoteEventBlock keys;keys.begin(480);
+        if(!sequenced&&second<3&&(within==0||within==80))
+            keys.push({0,1,uint64_t(second+1),within==0?NoteEventKind::On:NoteEventKind::Off,pitch,within==0?.8f:0.f});
+        r.render(left.data(),right.data(),480,{pitch,.8f,held,held&&within==0},nullptr,keys.size()?&keys:nullptr);
+        for(size_t k=0;k<left.size();++k){
+            const float l=left[k]*d.gain,rr=right[k]*d.gain;
+            if(!std::isfinite(l)||!std::isfinite(rr))return {0,0,false};
+            sum+=double(l)*l+double(rr)*rr;peak=std::max({peak,std::abs(l),std::abs(rr)});
+        }
+    }
+    return {std::sqrt(sum/(2.0*blocks*480)),peak,true};
+}
+// Refuse a roll that leaves the patch more than 20 dB quieter or below -54 dBFS, clipping, or over 12 dB louder.
+struct RollVerdict { bool accepted=false; double change=0; std::string reason; };
+inline RollVerdict rollVerdict(const RollLoudness& before,const RollLoudness& after){
+    if(!after.finite)return {false,0,"not finite"};
+    const double change=20*std::log10((after.rms+1e-12)/std::max(before.rms,1e-12)),floor=std::pow(10.0,-54/20.0);
+    if(change<-20)return {false,change,"much quieter"};
+    if(after.rms<floor&&before.rms>=floor)return {false,change,"nearly silent"};
+    if(after.peak>=.99f&&before.peak<.99f)return {false,change,"clipping"};
+    if(change>12)return {false,change,"more than 12 dB louder"};
+    return {true,change,{}};
+}
+
 class PatchVariation {
 public:
     explicit PatchVariation(uint32_t seed) : rng(seed) {}
@@ -462,4 +500,30 @@ private:
         throw std::invalid_argument("No valid chain found for this link");
     }
 };
+
+// Up to ten draws until one passes the level check. After five refusals each further draw eases
+// Amount (and every Warp) by a quarter, so a bold setting still ends with a sounding patch.
+struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastReason; RollVerdict verdict; bool judged=false; int draws=0,eased=-1; };
+inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry){
+    RollOutcome out;
+    const auto before=rollListen(d);
+    out.judged=before.finite&&before.rms>1e-4;   // a patch silent before the roll cannot be judged
+    for(int draw=0;draw<10;++draw){
+        if(draw>=5){
+            s.amount=std::max(1,s.amount*3/4);for(auto& f:s.families)f.warp=std::max(1,f.warp*3/4);
+            out.eased=s.perFamily?-1:s.amount;
+        }
+        auto next=d;
+        try{out.result=generator.apply(next,mode,focus,s,registry);}
+        catch(const std::exception& e){if(draw==0)throw;out.lastReason=e.what();continue;}
+        ++out.draws;
+        if(!out.judged){out.doc=std::move(next);return out;}
+        RollLoudness after;
+        try{after=rollListen(next);}catch(const std::exception& e){out.lastReason=e.what();continue;}
+        out.verdict=rollVerdict(before,after);
+        if(out.verdict.accepted){out.doc=std::move(next);return out;}
+        out.lastReason=out.verdict.reason;
+    }
+    return out;
+}
 }

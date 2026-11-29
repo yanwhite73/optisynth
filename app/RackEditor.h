@@ -359,7 +359,8 @@ public:
         }
         // 9. Level check: rolls on real patches never leave them silent or clipping, and report the change.
         {
-            RollSettings bold;bold.amount=60;bold.modelChance=30;
+            // Yan's settings when he heard silence (request 185).
+            RollSettings bold;bold.amount=83;bold.controlsMin=12;bold.controlsMax=16;bold.modulesMin=3;bold.modulesMax=8;bold.modelChance=46;
             for(int preset:{45,46,42}){
                 require(loadFactory(preset),"Level-check fixture loads");drain();
                 const auto baseline=probe(document);
@@ -368,7 +369,7 @@ public:
                     if(!rollUndo)continue;   // a refused roll changes nothing
                     require(result.contains("level"),"A roll reports its level change");
                     const auto after=probe(document);
-                    require(after.rms>baseline.rms*1e-3&&after.peak<.99f,"A roll never leaves the patch silent or clipping");
+                    require(after.rms>=baseline.rms*.1&&after.rms>=std::pow(10.0,-54/20.0)&&after.peak<.99f,"A roll never leaves the patch silent, 20 dB down or clipping");
                     undoRoll();drain();
                 }
             }
@@ -1984,47 +1985,23 @@ private:
         return s;
     }
     void storeRollSettings(const RollSettings& s){prefs.set("rollSettings",JSON::toString(s.toVar(),true));}
-    // 1.5 s of the patch: its own sequencer if it has one, otherwise a held A3. Level after the output gain.
+    // The roll's level check lives with the roll (PatchVariation.h) so the audit uses the same rule.
     struct Loudness { double rms=0; float peak=0; };
-    static Loudness probe(const RackDocument& d){
-        Runtime r(d.graph,sampleBank(d),d.spectral);
-        const bool sequenced=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
-        r.clock.tempo(d.tempo);if(sequenced)r.clock.play(true);
-        std::array<float,480> left{},right{};double sum=0;float peak=0;
-        for(int block=0;block<150;++block){
-            r.render(left.data(),right.data(),480,{57,.8f,!sequenced&&block<100,!sequenced&&block==0},nullptr,nullptr);
-            for(size_t k=0;k<left.size();++k){
-                const float l=left[k]*d.gain,rr=right[k]*d.gain;
-                if(!std::isfinite(l)||!std::isfinite(rr))return {0,99.f};
-                sum+=double(l)*l+double(rr)*rr;peak=std::max({peak,std::abs(l),std::abs(rr)});
-            }
-        }
-        return {std::sqrt(sum/(2.0*150*480)),peak};
-    }
+    static Loudness probe(const RackDocument& d){const auto l=rollListen(d);return {l.rms,l.finite?l.peak:99.f};}
     String rollPatch(Roll mode,const std::string& id){return rollPatch(mode,id,rollSettings());}
     String rollPatch(Roll mode,const std::string& id,const RollSettings& settings){
         if(loading)return "Wait for the patch to finish loading";
         try{
-            // Level check: up to six draws; refuse silence (60 dB down), clipping and rises over 12 dB.
-            const auto baseline=probe(document);
-            const bool judged=baseline.rms>1e-4;
-            std::optional<RackDocument> accepted;std::string result,lastError;double change=0;
-            for(int attempt=0;attempt<6&&!accepted;++attempt){
-                auto next=document;
-                try{result=variation.apply(next,mode,id,settings,registry);}catch(const std::exception& e){if(attempt==0)throw;lastError=e.what();continue;}
-                if(!judged){accepted=std::move(next);break;}
-                Loudness after;
-                try{after=probe(next);}catch(const std::exception& e){lastError=e.what();continue;}
-                change=20*std::log10((after.rms+1e-12)/baseline.rms);
-                const bool clipping=after.peak>=.99f&&baseline.peak<.99f;
-                if(change<-60||change>12||clipping){lastError=change<-60?"silent":clipping?"clipping":"more than 12 dB louder";continue;}
-                accepted=std::move(next);
-            }
-            if(!accepted){
-                const String refusal=String("Six draws failed the level check (")+lastError+"). Nothing changed: lower Amount or Warp.";
+            // Level check (request 185): up to ten draws, easing a bold Amount after five refusals.
+            auto outcome=rollChecked(variation,document,mode,id,settings,registry);
+            if(!outcome.doc){
+                const String refusal=String("Ten draws failed the level check (")+outcome.lastReason+"). Nothing changed: lower Amount or Warp.";
                 message(refusal,true);return refusal;
             }
-            if(judged)result+=(String(", level ")+(change>=0?"+":"")+String(change,1)+" dB").toStdString();
+            std::string result=outcome.result;
+            if(outcome.judged)result+=(String(", level ")+(outcome.verdict.change>=0?"+":"")+String(outcome.verdict.change,1)+" dB").toStdString();
+            if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
+            auto accepted=std::move(outcome.doc);
             auto next=std::move(*accepted);
             const bool structural=mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll;
             auto before=document;const bool dirty=presetDirty;

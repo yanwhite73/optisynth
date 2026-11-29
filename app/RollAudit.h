@@ -1,0 +1,90 @@
+#pragma once
+#include "PatchVariation.h"
+
+// Request 185: measure what rolls do to real patches. Renders nothing to disk but a CSV and a summary;
+// it opens no audio device and never writes a preset.
+//
+//   Optisynth --roll-audit "<folder>" [amount=83] [controls=12-16] [modules=3-8] [model=46] [rolls=8] [patches=<folder>]
+//
+// For every factory preset and every patch under patches/, each roll mode is drawn `rolls` times.
+// Each draw records:
+//   - whether the 0.0.47 level check (1.5 s of one held note, refusing only a 60 dB drop) accepted it;
+//   - its level over three seconds of real playing (rollListen);
+//   - what the current check (rollChecked) delivers from the same starting point.
+namespace optisynth {
+inline RollLoudness legacyProbe(const RackDocument& d){
+    Runtime r(d.graph,sampleBank(d),d.spectral);
+    const bool sequenced=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
+    r.clock.tempo(d.tempo);if(sequenced)r.clock.play(true);
+    std::array<float,480> left{},right{};double sum=0;float peak=0;
+    for(int block=0;block<150;++block){
+        r.render(left.data(),right.data(),480,{57,.8f,!sequenced&&block<100,!sequenced&&block==0},nullptr,nullptr);
+        for(size_t k=0;k<left.size();++k){const float l=left[k]*d.gain,rr=right[k]*d.gain;
+            if(!std::isfinite(l)||!std::isfinite(rr))return {0,0,false};
+            sum+=double(l)*l+double(rr)*rr;peak=std::max({peak,std::abs(l),std::abs(rr)});}
+    }
+    return {std::sqrt(sum/(2.0*150*480)),peak,true};
+}
+inline bool legacyAccepts(const RollLoudness& before,const RollLoudness& after){
+    if(!after.finite)return false;
+    const double change=20*std::log10((after.rms+1e-12)/before.rms);
+    return !(change<-60||change>12||(after.peak>=.99f&&before.peak<.99f));
+}
+inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
+    RollSettings s;s.amount=83;s.controlsMin=12;s.controlsMax=16;s.modulesMin=3;s.modulesMax=8;s.modelChance=46;int rolls=8;juce::File extra;
+    for(const auto& a:args){
+        const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
+        auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
+        if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
+        else if(key=="patches")extra=juce::File(value.unquoted());
+        else if(key=="controls")range(s.controlsMin,s.controlsMax);else if(key=="modules")range(s.modulesMin,s.modulesMax);
+        else throw std::runtime_error("Unknown audit option "+a.toStdString());
+    }
+    s.validate();
+    if(!folder.createDirectory())throw std::runtime_error("Cannot create "+folder.getFullPathName().toStdString());
+    std::vector<std::pair<std::string,RackDocument>> patches;
+    for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
+    if(extra.isDirectory())for(const auto& file:extra.findChildFiles(juce::File::findFiles,true,"*.optisynth"))
+        try{patches.push_back({file.getFileNameWithoutExtension().toStdString(),readRack(juce::JSON::parse(file))});}catch(...){}
+    struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0; };
+    std::map<std::string,Tally> tally;
+    juce::String csv="patch,mode,seed,legacy_accepted,actual_change_db,silent,checked_accepted,checked_change_db,checked_draws,eased_amount,reason\n";
+    int skipped=0;const auto registry=moduleRegistry();
+    for(auto& [name,doc]:patches){
+        try{prepareSamples(doc);}catch(...){}
+        RollLoudness before,legacyBefore;
+        try{before=rollListen(doc);legacyBefore=legacyProbe(doc);}catch(...){++skipped;continue;}
+        if(!before.finite||before.rms<=1e-4){++skipped;continue;}   // silent before any roll: nothing to judge
+        for(auto mode:{Roll::patch,Roll::subset,Roll::chain,Roll::modulation}){
+            const std::string modeName=mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":"modulation";
+            for(int seed=1;seed<=rolls;++seed){
+                auto next=doc;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));
+                try{g.apply(next,mode,"",s,registry);}catch(...){continue;}
+                auto& t=tally[modeName];++t.draws;
+                RollLoudness actual,legacy;
+                try{actual=rollListen(next);legacy=legacyProbe(next);}catch(...){actual={0,0,false};legacy={0,0,false};}
+                const bool legacyOk=legacyAccepts(legacyBefore,legacy);
+                const auto verdict=rollVerdict(before,actual);
+                const bool silent=!actual.finite||verdict.change<-20||actual.rms<std::pow(10.0,-54/20.0);
+                if(legacyOk){++t.legacyAccepted;if(silent)++t.legacySilent;}
+                PatchVariation h(uint32_t(seed*104729+7));
+                RollOutcome outcome;
+                try{outcome=rollChecked(h,doc,mode,"",s,registry);}catch(...){}
+                if(outcome.doc){++t.accepted;t.drawsUsed+=outcome.draws;if(outcome.eased>=0)++t.eased;}else ++t.failed;
+                csv<<juce::String(name).replace(","," ")<<","<<modeName<<","<<seed<<","<<int(legacyOk)<<","<<juce::String(verdict.change,1)<<","<<int(silent)<<","
+                   <<int(bool(outcome.doc))<<","<<juce::String(outcome.verdict.change,1)<<","<<outcome.draws<<","<<outcome.eased<<","<<juce::String(outcome.lastReason).replace(","," ")<<"\n";
+            }
+        }
+    }
+    juce::String summary;
+    summary<<"Roll audit: Amount "<<s.amount<<"%, controls "<<s.controlsMin<<"-"<<s.controlsMax<<", modules "<<s.modulesMin<<"-"<<s.modulesMax
+           <<", model change "<<s.modelChance<<"%, "<<rolls<<" draws per mode per patch; "<<int(patches.size())-skipped<<" patches judged, "<<skipped<<" silent or unrenderable before rolling.\n";
+    for(const auto& [mode,t]:tally)
+        summary<<mode<<": "<<t.draws<<" draws. Old check accepted "<<t.legacyAccepted<<", of which "<<t.legacySilent<<" were silent or more than 20 dB down. "
+               <<"New check: "<<t.accepted<<" sounding results ("<<t.eased<<" with Amount eased), "<<t.failed<<" refused after ten draws, "
+               <<juce::String(t.accepted?double(t.drawsUsed)/t.accepted:0.0,1)<<" draws on average.\n";
+    folder.getChildFile("roll-audit.csv").replaceWithText(csv);
+    folder.getChildFile("roll-audit.txt").replaceWithText(summary);
+    return summary;
+}
+}

@@ -19,7 +19,7 @@ acceptance checks before implementation.
 | Per-row dice | **Reroll movements** redraws the rate, shape and depth of every randomiser-made movement inside the current ranges. Routes from the patch's own sources keep their source |
 | Curated targets; feedback and resonance capped at 0.85; level, gain, pitch and tuning excluded | Feedback and resonance are rolled but capped at 85% of their range. Tuning, output level and gain stay excluded. Momentary and state switches (Play, Seed, Freeze, Hold) never change |
 | Locks | **Locks** per module and per control, saved with the patch. Every roll skips them |
-| — | **Level check.** Each roll renders 1.5 s of the patch before and after, using its sequencer if it has one and a held note if not. It retries up to six draws to avoid silence (−60 dB relative to the original), clipping and rises above +12 dB. It reports the level change |
+| — | **Level check** (corrected in 0.0.50, request 185). Each roll listens to 3 s of the patch before and after: its sequencer if it has one, otherwise three held notes sent both as a note and as keyboard events, so polyphonic patches are judged. It refuses a draw more than 20 dB quieter, below −54 dBFS, clipping, or more than 12 dB louder. After five refusals it eases Amount and Warp by a quarter on each further draw, up to ten draws. It reports the level change and any easing. `--roll-audit` measures this across every factory and library patch |
 
 Families follow each module's own family:
 - Sources: oscillators, drums, Weft, the Spectral engine.
