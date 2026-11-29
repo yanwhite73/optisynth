@@ -3,6 +3,7 @@
 #include "../src/modular/chord_arp.h"
 #include "MixerReadout.h"
 #include "Theme.h"
+#include "Icons.h"
 #include "../src/modular/player.h"
 #include "../src/modular/granular_tape.h"
 #include "../src/modular/physical_resonator.h"
@@ -604,7 +605,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     std::string current,family,instance;bool routed=true,highlighted=false;
     std::function<void()> selectionChanged,activated,rowMenu;
     std::function<void(const Port&,bool,juce::Component*)> portClicked;
-    TextButton sampleButton{"Load WAV..."},menuButton{String::fromUTF8("\xe2\x8b\xaf")};Label sampleName,strokeRole;SamplePtr sample;std::string samplePath;
+    TextButton rollButton,rollLockButton,bypassButton,sampleButton{"Load WAV..."},menuButton{String::fromUTF8("\xe2\x8b\xaf")};Label sampleName,strokeRole;SamplePtr sample;std::string samplePath;
     std::function<void()> chooseSample;std::function<void(const File&)> sampleDropped;
     int knob=44;   // density: knob diameter in pixels
     // Request 137: Mala's face, laid out after the original panel and drawn by us.
@@ -634,6 +635,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         addAndMakeVisible(choice);choice.onChange=[this]{if(selectionChanged)selectionChanged();};addMouseListener(this,true);
         addChildComponent(mixMeter);
         addChildComponent(saveArp);saveArp.setTooltip("Save the last 16 completed steps in a separate preset with an editable Performance pattern");
+        addChildComponent(bypassButton);addChildComponent(rollLockButton);addChildComponent(rollButton);optiui::HeaderLook::set(rollButton,optiui::Icon::dice);
         addChildComponent(menuButton);menuButton.setTooltip("Rows: start a new row here, move this module left or right");menuButton.onClick=[this]{if(rowMenu)rowMenu();};
         addChildComponent(sampleButton);addChildComponent(sampleName);addChildComponent(strokeRole);strokeRole.setFont(font(text::label));strokeRole.setColour(Label::textColourId,ink);sampleButton.onClick=[this]{if(chooseSample)chooseSample();};
         sampleName.setFont(font(text::label));sampleName.setColour(Label::textColourId,ink);
@@ -1065,7 +1067,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 jack->setTooltip(String(instance)+"."+String(p.id)+(output?" / output":" / choose input source"));
                 jack->onClick=[this,p,output,ptr]{if(!ptr->pulling&&portClicked)portClicked(p,output,ptr);};addAndMakeVisible(*jack);jacks.push_back(std::move(jack));};
             for(const auto& p:t.inputs)add(p,false);for(const auto& p:t.outputs)add(p,true);}
-        menuButton.setVisible(bool(rowMenu));
+        menuButton.setVisible(bool(rowMenu));rollButton.setVisible(bool(rollButton.onClick));rollLockButton.setVisible(bool(rollLockButton.onClick));bypassButton.setVisible(bool(bypassButton.onClick));
         spectralTextWidth=0;if(spectral)for(const auto& k:knobs)spectralTextWidth=std::max(spectralTextWidth,k->textWidth());
         resized();repaint();
     }
@@ -1177,7 +1179,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(current.empty())return;auto r=getLocalBounds().toFloat();const auto ink2=panelInk(current);
         g.setColour(panelColour(current));g.fillRoundedRectangle(r,3);g.setColour(highlighted?Colour(0xfff0c76c):ink2.withAlpha(.6f));g.drawRoundedRectangle(r.reduced(1),3,highlighted?2:1);
         g.setColour(optiui::familyColour(optiui::moduleFamily(current)));g.fillRect(3,5,4,15);
-        g.setFont(font(text::header));g.setColour(ink2);g.drawText(String(instance).toUpperCase()+"  /  "+String(family).toUpperCase(),pad,4,getWidth()-2*pad-14,15,Justification::centredLeft,true);
+        g.setFont(font(text::header));g.setColour(ink2);g.drawText(String(instance).toUpperCase()+"  /  "+String(family).toUpperCase(),pad,4,getWidth()-2*pad-(bypassButton.isVisible()?64:14),15,Justification::centredLeft,true);
         g.setColour(routed?Colour(0xffcbe0a8):Colour(0xff7b7b70));g.fillEllipse(float(getWidth()-pad-6),8,6,6);
         g.setColour(ink2.withAlpha(.35f));g.drawHorizontalLine(dividerY,float(pad),float(getWidth()-pad));
         if(plate){
@@ -1214,7 +1216,12 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     }
     void resized() override {
         const int inner=getWidth()-2*pad;
-        choice.setBounds(pad,21,inner-(menuButton.isVisible()?28:0),24);menuButton.setBounds(getWidth()-pad-24,21,24,24);
+        auto heading=Rectangle<int>(pad,21,inner,24);
+        if(menuButton.isVisible()){menuButton.setBounds(heading.removeFromRight(24));heading.removeFromRight(4);}
+        if(rollLockButton.isVisible())rollLockButton.setBounds(getWidth()-pad-59,1,21,18);
+        if(bypassButton.isVisible())bypassButton.setBounds(getWidth()-pad-36,1,21,18);
+        if(rollButton.isVisible()){rollButton.setBounds(heading.removeFromRight(24));heading.removeFromRight(4);}
+        choice.setBounds(heading);
         const auto bank=jackBank(inner);
         jackTop=getHeight()-footerHeight-4-gap-bank.rows*jackPitch;
         dividerY=jackTop;

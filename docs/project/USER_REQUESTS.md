@@ -1759,3 +1759,35 @@ no audio from any generated patch
 ```text
 can we have a compressor limiter on by default
 ```
+
+## 192 — Dice on each module
+
+```text
+there should be a dice on each module too for targeted rolls
+```
+
+## 193 — LFO ranges on the main Randomise screen
+
+```text
+lfo should be range amd amount on the main random screen
+```
+
+## 194 — Make Randomise actions understandable
+
+```text
+none of this is clear to me
+```
+
+Screenshot of the Current rack section with a module picker, include switch, variation buttons and audio/modulation routing actions.
+
+## 195 — Module locks in the list and on the module
+
+```text
+may as well put a lock by a list of each module, and a lock on the module as well
+```
+
+## 196 — Bypass each module
+
+```text
+and a bypass for each module too
+```

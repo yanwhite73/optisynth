@@ -55,6 +55,43 @@ int main(int argc,char** argv){try {
     std::filesystem::create_directories("build/fixtures");
     std::filesystem::create_directories("build/auditions/tests");
     {
+        GraphSpec graph;
+        graph.nodes={{"tone","osc.sine",{}},{"pair","utility.stereo",{}},{"room","fx.prism_tank",{}}};
+        graph.connections={{{"tone","out"},{"pair","right"}},{{"pair","out"},{"room","in"}}};
+        graph.outputs={{"room","out"}};graph.nodes.back().bypassed=true;
+        Runtime rack(graph);
+        graph.outputs={{"pair","out"}};Runtime dry(graph);
+        std::array<float,1024> left{},right{},refLeft{},refRight{};
+        const Note held{57,.8f,true,true};
+        rack.render(left.data(),right.data(),1024,held);dry.render(refLeft.data(),refRight.data(),1024,held);
+        check(left==refLeft && right==refRight && right!=left,"Bypassed effect returns the exact stereo input from the first sample");
+        rack.controls("tone")->bypassed=true;dry.render(refLeft.data(),refRight.data(),1024,{57,.8f,true,false});
+        rack.render(left.data(),right.data(),1024,{57,.8f,true,false});
+        check(std::abs(right[31]-refRight[31]*.75f)<1.e-6f && std::all_of(right.begin()+128,right.end(),[](float x){return x==0;}),
+              "Bypassing a sounding source ramps to silence over 128 samples");
+        rack.controls("tone")->bypassed=false;
+        rack.render(left.data(),right.data(),1024,{57,.8f,true,false});dry.render(refLeft.data(),refRight.data(),1024,{57,.8f,true,false});
+        check(std::equal(right.begin()+128,right.end(),refRight.begin()+128),"Source returns in phase with the uninterrupted reference");
+    }
+    {
+        GraphSpec graph;
+        graph.nodes={{"seq","seq.euclidean",{}},{"tone","osc.sine",{}},{"voices","voice.mix",{}}};
+        graph.connections={{{"seq","notes"},{"voices","notes"}},{{"tone","out"},{"voices","in"}}};
+        graph.outputs={{"voices","out"}};
+        Runtime rack(graph);rack.clock.play(true);std::array<float,480> signal{};
+        auto gated=[&]{for(int i=0;i<rack.voiceGroupSize();++i)if(rack.voiceNote(i).gate)return true;return false;};
+        for(int i=0;i<150 && !gated();++i)rack.render(signal.data(),480,{});
+        check(gated(),"Sequencer has a held note before bypass");
+        rack.controls("seq")->bypassed=true;rack.render(signal.data(),480,{});
+        check(!gated(),"Bypassing a sequencer releases held voices");
+        bool muted=true;
+        for(int i=0;i<100;++i){rack.render(signal.data(),480,{});muted=muted && !gated();}
+        check(muted,"A bypassed running sequencer emits no new notes");
+        rack.controls("seq")->bypassed=false;
+        for(int i=0;i<150 && !gated();++i)rack.render(signal.data(),480,{});
+        check(gated(),"Sequencer resumes on its running clock");
+    }
+    {
         MasterDynamics dynamics;
         float left=.1f,right=-.05f;
         dynamics.process(left,right,true);

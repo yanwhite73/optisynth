@@ -38,6 +38,64 @@ void Runtime::prepareBuffers(NodeBuffers& n,AudioModule* module,const ModuleType
         n.eventOutputs[p]=eventIndex++==0?&n.events:&n.additionalEvents[size_t(eventIndex-2)];
 }
 
+// Resolve dry sockets once when the graph is wired. FM, side chains and return sockets
+// are never mistaken for the main signal. Outputs without dry taps fade to silence.
+void Runtime::prepareBypass(NodeBuffers& n,const ModuleType& type,const std::vector<int>& patched,bool bypassed){
+    n.module->controls->bypassed.store(bypassed);
+    n.dryMix=bypassed?1.f:0.f;n.bypassWasOn=bypassed;
+    auto input=[&](const std::string& id,bool right=false)->const float*{
+        for(size_t i=0;i<type.inputs.size();++i)if(type.inputs[i].id==id && patched[i])
+            return right?n.inRight[i]:n.in[i];
+        return nullptr;
+    };
+    auto tap=[&](size_t out,const float* left,const float* right,float gain=1.f){
+        if(left || right)n.dryTaps.push_back({out,left?left:zero_.data(),right?right:zero_.data(),gain});
+    };
+    const auto& id=type.id;
+    if(id=="voice.mix" || id=="utility.mix" || id=="utility.stereo_mix")return; // mixer bypass mutes the bus
+    auto l=input("in"),r=input("in",true);
+    if(id=="analog.dual_lpg"){
+        for(auto key:{"a_in","b_in","aux"})tap(0,input(key),input(key));
+        tap(1,input("a_in"),input("a_in"));tap(2,input("b_in"),input("b_in"));return;
+    }
+    if(id=="utility.downmix"){tap(0,l,l,.5f);tap(0,r,r,.5f);return;}
+    if(id=="utility.stereo"){tap(0,input("left"),input("right"));return;}
+    if(id=="fx.dual_loop"){tap(0,l,r);tap(0,input("a"),input("b"));return;}
+    if(id=="fx.twin_loops"){
+        if(auto a=input("a")){l=a;r=a;}
+        if(!r)r=l;
+        if(auto b=input("b"))r=b;
+        tap(1,l,l);tap(2,r,r);
+    }
+    if(id=="fx.granular_tape" || id=="fx.granular_texture"){
+        if(auto left=input("in_l"))l=left;
+        if(auto right=input("in_r"))r=right;
+        if(!r)r=l;
+        if(!l && id=="fx.granular_tape")l=r;
+    }
+    if(!type.outputs.empty() && type.outputs.front().type==SignalType::Audio)tap(0,l,r);
+}
+
+void Runtime::applyBypass(NodeBuffers& n,int frames) noexcept {
+    const bool on=n.module->controls->bypassed.load(std::memory_order_relaxed);
+    if(!on && n.dryMix==0 && !n.bypassWasOn)return;
+    if(on)for(auto* bus:n.eventOutputs)if(bus){
+        bus->begin(uint32_t(frames));
+        if(!n.bypassWasOn)bus->push({0,allNoteSources,0,NoteEventKind::Reset});
+    }
+    n.bypassWasOn=on;
+    std::array<float,quantum> dry;
+    const float step=on?1.f/128:-1.f/128;
+    for(int k=0;k<frames;++k){n.dryMix=std::clamp(n.dryMix+step,0.f,1.f);dry[k]=n.dryMix;}
+    for(size_t p=0;p<n.out.size();++p)for(int k=0;k<frames;++k){
+        n.out[p][k]*=1-dry[k];n.outRight[p][k]*=1-dry[k];
+    }
+    for(const auto& tap:n.dryTaps)for(int k=0;k<frames;++k){
+        n.out[tap.port][k]+=tap.left[k]*dry[k]*tap.gain;
+        n.outRight[tap.port][k]+=tap.right[k]*dry[k]*tap.gain;
+    }
+}
+
 Runtime::Runtime(const GraphSpec& spec,const SampleBank& samples,const SpectralBank& spectral) : spec_(spec) {
     auto registry = moduleRegistry(samples,spectral);
     const auto plan=compileGraph(spec,registry);int engines=0;
@@ -148,6 +206,7 @@ Runtime::Runtime(const GraphSpec& spec,const SampleBank& samples,const SpectralB
             if (root.node == i) outputs[size_t(root.port)] = true;
         for (int v = 0; v < voicesOf(i); ++v) {
             auto* module = instance(i,v).module;
+            prepareBypass(instance(i,v),findType(registry,typeOf(i)),patched,spec.nodes[size_t(graph_.plan.nodes[size_t(i)])].bypassed);
             module->patched(patched);
             module->patchedOutputs(outputs);
         }
@@ -186,6 +245,7 @@ void Runtime::continueMovementFrom(Runtime& previous) noexcept {
     // Keep the new graph's wiring and buffers. Move the sounding processors into
     // those buffers; their unused replacements retire with the old graph on the UI thread.
     auto resume=[](NodeBuffers& dest,NodeBuffers& source){
+        dest.dryMix=source.dryMix;dest.bypassWasOn=source.bypassWasOn;
         dest.owner.swap(source.owner);
         std::swap(dest.module,source.module);
         std::swap(dest.lfoPhase,source.lfoPhase);
@@ -422,7 +482,7 @@ void Runtime::render(float* out,float* right,int frames,Note note,const ClockFra
                         *instance(i,v).lfoPhase=*node.lfoPhase;
                 }
                 for(int v=0;v<voices;++v)if(slots_[size_t(v)].awake || (v==0 && node.lfoPhase))
-                    processVoice(instance(i,v),n,time,v);
+                    {auto& copy=instance(i,v);processVoice(copy,n,time,v);applyBypass(copy,n);}
                 continue;
             }
             if(i==mixer_){
@@ -434,6 +494,7 @@ void Runtime::render(float* out,float* right,int frames,Note note,const ClockFra
                     liveRight_[size_t(v)]=awake?mixRight_[size_t(v)]:zero_.data();
                 }
                 voiceMixer_->mix(liveLeft_.data(),liveRight_.data(),voices,n,node.out[0],node.outRight[0],node.effective.data());
+                applyBypass(node,n);
                 for(int v=0;v<voices;++v){
                     auto& slot=slots_[size_t(v)];
                     if(!slot.awake){slot.level=0;continue;}
@@ -447,6 +508,7 @@ void Runtime::render(float* out,float* right,int frames,Note note,const ClockFra
                 continue;
             }
             processNode(node,n,time,note,first?keys:nullptr);
+            applyBypass(node,n);
         }
         std::fill_n(out, n, 0.f);
         std::fill_n(right,n,0.f);

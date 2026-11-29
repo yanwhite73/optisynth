@@ -1813,3 +1813,19 @@ The output previously clamped each stereo channel independently at ±0.95. The m
 Regression checks cover unity on quiet signals, stereo balance on an asymmetric transient, sustained 2:1 compression, release, bypass, device-rate overshoot and Settings persistence. The roll audit records raw and master output levels for each renderable preset in `master-output.csv`.
 
 Installed 0.0.53 at the canonical Release location, SHA-256 `f764e5ef5b3d…`. Native UI, CoreAudio, 660 optimised modular checks and 646 sanitizer checks passed. Both the default and 83% Amount audits verified device-rate levels across 62 library/factory patches and 128 generated racks in total. Measurements are in `build/studies/master-dynamics-0.0.53/`; native receipts are in `build/reviews/master-dynamics-0.0.53/`.
+
+## 29 November 2026 — Module dice (request 192)
+
+Rack cards and focus views bind the die to the displayed node ID. Synth-panel sections use the nodes behind their controls and launchers; mixed sections ask which instance to roll. An explicit target bypasses group family inclusion for that draw only. The existing level check and undo apply. Locked modules and modules with no variable controls have inactive dice. The sequencer Keep-mode path preserves locked parameter overrides, including absent defaults.
+
+Request 193 moved LFO movement into the main Randomise page. Both pages use the same rate, amount and route controls, and the same saved settings.
+
+Request 194 identified that the Current rack grid implied its module picker targeted every action. Only the module roll and its locks use that picker. Module protection and audio wiring now have separate groups on the Module & wiring tab. Rolling a random subset sits beside its module count, and modulation actions sit beside their ranges. The native checks open each tab and verify its visible actions.
+
+Request 195 replaced the picker with a scrollable rack-order list. Every instance has its own die, whole-module lock and control-lock menu. Rack, focus, synth section and list read and write the same patch lock; mixed sections offer a checked instance menu. The native test locks Aether in the list, checks the rack lock and disabled die, then unlocks it on the rack and checks the list.
+
+The independent native replay twice flagged a quiet roll; the original failure reported no levels. Expanded diagnostics caught factory 42, Halo into Cumulus: the gate accepted −19.4 dB and the next performance measured −20.3 dB. The gate now leaves 3 dB above the relative and absolute quiet thresholds for a fresh performance. The independent playback assertions retain their old limits. The audit also rolls named modules and compares the complete serialized patch outside the target.
+
+Request 196 adds a saved bypass flag on each node. The live switch publishes to the existing control handle shared by the voices. The runtime resolves dry sockets while preparing the graph and crossfades for 128 samples; source outputs, control outputs, wet-only taps and mixer buses fade to zero. Event outputs release held notes on the switch. DSP keeps running through bypass to preserve tails and clock phase. The module list, rack, focus and section controls edit the same state. Older patches default to active.
+
+Delivered 0.0.54 to the canonical Release app, verified SHA-256 `372845f23b1e…` against the candidate. Native UI and CoreAudio callback checks passed, along with 667 optimised modular checks and 653 sanitizer checks. The two roll profiles judged all 62 patches, including 248 targeted module rolls with the rest of the graph preserved and 128 fresh racks with independent playback. Screens and receipts are in `build/reviews/module-dice-0.0.54/`, audio audits in `build/studies/module-dice-0.0.54/`.

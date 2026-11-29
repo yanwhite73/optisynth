@@ -103,6 +103,19 @@ public:
             Desktop::getInstance().addGlobalMouseListener(&clickAway);
         }
         viewMenu.onClick=[this]{showSettingsMenu();};viewMenu.setTooltip("Settings: view on load, default LFO rate, control size, cables, presets, audio and MIDI devices");
+        synthPanel.canRoll=[this](const std::string& id){return moduleCanRoll(id);};
+        synthPanel.isLocked=[this](const std::string& id){return PatchVariation::locked(document,id);};
+        synthPanel.isBypassed=[this](const std::string& id){return moduleBypassed(id);};
+        synthPanel.lockSection=[this](const auto& ids,TextButton& anchor){sectionSwitch(ids,anchor,false);};
+        synthPanel.bypassSection=[this](const auto& ids,TextButton& anchor){sectionSwitch(ids,anchor,true);};
+        synthPanel.rollSection=[this](const std::vector<std::string>& ids,TextButton& button){
+            if(ids.size()==1){rollModule(ids.front());return;}
+            PopupMenu menu;menu.addSectionHeader("Roll one module");
+            for(size_t i=0;i<ids.size();++i)menu.addItem(int(i)+1,String(ids[i])+" / "+panel(modelOf(ids[i])).name,moduleCanRoll(ids[i]));
+            menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&button),[safe=SafePointer<RackSynth>(this),ids](int result){
+                if(safe && result>0 && result<=int(ids.size()))safe->rollModule(ids[size_t(result-1)]);
+            });
+        };
         synthPanel.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::panel,{node,key});};
         synthPanel.movementOffset=[this](const MovementLink& link){return movementOffset(link);};
         editor.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::focus,{node,key});};
@@ -368,6 +381,8 @@ public:
         }
         // 9. Level check: rolls on real patches never leave them silent or clipping, and report the change.
         {
+            require(!rollVerdict({.026225,.128724f,true},{.026225*std::pow(10.,-19.4/20.),.019f,true}).accepted,
+                    "Borderline Halo roll leaves room for the next grain performance");
             // Yan's settings when he heard silence (request 185).
             RollSettings bold;bold.amount=83;bold.controlsMin=12;bold.controlsMax=16;bold.modulesMin=3;bold.modulesMax=8;bold.modelChance=46;
             for(int preset:{45,46,42}){
@@ -378,7 +393,8 @@ public:
                     if(!rollUndo)continue;   // a refused roll changes nothing
                     require(result.contains("level"),"A roll reports its level change");
                     const auto after=probe(document);
-                    require(after.rms>=baseline.rms*.1&&after.rms>=std::pow(10.0,-54/20.0)&&after.peak<.99f,"A roll never leaves the patch silent, 20 dB down or clipping");
+                    if(!(after.rms>=baseline.rms*.1 && after.rms>=std::pow(10.0,-54/20.0) && after.peak<.99f))
+                        throw std::runtime_error("Roll level regression on preset "+std::to_string(preset)+": baseline RMS "+std::to_string(baseline.rms)+", peak "+std::to_string(baseline.peak)+", rolled RMS "+std::to_string(after.rms)+", peak "+std::to_string(after.peak)+", "+result.toStdString());
                     undoRoll();drain();
                 }
             }
@@ -387,8 +403,13 @@ public:
         {
             require(loadFactory(46),"Panel fixture");drain();
             showVariations("aether");
-            require(variations&&variations->find("Amount")&&variations->find("Model change")&&variations->find("Rate min")&&variations->find("Depth max")
+            require(variations&&variations->find("Amount")&&variations->find("Model change")&&variations->find("Rate min")&&variations->find("Amount max")
                     &&variations->familySlider(kEffects,true),"Roll range controls present");
+            for(const auto* name:{"Rate min","Rate max","Amount min","Amount max"})
+                require(variations->find(name)->isVisible(),"LFO ranges available on main Randomise page");
+            variations->find("Rate max")->setValue(.43,sendNotificationSync);
+            variations->find("Amount max")->setValue(23,sendNotificationSync);
+            require(std::abs(rollSettings().rateMax-.43f)<.001f && rollSettings().depthMax==23,"Main LFO ranges edit saved roll settings");
             for(auto* sl:variations->sliders())require(!sl->isScrollWheelEnabled(),"Scroll wheel never edits a roll range");
             variations->find("Amount")->setValue(64,sendNotificationSync);
             require(rollSettings().amount==64,"Roll ranges persist in the preferences");
@@ -399,16 +420,28 @@ public:
                 throw std::runtime_error("Missing roll button: "+name.toStdString());
             };
             const auto original=JSON::toString(rackJSON(document)),key=String(presetKey);
-            ToggleButton* inclusion=nullptr;
-            for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<ToggleButton*>(child);b&&b->getButtonText()=="Include module")inclusion=b;
-            require(inclusion && inclusion->getToggleState(),"Selected module starts included");
-            inclusion->setToggleState(false,sendNotificationSync);
-            require(document.rollLocks.count("aether") && !button("Vary module").isEnabled(),"Exclude selected module from rolls");
-            inclusion->setToggleState(true,sendNotificationSync);
-            require(!document.rollLocks.count("aether") && button("Vary module").isEnabled(),"Include selected module again");
+            require(!variations->moduleRow("aether")->isShowing() && button("Add modulation routes").isVisible(),"Main actions have distinct scopes");
+            button("Module & wiring").setToggleState(true,sendNotificationSync);
+            require(variations->moduleRow("aether")->isShowing() && button("Connect a free input").isVisible() && !button("Add modulation routes").isVisible(),"Tools show module and wiring scopes");
+            auto* aetherRow=variations->moduleRow("aether");
+            require(aetherRow && !aetherRow->lock.getToggleState(),"Aether starts unlocked");
+            aetherRow->lock.onClick();
+            auto* aetherCard=hardware.find("aether");
+            require(document.rollLocks.count("aether") && !aetherRow->die.isEnabled() && aetherCard->rollLockButton.getToggleState(),"List lock also locks rack dice");
+            aetherRow->bypass.onClick();
+            const auto recalled=readRack(rackJSON(document));
+            require(node(recalled,"aether").bypassed && handles.at("aether")->bypassed && aetherCard->bypassButton.getToggleState() &&
+                    aetherRow->lock.getToggleState(),"Bypass syncs with the module, saves and leaves the lock intact");
+            {FileOutputStream stream(directory.getChildFile("roll-module-wiring.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Module tools capture");}
+            aetherCard->bypassButton.onClick();
+            require(!aetherRow->bypass.getToggleState() && !handles.at("aether")->bypassed,"Module re-enable reaches the list and live runtime");
+            aetherCard->rollLockButton.onClick();
+            require(!aetherRow->lock.getToggleState() && aetherRow->die.isEnabled(),"Rack unlock updates the list");
+            button("Patch").setToggleState(true,sendNotificationSync);
             button("Effects").setToggleState(false,sendNotificationSync);
             require(!rollSettings().families[kEffects].included && rollSettings().families[kEffects].chance==100,"Family toggle preserves its chance");
-            button("Family & LFO ranges").setToggleState(true,sendNotificationSync);
+            button("Family weights").setToggleState(true,sendNotificationSync);
             require(variations->find("Rate min")->isVisible()&&!variations->familySlider(kEffects,false)->isEnabled(),"Advanced tab shows ranges and excluded families");
             {FileOutputStream stream(directory.getChildFile("roll-family-ranges.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Family ranges capture");}
@@ -451,6 +484,32 @@ public:
             const auto count=document.graph.nodes.size();moduleBrowser->addSelected();drain();
             require(document.graph.nodes.size()==count+1&&modelOf(selected)=="fx.granular_texture","Add installs the selected module");
         }
+        {
+            require(loadFactory(46),"Module dice fixture");drain();
+            addModule("resonator.modal_synth");drain(); // Same model, different selected instance.
+            toggleRollLock("aether.damping");
+            const auto before=document;
+            const auto previous=JSON::toString(rackJSON(before));
+            auto* card=hardware.find("aether");
+            require(card && card->rollButton.isVisible() && card->rollButton.isEnabled(),"Aether has a roll button");
+            require(!card->rollButton.getBounds().intersects(card->menuButton.getBounds()) &&
+                    !card->rollButton.getBounds().intersects(card->choice.getBounds()),"Dice clears the model selector and row menu");
+            card->rollButton.onClick();
+            require(rollUndo && moved(before,document,"aether")>0,"Roll reaches the clicked instance");
+            auto other=document;
+            for(auto& n:other.graph.nodes)if(n.id=="aether")n=node(before,"aether");
+            require(JSON::toString(rackJSON(other))==previous,"Everything outside the target survives the roll");
+            require(value(before,"aether",spec("resonator.modal_synth","damping"))==
+                    value(document,"aether",spec("resonator.modal_synth","damping")),"Module dice preserves a locked knob");
+            undoRoll();require(JSON::toString(rackJSON(document))==previous,"Module dice undo restores exact patch");
+            selectNode("aether");
+            require(editor.rollButton.isVisible() && editor.rollButton.getTitle()=="Roll aether","Focus dice follows selection");
+            toggleRollLock("aether");
+            require(card->rollLockButton.getToggleState() && editor.rollLockButton.getToggleState() && !card->rollButton.isEnabled() && !editor.rollButton.isEnabled(),"Rack and focus dice reflect module lock");
+            toggleRollLock("aether");
+            FileOutputStream stream(directory.getChildFile("module-dice.png"));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(card->createComponentSnapshot(card->getLocalBounds()),stream),"Capture the module dice");
+        }
         require(directory.getChildFile("roll-ranges-check.txt").replaceWithText(
             "PASS: Amount 0/20/100, controls count, family Chance and Warp, model change, routes count/side/rate/depth and reroll, "
             "chains beyond the old catalogue with family Chance, locks with recall, feedback cap, level check on three factory patches, panel and persistence.\n"),
@@ -467,10 +526,11 @@ public:
             showVariations("aether");
             TextButton *vary=nullptr,*back=nullptr;
             for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(child)){
-                if(b->getButtonText()=="Vary module")vary=b;
+                if(b->getButtonText()=="Module & wiring")b->setToggleState(true,sendNotificationSync);
                 if(b->getButtonText()=="Undo last roll")back=b;
             }
-            require(vary && back && !back->isEnabled(),"Variation controls and initial undo state");
+            if(auto* row=variations->moduleRow("aether"))vary=&row->die;
+            require(vary && vary->isShowing() && back && !back->isEnabled(),"Variation controls and initial undo state");
             vary->onClick();require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
             {
                 FileOutputStream stream(directory.getChildFile("variation-panel.png"));
@@ -2102,10 +2162,40 @@ private:
             finish();return result;
         }catch(const std::exception& e){message(e.what(),true);return e.what();}
     }
+    bool moduleBypassed(const std::string& id) const {
+        for(const auto& n:document.graph.nodes)if(n.id==id)return n.bypassed;
+        return false;
+    }
+    void sectionSwitch(const std::vector<std::string>& ids,TextButton& anchor,bool bypass){
+        auto apply=[safe=SafePointer<RackSynth>(this),bypass](const std::string& id){
+            if(!safe||safe->modelOf(id).empty())return;
+            if(bypass)safe->toggleModuleBypass(id);else safe->toggleRollLock(id);
+        };
+        if(ids.size()==1){apply(ids.front());return;}
+        PopupMenu menu;menu.addSectionHeader(bypass?"Bypass modules":"Lock modules for rolls");
+        for(size_t i=0;i<ids.size();++i)menu.addItem(int(i)+1,String(ids[i])+" / "+panel(modelOf(ids[i])).name,true,
+            bypass?moduleBypassed(ids[i]):PatchVariation::locked(document,ids[i]));
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&anchor),[apply,ids](int result){
+            if(result>0 && size_t(result)<=ids.size())apply(ids[size_t(result-1)]);
+        });
+    }
+    void toggleModuleBypass(const std::string& id){
+        cancelLoading();
+        for(auto& n:document.graph.nodes)if(n.id==id){
+            n.bypassed=!n.bypassed;
+            auto h=handles.find(id);if(h!=handles.end() && h->second)h->second->bypassed.store(n.bypassed);
+            refreshModuleSwitches();return;
+        }
+    }
     // A lock is "node" or "node.parameter". Locks are part of the patch.
     void toggleRollLock(const std::string& key){
         if(document.rollLocks.count(key))document.rollLocks.erase(key);else document.rollLocks.insert(key);
+        refreshModuleSwitches();
+    }
+    void refreshModuleSwitches(){
         presetDirty=true;updatePresetDisplay();
+        for(auto& card:hardware.modules)bindModuleDice(*card);
+        bindModuleDice(editor);synthPanel.updateRollButtons();
         if(variations)variations->showModules(document,selected);
     }
     void showRollLocks(const std::string& node,Component* target){
@@ -2145,11 +2235,12 @@ private:
     }
     void showVariations(const std::string& id){
         auto popup=std::make_unique<VariationPanel>(document,id,rollSettings(),
-            [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node)->String{return safe?safe->rollPatch(mode,node):String();},
+            [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node)->String{if(!safe)return {};return mode==Roll::module?safe->rollModule(node):safe->rollPatch(mode,node);},
             [safe=SafePointer<RackSynth>(this)]()->String{return safe?safe->undoRoll():String();},bool(rollUndo),
             [safe=SafePointer<RackSynth>(this)](const RollSettings& s){if(safe)safe->storeRollSettings(s);},
             [safe=SafePointer<RackSynth>(this)](const std::string& node,Component* target){if(safe)safe->showRollLocks(node,target);},
-            [safe=SafePointer<RackSynth>(this)](const std::string& node){if(safe)safe->toggleRollLock(node);});
+            [safe=SafePointer<RackSynth>(this)](const std::string& node){if(safe)safe->toggleRollLock(node);},
+            [safe=SafePointer<RackSynth>(this)](const std::string& node){if(safe)safe->toggleModuleBypass(node);});
         variations=popup.get();
         CallOutBox::launchAsynchronously(std::move(popup),variationButton.getBounds(),this);
     }
@@ -2351,6 +2442,7 @@ private:
         if(!running||!link.lfo)return {};
         const auto it=handles.find(link.source);if(it==handles.end()||!it->second)return {};
         const auto& source=*it->second;
+        if(source.bypassed.load(std::memory_order_relaxed))return {};
         const float phase=source.lfoPhase.load(std::memory_order_relaxed);
         if(phase<0)return {};
         if(link.route>=0&&(!routeHandles||size_t(link.route)>=document.graph.modulations.size()))return {};
@@ -2579,10 +2671,35 @@ private:
             };
         }
     }
+    bool moduleCanRoll(const std::string& id) const {
+        const auto node=std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const auto& n){return n.id==id;});
+        return node!=document.graph.nodes.end() && PatchVariation::canRoll(document,*node);
+    }
+    String rollModule(const std::string& id){
+        const auto type=modelOf(id);
+        if(type.empty()||!moduleCanRoll(id))return "This module has no unlocked controls to roll.";
+        const auto result=rollPatch(Roll::module,id,rollSettings());
+        if(loading)message(result);
+        return result;
+    }
+    void bindModuleDice(ModulePanel& card){
+        auto& button=card.rollButton;
+        const auto id=card.instance;
+        button.onClick=[this,id]{rollModule(id);};
+        optiui::HeaderLook::moduleLock(card.rollLockButton,PatchVariation::locked(document,id),String(id));
+        optiui::HeaderLook::moduleBypass(card.bypassButton,moduleBypassed(id),String(id));
+        card.bypassButton.onClick=[this,id]{toggleModuleBypass(id);};
+        card.rollLockButton.onClick=[this,id]{toggleRollLock(id);};
+        button.setTitle("Roll "+String(id));
+        const bool enabled=moduleCanRoll(id);
+        button.setEnabled(enabled);
+        button.setTooltip(enabled?"Roll only "+String(id):PatchVariation::locked(document,id)?"Module locked":"No unlocked rollable controls");
+    }
     void rebuildHardware() {
         hardware.clear();
         for(const auto& node:document.graph.nodes){
             auto card=std::make_unique<ModulePanel>("all");auto* p=card.get();p->instance=node.id;p->knob=hardware.knob;p->openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::rack,{node,key});};p->movementOffset=synthPanel.movementOffset;
+            bindModuleDice(*p);
             p->rowMenu=[this,id=node.id]{MessageManager::callAsync([safe=SafePointer<RackSynth>(this),id]{if(safe)safe->showRowMenu(id);});};
             auto& values=hardware.values[node.id];for(const auto& v:node.parameters)values[node.type][v.first]=v.second;
             p->show(node.type,values,handles[node.id],[this,id=node.id](const std::string& key,float value){setParameter(id,key,value);});bindSamplePanel(*p,node.id);bindSpectralPanel(*p,node.id);
@@ -2760,7 +2877,7 @@ private:
         if(editor.sequencerWindowOpen())
             if(auto* card=hardware.find(editor.instance);card && card->current==editor.current && !card->sequencerWindowOpen())
                 card->openSequencerWindow();
-        editor.instance=node.id;editor.knob=hardware.knob;
+        editor.instance=node.id;editor.knob=hardware.knob;bindModuleDice(editor);
         editor.show(node.type,panelValues,handles[node.id],[this,id=node.id](const std::string& key,float value){setParameter(id,key,value);});bindSequencePanel(editor);
         bindSamplePanel(editor,node.id);
         bindSpectralPanel(editor,node.id);

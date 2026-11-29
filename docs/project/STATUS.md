@@ -8,6 +8,14 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.54 — Module dice, locks, bypass and LFO ranges
+
+Click the die beside a module’s model selector in the rack or focus view. In the synth panel, each section has a die in its heading; sections shared by several modules offer a choice of instance. The targeted roll uses your Randomise ranges, keeps the wiring and honours module and control locks. A sequencer die rolls its score in Keep mode. **Randomise → Undo last roll** restores the previous state.
+
+**Randomise → Patch → LFO movement** shows min/max rate (Hz), min/max amount (percentage of the target range), route count and sound/effect share. Add modulation routes or reroll generated LFOs immediately below. Use **Roll … random modules** for a subset, or **Module & wiring** for a scrollable list of every module, each with Roll, a lock, Bypass and Protect controls. The padlock beside the die on each module changes the same saved lock. The audio wiring section below the list inserts processors in series or connects a free audio input.
+
+The power button on a module, or **Bypass** in the list, switches it in and out. Effects and filters pass dry input. Generators, modulation and mixer buses mute. Sequencers release their notes and resume on the current clock. Audio switches with a 128-sample fade. The module continues to process so its timing and effect state survive an A/B. Bypass and roll protection save independently in the preset.
+
 ## 0.0.53 — Master compressor / limiter
 
 The standalone master processes both stereo channels together after output gain and patch crossfades. Compression starts at −9 dBFS with a 2:1 ratio, 8 ms attack and 120 ms release. A fast peak limiter has an 80 ms release and a −1 dBFS sample-peak ceiling, also enforced at the device sample rate. Quiet signals receive unity gain. **Settings → Audio → Master compressor / limiter** is enabled by default. The app remembers the bypass setting across launches and preset changes.

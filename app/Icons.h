@@ -4,7 +4,7 @@
 // Request 184: vector icons for the header and transport. Buttons keep their text and behaviour;
 // HeaderLook draws the icon named in the button's "icon" property beside (or instead of) the text.
 namespace optiui {
-enum class Icon { none, prev, next, browse, save, dice, gear, speaker, mute, play, stop, restart, flow, cables, minus, plus, fit, matrix };
+enum class Icon { none, prev, next, browse, save, dice, gear, speaker, mute, play, stop, restart, flow, cables, minus, plus, fit, matrix, unlocked, locked, power };
 
 inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, bool& filled) {
     using juce::Path;Path p;stroke=1.6f;filled=false;
@@ -20,7 +20,17 @@ inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, b
             p.startNewSubPath(x+w*.08f,y+h*.62f);p.lineTo(x+w*.08f,y+h*.9f);p.lineTo(x+w*.92f,y+h*.9f);p.lineTo(x+w*.92f,y+h*.62f);break;
         case Icon::dice:
             p.addRoundedRectangle(b.reduced(w*.06f),w*.2f);
-            for(auto [u,v]:std::initializer_list<std::pair<float,float>>{{.3f,.3f},{.7f,.3f},{.5f,.5f},{.3f,.7f},{.7f,.7f}})p.addEllipse(x+w*u-1.5f,y+h*v-1.5f,3.f,3.f);
+            break;
+        case Icon::power:
+            p.addCentredArc(cx,cy+h*.06f,w*.36f,h*.36f,0.f,.58f,juce::MathConstants<float>::twoPi-.58f,true);
+            p.startNewSubPath(cx,y+h*.07f);p.lineTo(cx,y+h*.50f);break;
+        case Icon::locked:
+        case Icon::unlocked:
+            p.addRoundedRectangle(x+w*.18f,y+h*.47f,w*.64f,h*.45f,w*.08f);
+            p.startNewSubPath(x+w*.31f,y+h*.47f);
+            p.lineTo(x+w*.31f,y+h*.31f);
+            p.cubicTo(x+w*.31f,y+h*.02f,x+w*.72f,y+h*.02f,x+w*.72f,y+h*.31f);
+            if(icon==Icon::locked)p.lineTo(x+w*.72f,y+h*.47f);
             break;
         case Icon::gear: {   // eight teeth around a hollow hub
             const float outer=w*.48f,inner=w*.36f;
@@ -67,6 +77,21 @@ inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, b
 struct HeaderLook final : juce::LookAndFeel_V4 {
     static HeaderLook& instance(){static HeaderLook look;return look;}
     static void set(juce::TextButton& b,Icon icon){b.getProperties().set("icon",int(icon));b.setLookAndFeel(&instance());}
+    static void moduleBypass(juce::TextButton& b,bool bypassed,const juce::String& name){
+        set(b,Icon::power);b.setToggleState(bypassed,juce::dontSendNotification);
+        b.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xffdd947c));
+        b.setColour(juce::TextButton::textColourOnId,juce::Colour(0xff171b1e));
+        const auto action=(bypassed?"Enable ":"Bypass ")+name;
+        b.setTitle(action);b.setTooltip(action);
+    }
+    static void moduleLock(juce::TextButton& b,bool locked,const juce::String& name){
+        set(b,locked?Icon::locked:Icon::unlocked);
+        b.setToggleState(locked,juce::dontSendNotification);
+        b.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xffe0a458));
+        b.setColour(juce::TextButton::textColourOnId,juce::Colour(0xff171b1e));
+        const auto action=(locked?"Unlock ":"Lock ")+name+" for rolls";
+        b.setTitle(action);b.setTooltip(action);
+    }
     void drawButtonText(juce::Graphics& g,juce::TextButton& b,bool over,bool down) override {
         auto icon=Icon(int(b.getProperties().getWithDefault("icon",0)));
         // Transport buttons change their word with their state; the icon follows.
@@ -78,7 +103,10 @@ struct HeaderLook final : juce::LookAndFeel_V4 {
         const auto text=b.getButtonText();
         const float size=std::min(15.f,area.getHeight()-8.f);
         juce::Rectangle<float> box;
-        if(text.isEmpty())box=area.withSizeKeepingCentre(size,size);
+        if(text.isEmpty() && (icon==Icon::dice || icon==Icon::locked || icon==Icon::unlocked || icon==Icon::power)){
+            const float side=std::min(16.f,float(std::min(b.getWidth(),b.getHeight())-4));
+            box=b.getLocalBounds().toFloat().withSizeKeepingCentre(side,side);
+        }else if(text.isEmpty())box=area.withSizeKeepingCentre(size,size);
         else{
             const auto font=getTextButtonFont(b,b.getHeight());
             const float textWidth=juce::GlyphArrangement::getStringWidth(font,text);

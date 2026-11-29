@@ -36,6 +36,7 @@ struct Panel {
 const std::vector<Panel>& panels();
 const Panel& panel(const std::string& type);
 struct Controls {
+    std::atomic<bool> bypassed{false};
     std::array<std::atomic<float>, maxParameters> values{};
     std::atomic<int> playhead{-1};
     std::atomic<float> lfoPhase{-1}, lfoRate{0}, lfoOutput{0};
@@ -126,6 +127,10 @@ private:
         std::vector<NoteEventBlock> additionalEvents;
         std::vector<NoteEventBlock*> eventOutputs;
         const NoteEventBlock* noteInput=nullptr;
+        struct DryTap { size_t port; const float* left; const float* right; float gain; };
+        std::vector<DryTap> dryTaps;
+        float dryMix=0;
+        bool bypassWasOn=false;
         bool receivesChord=false;
         HeldNotes held;
         Note routedNote;
@@ -136,6 +141,8 @@ private:
     struct VoiceSlot { Note note; bool active=false,awake=false,tuned=false; uint32_t source=0; uint64_t noteId=0, started=0, released=0; float pitch=0,target=0,detune=0,level=0; int quiet=0; };
     void prepareBuffers(NodeBuffers&, AudioModule*, const ModuleType&, const std::string& type);
     NodeBuffers& instance(int node,int voice) noexcept { return voice==0?nodes_[size_t(node)]:voiceCopies_[size_t(node)][size_t(voice-1)]; }
+    void prepareBypass(NodeBuffers&,const ModuleType&,const std::vector<int>& patched,bool bypassed);
+    static void applyBypass(NodeBuffers&,int frames) noexcept;
     void computeParameters(NodeBuffers&, int sampleOffset = 0) noexcept;
     void processNode(NodeBuffers&,int frames,const ClockFrame*,const Note&,const NoteEventBlock*) noexcept;
     void processVoice(NodeBuffers&,int frames,const ClockFrame*,int voice) noexcept;

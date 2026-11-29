@@ -955,6 +955,7 @@ inline juce::var rackJSON(const RackDocument& document) {
     for(const auto& n:document.graph.nodes) {
         auto* node=new juce::DynamicObject;node->setProperty("id",juce::String(n.id));node->setProperty("type",juce::String(n.type));
         auto* params=new juce::DynamicObject;for(const auto& p:n.parameters)params->setProperty(juce::Identifier(juce::String(p.first)),p.second);
+        if(n.bypassed)node->setProperty("bypassed",true);
         node->setProperty("parameters",juce::var(params));
         if(n.type=="seq.performance")node->setProperty("performance",performanceJSON(n.performance?*n.performance:defaultPerformance()));
         nodes.add(node);
@@ -1047,6 +1048,7 @@ inline RackDocument readRack(const juce::var& value) {
         if(!nodes||!links||!outputs||nodes->size()>kMaximumNodes||links->size()>kMaximumConnections||outputs->size()>kMaximumPorts)throw std::invalid_argument("Invalid/oversized rack");
         for(const auto& v:*nodes){
             NodeSpec n{identifier(v["id"]),identifier(v["type"]),{}};
+            if(v.hasProperty("bypassed")){if(!v["bypassed"].isBool())throw std::invalid_argument("Invalid module bypass");n.bypassed=bool(v["bypassed"]);}
             auto* params=v["parameters"].getDynamicObject();if(!params)throw std::invalid_argument("Missing node parameters");
             for(const auto& p:params->getProperties())n.parameters.push_back({p.name.toString().toStdString(),number(p.value)});
             if(n.type=="seq.performance")n.performance=readPerformance(v["performance"]);

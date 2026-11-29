@@ -119,7 +119,11 @@ struct RollVerdict { bool accepted=false; double change=0; std::string reason; }
 inline RollVerdict rollVerdict(const RollLoudness& before,const RollLoudness& after){
     if(!after.finite)return {false,0,"not finite"};
     const double change=20*std::log10((after.rms+1e-12)/std::max(before.rms,1e-12)),floor=std::pow(10.0,-54/20.0);
-    if(change<-20)return {false,change,"much quieter"};
+    // Granular and excited resonators give a different level on the next performance.
+    // Leave 3 dB between accepting the candidate and the independent playback floor.
+    if(change < -17)return {false,change,"much quieter"};
+    const auto quietMargin=floor*std::pow(10.0,3/20.0);
+    if(before.rms>=quietMargin && after.rms<quietMargin)return {false,change,"near the playback floor"};
     if(after.rms<floor&&before.rms>=floor)return {false,change,"nearly silent"};
     if(after.peak>=.99f&&before.peak<.99f)return {false,change,"clipping"};
     if(change>12)return {false,change,"more than 12 dB louder"};
@@ -143,12 +147,12 @@ public:
             if(locked(d,n.id)) continue;
             const int family=rollFamily(n.type);
             if(mode==Roll::module){
-                if(n.id!=focus || (family>=0 && !s.families[size_t(family)].included)) continue;
+                if(n.id!=focus)continue; // An explicit die targets this instance regardless of group inclusion.
             }else{
                 if(family<0 || std::find(active.begin(),active.end(),i)==active.end()) continue;
                 if(s.weight(family)==0) continue;
             }
-            if(n.type.rfind("seq.",0)==0 || !controls(d,n).empty() || !choices(d,n).empty()) modules.push_back(i);
+            if(canRoll(d,n)) modules.push_back(i);
         }
         if(modules.empty()) throw std::invalid_argument(mode==Roll::module&&locked(d,focus)?"This module is locked":"No variable controls in this selection");
         if(mode==Roll::patch){
@@ -172,6 +176,14 @@ public:
                 juce::Random random(juce::int64(integer(0,std::numeric_limits<int>::max())));
                 const auto before=n.parameters;const auto data=n.performance;
                 try{n=rollSequence(n,false,random);}catch(const std::exception&){continue;}
+                // The score roll can introduce sparse parameter overrides. Restore locked
+                // keys to their exact prior representation, including an absent override.
+                for(auto it=n.parameters.begin();it!=n.parameters.end();){
+                    if(!locked(d,n.id,it->first)){++it;continue;}
+                    const auto old=std::find_if(before.begin(),before.end(),[&](const auto& v){return v.first==it->first;});
+                    if(old==before.end())it=n.parameters.erase(it);
+                    else {it->second=old->second;++it;}
+                }
                 if(n.parameters!=before||n.performance!=data)++sequences;
                 continue;
             }
@@ -319,6 +331,9 @@ public:
         return false;
     }
     // Movements made by a roll carry this prefix, so Reroll movements can find them.
+    static bool canRoll(const RackDocument& d,const NodeSpec& n){
+        return !locked(d,n.id) && (isSequencerModule(n.type) || !controls(d,n).empty() || !choices(d,n).empty());
+    }
     static bool rollMovement(const std::string& id){return id.rfind("movement_",0)==0;}
     // Modules that run once per voice: everything feeding the voice mixer, up to a once-per-rack module
     // (the runtime's own rule). Such a module cannot feed or modulate anything after the mixer.

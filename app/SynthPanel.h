@@ -17,6 +17,7 @@ class SynthPanelView final : public juce::Component {
     // A titled group: JUCE Grid of two rows, each column as wide as its widest text.
     struct Section final : juce::Component {
         std::string title;const PanelTheme* theme=nullptr;std::vector<juce::Component*> items;int columns=1,knob=60;
+        TextButton rollButton,lockButton,bypassButton;std::vector<std::string> moduleIds;
         static constexpr int titleHeight=26,pad=8,gap=4;
         Control* controlAt(size_t i) const {return dynamic_cast<Control*>(items[i]);}
         bool isLauncher() const {return items.size()==1&&dynamic_cast<TextButton*>(items[0]);}
@@ -30,7 +31,7 @@ class SynthPanelView final : public juce::Component {
         Rectangle<int> naturalSize() const {
             if(isLauncher())return {0,0,2*pad+236,titleHeight+2*pad+34};
             int w=0;for(int x:columnWidths())w+=x;
-            return {0,0,2*pad+w+(columns-1)*gap,titleHeight+2*pad+rowCount()*cellHeight()+(rowCount()-1)*gap};
+            return {0,0,std::max(2*pad+w+(columns-1)*gap,82+int(juce::GlyphArrangement::getStringWidth(font(11).boldened(),String(title)))+2*pad),titleHeight+2*pad+rowCount()*cellHeight()+(rowCount()-1)*gap};
         }
         void paint(Graphics& g) override {
             auto r=getLocalBounds().toFloat().reduced(.5f);
@@ -38,10 +39,11 @@ class SynthPanelView final : public juce::Component {
             g.setColour(theme->legend.withAlpha(.22f));g.drawRoundedRectangle(r,4,1);
             g.setColour(theme->accent);g.fillRect(r.getX()+pad,float(titleHeight-3),r.getWidth()-2*pad,2.f);
             g.setColour(theme->legend);g.setFont(font(11).boldened());
-            g.drawText(String(title),pad,4,getWidth()-2*pad,titleHeight-8,Justification::centredLeft);
+            g.drawText(String(title),pad,4,getWidth()-2*pad-74,titleHeight-8,Justification::centredLeft);
         }
         // Items are children of the face, so they are placed in the face's coordinates.
         void layoutItems() {
+            rollButton.setBounds(getWidth()-pad-72,1,22,21);lockButton.setBounds(getWidth()-pad-47,1,22,21);bypassButton.setBounds(getWidth()-pad-22,1,22,21);
             if(items.empty())return;
             if(isLauncher()){items[0]->setBounds(getX()+pad*2,getY()+titleHeight+(getHeight()-titleHeight-34)/2,getWidth()-pad*4,34);return;}
             Grid grid;grid.columnGap=grid.rowGap=Grid::Px(gap);
@@ -57,6 +59,27 @@ class SynthPanelView final : public juce::Component {
     };
 public:
     std::function<void(const std::string&,const std::string&,float)> changed;
+    std::function<void(const std::vector<std::string>&,TextButton&)> rollSection;
+    std::function<void(const std::vector<std::string>&,TextButton&)> lockSection,bypassSection;
+    std::function<bool(const std::string&)> canRoll,isLocked,isBypassed;
+    void updateRollButtons(){
+        for(auto& section:sections){
+            const auto& ids=section->moduleIds;
+            section->rollButton.setEnabled(canRoll && std::any_of(ids.begin(),ids.end(),canRoll));
+            const auto count=isLocked?std::count_if(ids.begin(),ids.end(),isLocked):0;
+            optiui::HeaderLook::moduleLock(section->lockButton,!ids.empty() && size_t(count)==ids.size(),
+                                           ids.size()==1?String(ids.front()):String("section modules"));
+            const auto off=isBypassed?std::count_if(ids.begin(),ids.end(),isBypassed):0;
+            optiui::HeaderLook::moduleBypass(section->bypassButton,!ids.empty() && size_t(off)==ids.size(),
+                                             ids.size()==1?String(ids.front()):String("section modules"));
+            if(ids.size()>1){
+                const auto bypassState="Choose a module to bypass ("+String(int(off))+" of "+String(int(ids.size()))+" bypassed)";
+                section->bypassButton.setTitle(bypassState);section->bypassButton.setTooltip(bypassState);
+                const auto state="Choose a module to lock ("+String(int(count))+" of "+String(int(ids.size()))+" locked)";
+                section->lockButton.setTitle(state);section->lockButton.setTooltip(state);
+            }
+        }
+    }
     std::function<void(const std::string&)> openEditor;
     std::function<void(const std::string&,const std::string&)> openMovement;
     std::function<std::optional<MovementSample>(const MovementLink&)> movementOffset;
@@ -78,6 +101,7 @@ public:
             for(const auto& c:s.controls){
                 const auto node=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==c.node;});
                 if(node==d.graph.nodes.end())continue;
+                if(std::find(section->moduleIds.begin(),section->moduleIds.end(),c.node)==section->moduleIds.end())section->moduleIds.push_back(c.node);
                 if(c.parameter.empty()){
                     auto button=std::make_unique<TextButton>(c.label=="Stroke map"?String("Stroke map"):("Open "+String(panel(node->type).name)));
                     button->onClick=[this,id=c.node]{if(openEditor)openEditor(id);};
@@ -103,9 +127,17 @@ public:
             if(section->items.empty())continue;
             const bool launcher=section->items.size()==1&&dynamic_cast<TextButton*>(section->items[0]);
             section->columns=launcher?1:std::max(1,(int(section->items.size())+1)/2);
+            auto& dice=section->rollButton;
+            optiui::HeaderLook::set(dice,optiui::Icon::dice);
+            const String description=section->moduleIds.size()==1?"Roll "+String(section->moduleIds.front()):String("Choose a module to roll");
+            dice.setTitle(description);dice.setTooltip(description);
+            dice.onClick=[this,group=section.get()]{if(rollSection)rollSection(group->moduleIds,group->rollButton);};
+            section->lockButton.onClick=[this,group=section.get()]{if(lockSection)lockSection(group->moduleIds,group->lockButton);};
+            section->bypassButton.onClick=[this,group=section.get()]{if(bypassSection)bypassSection(group->moduleIds,group->bypassButton);};
+            section->addAndMakeVisible(section->bypassButton);section->addAndMakeVisible(section->lockButton);section->addAndMakeVisible(dice);
             face.addAndMakeVisible(*section);section->toBack();sections.push_back(std::move(section));
         }
-        resized();repaint();
+        updateRollButtons();resized();repaint();
     }
     void setValue(const std::string& node,const std::string& key,float value) {
         for(size_t i=0;i<keys.size();++i)if(keys[i].first==node&&keys[i].second==key)controls[i]->setValue(value);

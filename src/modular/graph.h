@@ -24,6 +24,7 @@ struct NodeSpec {
     std::string id, type;
     std::vector<std::pair<std::string, float>> parameters;
     std::shared_ptr<const PerformanceData> performance;
+    bool bypassed = false;
     NodeSpec() = default;
     NodeSpec(std::string name,std::string model,std::vector<std::pair<std::string,float>> values,
              std::shared_ptr<const PerformanceData> banks={})

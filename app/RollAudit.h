@@ -84,11 +84,15 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         if(!output.finite || output.rms<=1e-5 || output.peak>MasterDynamics::ceiling+1e-6f)
             throw std::runtime_error("Master output failed for "+name);
         masterLevels<<juce::String(name).replace(","," ")<<","<<before.rms<<","<<before.peak<<","<<output.rms<<","<<output.peak<<"\n";
-        for(auto mode:{Roll::patch,Roll::subset,Roll::chain,Roll::modulation}){
-            const std::string modeName=mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":"modulation";
+        std::vector<std::string> targets;
+        for(const auto& node:doc.graph.nodes)if(PatchVariation::canRoll(doc,node))targets.push_back(node.id);
+        for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::chain,Roll::modulation}){
+            const std::string modeName=mode==Roll::module?"module":mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":"modulation";
             for(int seed=1;seed<=rolls;++seed){
+                if(mode==Roll::module && targets.empty())continue;
+                const auto focus=mode==Roll::module?targets[size_t(seed-1)%targets.size()]:std::string{};
                 auto next=doc;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));
-                try{g.apply(next,mode,"",s,registry);}catch(...){continue;}
+                try{g.apply(next,mode,focus,s,registry);}catch(...){continue;}
                 auto& t=tally[modeName];++t.draws;
                 RollLoudness actual,legacy;
                 try{actual=rollListen(next);legacy=legacyProbe(next);}catch(...){actual={0,0,false};legacy={0,0,false};}
@@ -98,7 +102,13 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
                 if(legacyOk){++t.legacyAccepted;if(silent)++t.legacySilent;}
                 PatchVariation h(uint32_t(seed*104729+7));
                 RollOutcome outcome;
-                try{outcome=rollChecked(h,doc,mode,"",s,registry);}catch(...){}
+                try{outcome=rollChecked(h,doc,mode,focus,s,registry);}catch(...){}
+                if(mode==Roll::module && outcome.doc){
+                    auto others=*outcome.doc;
+                    for(size_t i=0;i<doc.graph.nodes.size();++i)if(doc.graph.nodes[i].id==focus)others.graph.nodes.at(i)=doc.graph.nodes[i];
+                    if(juce::JSON::toString(rackJSON(others))!=juce::JSON::toString(rackJSON(doc)))
+                        throw std::runtime_error("Module die changed another part of "+name);
+                }
                 if(outcome.doc){++t.accepted;t.drawsUsed+=outcome.draws;if(outcome.eased>=0)++t.eased;}else ++t.failed;
                 csv<<juce::String(name).replace(","," ")<<","<<modeName<<","<<seed<<","<<int(legacyOk)<<","<<juce::String(verdict.change,1)<<","<<int(silent)<<","
                    <<int(bool(outcome.doc))<<","<<juce::String(outcome.verdict.change,1)<<","<<outcome.draws<<","<<outcome.eased<<","<<juce::String(outcome.lastReason).replace(","," ")<<"\n";

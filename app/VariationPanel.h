@@ -1,41 +1,62 @@
 #pragma once
 #include "PatchVariation.h"
 #include "Theme.h"
+#include "Icons.h"
 
 // Requests 172, 179 and 180: the Randomise panel with Optimystery-style range controls.
 // See docs/architecture/ROLL_RANGES.md. Every slider ignores the scroll wheel (request 55).
 class VariationPanel final : public juce::Component {
 public:
     using Action=std::function<juce::String(optisynth::Roll,const std::string&)>;
+    struct ModuleRow final : juce::Component {
+        std::string id;
+        juce::Label moduleName;
+        juce::TextButton die,lock,bypass,controls{"Protect controls..."};
+        ModuleRow(const std::string& node):id(node){
+            addAndMakeVisible(moduleName);addAndMakeVisible(die);addAndMakeVisible(lock);addAndMakeVisible(bypass);addAndMakeVisible(controls);
+            optiui::HeaderLook::set(die,optiui::Icon::dice);
+            die.setButtonText("Roll");die.setTitle("Roll "+juce::String(id));die.setTooltip("Roll only "+juce::String(id));
+        }
+        void resized() override {
+            auto row=getLocalBounds().reduced(1,2);
+            controls.setBounds(row.removeFromRight(121));row.removeFromRight(8);
+            bypass.setBounds(row.removeFromRight(89));row.removeFromRight(5);
+            lock.setBounds(row.removeFromRight(89));row.removeFromRight(8);
+            die.setBounds(row.removeFromRight(72));row.removeFromRight(8);
+            moduleName.setBounds(row);
+        }
+    };
+    ModuleRow* moduleRow(const std::string& id) const {
+        for(const auto& row:moduleRows)if(row->id==id)return row.get();
+        return nullptr;
+    }
     VariationPanel(const optisynth::RackDocument& doc,const std::string& selected,optisynth::RollSettings initial,Action run,
                    std::function<juce::String()> undo,bool canUndo,std::function<void(const optisynth::RollSettings&)> save,
                    std::function<void(const std::string&,juce::Component*)> locks,
-                   std::function<void(const std::string&)> toggleModule):settings(initial),store(std::move(save)){
+                   std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
         using optisynth::Roll;
-        for(auto* c:std::initializer_list<juce::Component*>{&modules,&one,&includeModule,&lockButton,&restore,&all,&subset,&chain,&wire,&route,&reroll,
-                &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle})addAndMakeVisible(c);
-        includeModule.setButtonText("Include module");
-        includeModule.setTooltip("Include this module in variations of the current rack. This choice saves with the patch.");
-        includeModule.onClick=[this,toggleModule]{
-            const auto i=modules.getSelectedId()-1;
-            if(i>=0 && toggleModule)toggleModule(ids.at(size_t(i)));
-        };
-        modules.onChange=[this]{refreshModule();};
+        for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&subset,&chain,&wire,&route,&reroll,
+                &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle,&wiringTitle,&chainHint,&wireHint})addAndMakeVisible(c);
+        moduleList.setScrollBarsShown(true,false);
+        moduleList.setViewedComponent(&moduleContent,false);
         showModules(doc,selected);
-        for(auto* c:{&generate,&overview,&advanced})addAndMakeVisible(c);
+        for(auto* c:{&generate,&overview,&advanced,&toolsTab})addAndMakeVisible(c);
         generate.setTooltip("Build and audition a new rack within the module count, using the included families. Undo restores your current patch.");
         generate.setColour(juce::TextButton::buttonColourId,optiui::theme::primary);
         generate.setColour(juce::TextButton::textColourOffId,juce::Colour(0xff151819));
-        for(auto* tab:{&overview,&advanced}){
+        for(auto* tab:{&overview,&advanced,&toolsTab}){
             tab->setClickingTogglesState(true);tab->setRadioGroupId(190);
             tab->setColour(juce::TextButton::buttonOnColourId,optiui::theme::accent);
             tab->setColour(juce::TextButton::textColourOnId,juce::Colours::black);
             tab->onClick=[this]{resized();repaint();};
         }
         overview.setToggleState(true,juce::dontSendNotification);
-        for(auto* l:{&depthTitle,&countTitle,&familyTitle,&movementTitle}){l->setFont(juce::Font(juce::FontOptions(12.f)).boldened());l->setColour(juce::Label::textColourId,juce::Colours::white.withAlpha(.8f));}
-        depthTitle.setText("CURRENT RACK",juce::dontSendNotification);countTitle.setText("ROLL SIZE",juce::dontSendNotification);
-        familyTitle.setText("INCLUDE IN ROLL",juce::dontSendNotification);movementTitle.setText("MOVEMENT",juce::dontSendNotification);
+        for(auto* l:{&depthTitle,&countTitle,&familyTitle,&movementTitle,&wiringTitle}){l->setFont(juce::Font(juce::FontOptions(12.f)).boldened());l->setColour(juce::Label::textColourId,juce::Colours::white.withAlpha(.8f));}
+        depthTitle.setText("MODULES IN THIS PATCH",juce::dontSendNotification);countTitle.setText("VARIATION RANGE",juce::dontSendNotification);
+        familyTitle.setText("INCLUDE IN ROLL",juce::dontSendNotification);movementTitle.setText("LFO MOVEMENT",juce::dontSendNotification);
+        wiringTitle.setText("CHANGE AUDIO WIRING",juce::dontSendNotification);
+        chainHint.setText("Add processors in series along a sounding path.",juce::dontSendNotification);
+        wireHint.setText("Connect an output to a compatible unused input.",juce::dontSendNotification);
         chanceTitle.setText("Chance",juce::dontSendNotification);
         chanceTitle.setJustificationType(juce::Justification::centred);
 
@@ -47,7 +68,8 @@ public:
         controlsMin=counter("Controls","Controls changed per rolled module (panel controls first)",1,16,settings.controlsMin,settings.controlsMax,
                             [this](int a,int b){settings.controlsMin=a;settings.controlsMax=b;});
         modulesMin=counter("Modules","Total modules in a generated patch, modules in a selection, or processors in an inserted chain",1,8,settings.modulesMin,settings.modulesMax,
-                           [this](int a,int b){settings.modulesMin=a;settings.modulesMax=b;});
+                           [this](int a,int b){settings.modulesMin=a;settings.modulesMax=b;updateSubsetLabel();});
+        updateSubsetLabel();
         routesMin=counter("Routes","Modulation routes added by one routing roll",1,16,settings.routesMin,settings.routesMax,
                           [this](int a,int b){settings.routesMin=a;settings.routesMax=b;});
         for(int f=0;f<optisynth::kRollFamilies;++f){
@@ -75,50 +97,78 @@ public:
         share=slider("Sound share","Share of new routes on sound modules; the rest go to effects. The other side fills in when one has no targets.",0,100,1,"%",settings.soundShare,[this](double v){settings.soundShare=int(v);});
         rateMin=slider("Rate min","Slowest new movement",.01,10,.001," Hz",settings.rateMin,[this](double v){settings.rateMin=float(v);if(settings.rateMax<settings.rateMin){settings.rateMax=settings.rateMin;rateMax->slider.setValue(v,juce::dontSendNotification);}},true);
         rateMax=slider("Rate max","Fastest new movement",.01,10,.001," Hz",settings.rateMax,[this](double v){settings.rateMax=float(v);if(settings.rateMin>settings.rateMax){settings.rateMin=settings.rateMax;rateMin->slider.setValue(v,juce::dontSendNotification);}},true);
-        depthMin=slider("Depth min","Smallest movement depth, as a share of the target's range",1,100,1,"%",settings.depthMin,[this](double v){settings.depthMin=int(v);if(settings.depthMax<settings.depthMin){settings.depthMax=settings.depthMin;depthMax->slider.setValue(v,juce::dontSendNotification);}});
-        depthMax=slider("Depth max","Largest movement depth, as a share of the target's range",1,100,1,"%",settings.depthMax,[this](double v){settings.depthMax=int(v);if(settings.depthMin>settings.depthMax){settings.depthMin=settings.depthMax;depthMin->slider.setValue(v,juce::dontSendNotification);}});
+        depthMin=slider("Amount min","Smallest movement depth, as a share of the target's range",1,100,1,"%",settings.depthMin,[this](double v){settings.depthMin=int(v);if(settings.depthMax<settings.depthMin){settings.depthMax=settings.depthMin;depthMax->slider.setValue(v,juce::dontSendNotification);}});
+        depthMax=slider("Amount max","Largest movement depth, as a share of the target's range",1,100,1,"%",settings.depthMax,[this](double v){settings.depthMax=int(v);if(settings.depthMin>settings.depthMax){settings.depthMin=settings.depthMax;depthMin->slider.setValue(v,juce::dontSendNotification);}});
 
         auto bind=[&](juce::TextButton& b,Roll mode){
-            b.onClick=[this,run,mode]{feedback.setText(run(mode,modules.getSelectedId()?ids.at(size_t(modules.getSelectedId()-1)):std::string{}),juce::dontSendNotification);};
+            b.onClick=[this,run,mode]{feedback.setText(run(mode,{}),juce::dontSendNotification);};
         };
-        bind(generate,Roll::newPatch);bind(one,Roll::module);bind(all,Roll::patch);bind(subset,Roll::subset);bind(route,Roll::modulation);
+        bind(generate,Roll::newPatch);bind(all,Roll::patch);bind(subset,Roll::subset);bind(route,Roll::modulation);
         bind(wire,Roll::cable);bind(chain,Roll::chain);bind(reroll,Roll::reroll);
-        one.setTooltip("Roll the chosen module's controls");all.setTooltip("Roll every module whose family Chance lets it join");
-        subset.setTooltip("Roll a weighted selection of Modules min to max");chain.setTooltip("Insert Modules min to max processors into a sounding path");
+        all.setTooltip("Roll every module whose family Chance lets it join");
+        chain.setTooltip("Insert Modules min to max processors into a sounding path");
         wire.setTooltip("Patch a free audio input from an upstream output");route.setTooltip("Add Routes min to max movements");
-        reroll.setTooltip("Redraw the rate, shape and depth of movements earlier rolls added, inside the current ranges");
-        lockButton.setTooltip("Choose which controls of the chosen module Randomise never changes");
-        lockButton.onClick=[this,locks]{if(locks)locks(ids.at(size_t(modules.getSelectedId()-1)),&lockButton);};
         restore.setEnabled(canUndo);
         restore.onClick=[this,undo]{feedback.setText(undo(),juce::dontSendNotification);};
         feedback.setFont(juce::Font(juce::FontOptions(14.f)));feedback.setJustificationType(juce::Justification::topLeft);
         // Explicit colours: the panel paints its own background, so it reads the same in the callout and in captures.
         const auto text=juce::Colour(0xffe8e5d8);
-        for(auto* l:{&feedback,&chanceTitle})l->setColour(juce::Label::textColourId,text);
+        for(auto* l:{&feedback,&chanceTitle,&chainHint,&wireHint})l->setColour(juce::Label::textColourId,text);
         for(auto& r:rows)r->label.setColour(juce::Label::textColourId,text);
         for(auto& c:counters)c->label.setColour(juce::Label::textColourId,text);
         perFamily.setColour(juce::ToggleButton::textColourId,text);perFamily.setColour(juce::ToggleButton::tickColourId,text);
         for(auto& r:rows)textBox(r->slider);for(auto& b:bareSliders)textBox(*b);
         refreshEnabled();
-        setSize(640,518);
+        setSize(640,548);
     }
     void showModules(const optisynth::RackDocument& doc,const std::string& selected){
-        auto choice=modules.getSelectedId()?ids.at(size_t(modules.getSelectedId()-1)):selected;
-        modules.clear(juce::dontSendNotification);ids.clear();lockedModules=doc.rollLocks;
-        for(const auto& n:doc.graph.nodes){
-            modules.addItem(juce::String(n.id)+" / "+optisynth::panel(n.type).name+(doc.rollLocks.count(n.id)?"  (locked)":""),modules.getNumItems()+1);
-            ids.push_back(n.id);
-            if(n.id==choice)modules.setSelectedId(modules.getNumItems(),juce::dontSendNotification);
+        const bool same=doc.graph.nodes.size()==moduleRows.size() &&
+            std::equal(moduleRows.begin(),moduleRows.end(),doc.graph.nodes.begin(),[](const auto& row,const auto& n){return row->id==n.id;});
+        if(!same)moduleRows.clear();
+        if(!same){
+            for(const auto& n:doc.graph.nodes){
+                auto row=std::make_unique<ModuleRow>(n.id);
+                row->die.onClick=[this,id=n.id]{feedback.setText(runAction(optisynth::Roll::module,id),juce::dontSendNotification);};
+                row->lock.onClick=[this,id=n.id]{toggleLock(id);};
+                row->bypass.onClick=[this,id=n.id]{toggleBypass(id);};
+                row->controls.onClick=[this,id=n.id,anchor=&row->controls]{showControls(id,anchor);};
+                moduleContent.addAndMakeVisible(*row);moduleRows.push_back(std::move(row));
+            }
         }
-        if(!modules.getSelectedId())modules.setSelectedId(1,juce::dontSendNotification);
-        refreshModule();
+        for(size_t i=0;i<moduleRows.size();++i){
+            const auto& n=doc.graph.nodes[i];auto& row=*moduleRows[i];
+            row.moduleName.setText(juce::String(optisynth::panel(n.type).name)+"  /  "+n.id,juce::dontSendNotification);
+            const bool locked=doc.rollLocks.count(n.id)>0;
+            row.bypass.setButtonText(n.bypassed?"Bypassed":"Bypass");
+            optiui::HeaderLook::moduleBypass(row.bypass,n.bypassed,juce::String(n.id));
+            row.lock.setButtonText(locked?"Locked":"Unlocked");
+            optiui::HeaderLook::moduleLock(row.lock,locked,juce::String(n.id));
+            row.die.setEnabled(optisynth::PatchVariation::canRoll(doc,n));
+            row.controls.setTooltip("Choose individual controls to protect on "+juce::String(n.id));
+            row.controls.setEnabled(!locked);
+        }
+        layoutModuleList();
+        if(!same)if(auto* initial=moduleRow(selected))moduleList.setViewPosition(0,initial->getY());
+        const bool hasGeneratedLfo=std::any_of(doc.graph.nodes.begin(),doc.graph.nodes.end(),[&](const auto& n){
+            return n.type=="mod.lfo" && optisynth::PatchVariation::rollMovement(n.id) && !doc.rollLocks.count(n.id);
+        });
+        const bool hasGeneratedRoute=std::any_of(doc.graph.modulations.begin(),doc.graph.modulations.end(),[&](const auto& m){
+            return optisynth::PatchVariation::rollMovement(m.source.node) && !optisynth::PatchVariation::locked(doc,m.destination.node,m.destination.port);
+        });
+        reroll.setEnabled(hasGeneratedLfo || hasGeneratedRoute);
+        reroll.setTooltip(reroll.isEnabled()?"Change the speed, shape and depth of LFOs added by rolls.":"This patch has no generated movements available to reroll.");
     }
     void paint(juce::Graphics& g) override {
         g.fillAll(optiui::theme::surface);
         g.setColour(optiui::theme::raised);
-        g.fillRoundedRectangle(6,102,float(getWidth()-12),advanced.getToggleState()?211.f:106.f,5);
-        g.fillRoundedRectangle(6,advanced.getToggleState()?319.f:318.f,float(getWidth()-12),advanced.getToggleState()?130.f:116.f,5);
-        g.setColour(optiui::theme::line);g.drawHorizontalLine(448,16.f,float(getWidth()-16));
+        if(toolsTab.getToggleState()){
+            g.fillRoundedRectangle(6,102,float(getWidth()-12),248,5);
+            g.fillRoundedRectangle(6,361,float(getWidth()-12),117,5);
+        }else{
+            g.fillRoundedRectangle(6,102,float(getWidth()-12),advanced.getToggleState()?211.f:106.f,5);
+            g.fillRoundedRectangle(6,317,float(getWidth()-12),161,5);
+        }
+        g.setColour(optiui::theme::line);g.drawHorizontalLine(487,16.f,float(getWidth()-16));
     }
     void setUndoEnabled(bool enabled){restore.setEnabled(enabled);}
     const optisynth::RollSettings& current() const {return settings;}
@@ -134,21 +184,25 @@ public:
             c.setVisible(true);c.setBounds(left,top,width,height);
         };
         box(generate,x,12,190,38);box(all,x+198,12,158,38);box(restore,x+w-134,12,134,38);
-        box(overview,x,62,126,27);box(advanced,x+130,62,155,27);
+        box(overview,x,62,120,29);box(advanced,x+126,62,146,29);box(toolsTab,x+278,62,172,29);
+        box(feedback,x,495,w,46);
+        if(toolsTab.getToggleState()){
+            box(depthTitle,x,111,w,20);
+            box(moduleList,x,138,w,202);layoutModuleList();
+            box(wiringTitle,x,365,w,20);
+            box(chain,x,392,180,29);box(chainHint,x+190,392,w-190,29);
+            box(wire,x,431,180,29);box(wireHint,x+190,431,w-190,29);
+            return;
+        }
         if(!details){
             box(familyTitle,x,108,w,18);
             for(int i=0;i<optisynth::kRollFamilies;++i){
                 const int width=(w-18)/4;
                 box(families[size_t(i)].include,x+(i%4)*(width+6),132+(i/4)*34,width,29);
             }
-            box(countTitle,x,217,w,18);
+            box(countTitle,x,214,half,23);box(subset,x+half+12,212,half,25);
             placeCounter(modulesMin,x,241);placeCounter(controlsMin,x+half+12,241);
             place(amount,x,277,half);place(model,x+half+12,277,half);
-            box(depthTitle,x,327,w,18);
-            box(modules,x,351,158,28);box(includeModule,x+163,351,119,28);box(one,x+285,351,100,28);
-            box(lockButton,x+391,351,82,28);box(subset,x+479,351,w-479,28);
-            box(chain,x,393,124,28);box(wire,x+130,393,126,28);
-            box(route,x+262,393,170,28);box(reroll,x+438,393,w-438,28);
         }else{
             box(familyTitle,x,105,126,18);box(chanceTitle,x+134,105,180,18);
             box(perFamily,x+345,99,200,27);
@@ -156,12 +210,12 @@ public:
                 auto& row=families[size_t(f)];const int y=132+f*25;
                 box(row.include,x,y,124,23);box(*row.chance,x+134,y,214,22);box(*row.warp,x+361,y,w-361,22);
             }
-            box(movementTitle,x,326,w,18);
-            placeCounter(routesMin,x,350);place(share,x+half+12,350,half);
-            place(rateMin,x,384,half);place(rateMax,x+half+12,384,half);
-            place(depthMin,x,414,half);place(depthMax,x+half+12,414,half);
         }
-        box(feedback,x,455,w,54);
+        box(movementTitle,x,324,w,18);
+        place(rateMin,x,347,half);place(rateMax,x+half+12,347,half);
+        place(depthMin,x,375,half);place(depthMax,x+half+12,375,half);
+        placeCounter(routesMin,x,405);place(share,x+half+12,405,half);
+        box(route,x,441,half,29);box(reroll,x+half+12,441,half,29);
     }
 private:
     struct Row { juce::Label label; juce::Slider slider; };
@@ -176,21 +230,31 @@ private:
     Row *amount=nullptr,*model=nullptr,*share=nullptr;
     Row *rateMin=nullptr,*rateMax=nullptr,*depthMin=nullptr,*depthMax=nullptr;
     Counter *controlsMin=nullptr,*modulesMin=nullptr,*routesMin=nullptr;
-    juce::ComboBox modules;
-    juce::TextButton generate{"Generate new patch"},overview{"Patch & routing"},advanced{"Family & LFO ranges"};
-    juce::TextButton one{"Vary module"},lockButton{"Locks..."},restore{"Undo last roll"},all{"Vary whole patch"},subset{"Vary selection"},
-        chain{"Insert chain"},wire{"Add audio cable"},route{"Add modulation routes"},reroll{"Reroll movements"};
-    juce::ToggleButton perFamily,includeModule;
-    std::set<std::string> lockedModules;
-    juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle;
-    std::vector<std::string> ids;
+    Action runAction;
+    std::function<void(const std::string&,juce::Component*)> showControls;
+    std::function<void(const std::string&)> toggleLock,toggleBypass;
+    juce::Component moduleContent;
+    juce::Viewport moduleList;
+    std::vector<std::unique_ptr<ModuleRow>> moduleRows;
+    juce::TextButton generate{"Generate new patch"},overview{"Patch"},advanced{"Family weights"},toolsTab{"Module & wiring"};
+    juce::TextButton restore{"Undo last roll"},all{"Vary whole patch"},subset,
+        chain{"Insert processors"},wire{"Connect a free input"},route{"Add modulation routes"},reroll{"Reroll generated LFOs"};
+    juce::ToggleButton perFamily;
+    juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint;
 
-    void refreshModule(){
-        const auto i=modules.getSelectedId()-1;
-        const bool hasSelection=i>=0 && size_t(i)<ids.size();
-        const bool included=hasSelection && !lockedModules.count(ids[size_t(i)]);
-        includeModule.setEnabled(hasSelection);includeModule.setToggleState(included,juce::dontSendNotification);
-        one.setEnabled(included);lockButton.setEnabled(hasSelection);
+
+    void updateSubsetLabel(){
+        const int low=settings.modulesMin, high=settings.modulesMax;
+        const auto count=low==high?juce::String(low):juce::String(low)+"–"+juce::String(high);
+        subset.setButtonText("Roll "+count+(high==1?" random module":" random modules"));
+        subset.setTooltip("Randomly chooses eligible modules in the current patch. Lower the minimum if too few qualify.");
+    }
+
+    void layoutModuleList(){
+        const int height=int(moduleRows.size())*34;
+        const int width=std::max(0,moduleList.getWidth()-(height>moduleList.getHeight()?moduleList.getScrollBarThickness():0));
+        moduleContent.setSize(width,height);
+        for(size_t i=0;i<moduleRows.size();++i)moduleRows[i]->setBounds(0,int(i)*34,width,34);
     }
 
     void changed(){try{settings.validate();if(store)store(settings);}catch(...){}}
