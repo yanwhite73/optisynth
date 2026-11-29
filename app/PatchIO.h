@@ -92,6 +92,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {21,1795378702,{"Reed squelch","Bass","Two struck optical gates blend a resonant saw and a short sub. Play short notes with varying velocity.",{"low-pass-gate","squelch","pluck"}},"panel"},
         {22,1795378702,{"Glass loops","Percussion","Struck modal glass into independent clocked echoes. Hold one side and play over it.",{"modal","looping-delay","glass"}},"panel"},
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"low-pass-gate","polyphonic","swell"}},"panel"},
+        {48,1795953141,{"Weft / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"macro-oscillator","sequence","generative","low-pass-gate"}},"panel"},
+        {47,1795953140,{"Weft / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"macro-oscillator","fm","low-pass-gate","generative"}},"panel"},
         {44,1795790106,{"Cumulus / Drifting repeats","Texture","Play a few short notes. Position sets the delay, Drift rate moves it slowly, and Freeze holds the captured phrase.",{"clouds","delay","keyboard","movement"}},"panel"},
         {43,1795790105,{"Halo / Open strings","Keys","Play a broken chord and let the strings overlap. Structure retunes the sympathetic strings and Damping sets how long they ring.",{"rings","resonator","strings","keyboard"}},"panel"},
         {42,1795782633,{"Halo into Cumulus","Texture","A sequence strums Halo's sympathetic strings and Cumulus turns them into a granular cloud with reverb. Try Halo's Resonator button and Cumulus' Freeze.",{"resonator","granular","sequence","ambient"}},"panel"},
@@ -304,7 +306,91 @@ inline RackDocument haloIntoCumulus(float gain) {
                      {"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
     return d;
 }
+// Request 167: Weft, the open Plaits design. Both patches strike the internal low-pass gate from
+// the sequencer's notes, as a MIDI interface's gate into TRIG would, and use the internal decay
+// envelope through the TIMBRE attenuverter (the manual's normalled envelope). Cumulus adds space;
+// its right input is normalled to the left, as on Clouds, so one mono cable feeds both.
+inline PerformancePtr weftSequence(bool walk) {
+    auto data=std::make_shared<PerformanceData>();
+    const char* names[]={"Melody",walk?"Model":"Bass","Track 3","Track 4"};
+    for(int t=0;t<4;++t){auto& track=data->tracks[size_t(t)];track.name=names[t];
+        for(auto& bank:track.patterns){bank.scale=0;for(auto& step:bank.steps)step.on=false;}}
+    auto& line=data->tracks[0].patterns[0];line.division=2;
+    if(!walk){
+        // D minor pentatonic, walked one step at a time (traversal 5): an improvised line.
+        const int scale[]={50,53,55,57,60,62,65,67,69,72,74,77};
+        const float chance[]={.9f,.55f,.7f,.85f,.6f,.9f,.55f,.75f,.65f,.6f,.5f,.45f};
+        line.last=11;line.traversal=5;
+        for(int i=0;i<12;++i){auto& s=line.steps[size_t(i)];s.on=true;s.pitch=scale[i];s.velocity=.8f;s.gate=.35f;s.chance=chance[i];s.ratchets=i==5||i==9?2:1;}
+        // Bass: D and A on the bar, now and then a low F or C.
+        auto& bass=data->tracks[1].patterns[0];bass.last=15;bass.division=3;
+        for(auto [at,pitch,chance]:std::initializer_list<std::tuple<int,int,float>>{
+                {0,38,1.f},{4,33,.85f},{6,41,.35f},{8,38,.9f},{12,36,.6f},{14,33,.4f}}){
+            auto& s=bass.steps[size_t(at)];s.on=true;s.pitch=pitch;s.velocity=.8f;s.gate=.8f;s.chance=chance;
+        }
+    }else{
+        // A D minor ninth arpeggio, up and down (traversal 3), with gaps.
+        const int notes[]={50,57,60,62,65,69,72,74};
+        const float chance[]={1.f,.8f,.7f,.9f,.75f,.85f,.6f,.7f};
+        line.last=7;line.traversal=3;
+        for(int i=0;i<8;++i){auto& s=line.steps[size_t(i)];s.on=true;s.pitch=notes[i];s.velocity=.8f;s.gate=.4f;s.chance=chance[i];}
+        // One step per bar: the MODEL CV offset from the first green model. 1 V moves 1.03 x 23 / 5
+        // models (settings.cc, ui.cc), so offset k is k / 23.69 of the rack's 5 V unit.
+        auto& tour=data->tracks[1].patterns[0];tour.last=7;tour.division=5;
+        // FM, waveshaping, harmonic, formants, chords, modal resonator, wave terrain (a 1.2 model,
+        // below the green bank), pair of classic waveforms. The quietest models with these settings,
+        // wavetable and inharmonic string, sit 9 dB under the rest and are left out
+        // (build/studies/plaits/model-walk-levels.txt).
+        const int offsets[]={2,1,4,3,6,12,-3,0};
+        for(int i=0;i<8;++i){auto& s=tour.steps[size_t(i)];s.cv=float(offsets[i])/23.69f;}
+    }
+    return data;
+}
+inline RackDocument weftStruckFm(float gain) {
+    RackDocument d;d.gain=gain;d.tempo=80;
+    d.graph.nodes={{"sequence","seq.performance",{},weftSequence(false)},
+        {"weft","osc.macro",{{"model",10},{"harmonics",.5f},{"timbre",.22f},{"morph",.56f},{"timbre_amt",.55f},
+            {"decay",.5f},{"lpg_colour",.5f}}},
+        {"bass","osc.macro",{{"model",12},{"harmonics",.3f},{"timbre",.12f},{"morph",.35f},{"timbre_amt",.25f},
+            {"decay",.74f},{"lpg_colour",.7f}}},
+        {"blend","utility.mix",{{"gain_a",.8f},{"gain_b",.55f}}},
+        {"cumulus","fx.granular_texture",{{"position",.4f},{"size",.55f},{"density",.6f},{"texture",.7f},
+            {"dry_wet",.3f},{"spread",.7f},{"feedback",.15f},{"reverb",.55f}}},
+        // Make-up level after Cumulus. Raising the patch gain instead would compound with the
+        // gain carried over from the previous preset; raising Cumulus' input would clip its codec.
+        {"level","utility.stereo_mix",{{"gain_a",1.4f},{"gain_b",0}}},
+        // Slow drift in the modulation index and feedback: every pass of the line sounds a little different.
+        {"move_weft_timbre","mod.lfo",{{"rate",.06f},{"depth",1},{"wave",0},{"retrigger",0}}},
+        {"move_weft_morph","mod.lfo",{{"rate",.035f},{"depth",1},{"wave",0},{"retrigger",0}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_notes"},{"bass","notes"}},
+        {{"weft","out"},{"blend","a"}},{{"bass","out"},{"blend","b"}},{{"blend","out"},{"cumulus","in_l"}},{{"cumulus","out"},{"level","a"}}};
+    d.graph.modulations={{{"move_weft_timbre","out"},{"weft","timbre"},.08f},{{"move_weft_morph","out"},{"weft","morph"},.1f}};
+    d.graph.outputs={{"level","out"}};
+    d.panel={"ivory",{{"WEFT / LINE",{{"weft","harmonics","Harmonics"},{"weft","timbre","Timbre"},{"weft","morph","Morph"},
+                                       {"weft","timbre_amt","Envelope"},{"weft","decay","Decay"},{"weft","lpg_colour","LPG response"}}},
+        {"WEFT / BASS",{{"bass","timbre","Timbre"},{"bass","decay","Decay"},{"blend","gain_b","Level"}}},
+        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"},{"level","gain_a","Level"}}}}};
+    return d;
+}
+inline RackDocument weftModelWalk(float gain) {
+    RackDocument d;d.gain=gain;d.tempo=92;
+    d.graph.nodes={{"sequence","seq.performance",{},weftSequence(true)},
+        {"weft","osc.macro",{{"model",8},{"harmonics",.45f},{"timbre",.35f},{"morph",.45f},{"timbre_amt",.4f},{"morph_amt",.2f},
+            {"decay",.55f},{"lpg_colour",.4f}}},
+        {"cumulus","fx.granular_texture",{{"position",.3f},{"size",.5f},{"density",.55f},{"texture",.7f},
+            {"dry_wet",.25f},{"spread",.65f},{"feedback",.1f},{"reverb",.5f}}},
+        {"level","utility.stereo_mix",{{"gain_a",1.5f},{"gain_b",0}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_cv"},{"weft","model"}},{{"weft","out"},{"cumulus","in_l"}},
+        {{"cumulus","out"},{"level","a"}}};
+    d.graph.outputs={{"level","out"}};
+    d.panel={"ivory",{{"WEFT",{{"weft","frequency","Frequency"},{"weft","harmonics","Harmonics"},{"weft","timbre","Timbre"},{"weft","morph","Morph"}}},
+        {"STRIKE",{{"weft","timbre_amt","Timbre env"},{"weft","morph_amt","Morph env"},{"weft","decay","Decay"},{"weft","lpg_colour","LPG response"}}},
+        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"},{"level","gain_a","Level"}}}}};
+    return d;
+}
 inline RackDocument starterDocument(int which,float gain) {
+    if(which==47)return weftStruckFm(gain);
+    if(which==48)return weftModelWalk(gain);
     if (which == 43) {
         RackDocument d;
         d.gain = gain;

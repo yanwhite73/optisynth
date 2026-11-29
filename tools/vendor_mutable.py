@@ -1,51 +1,110 @@
 #!/usr/bin/env python3
-"""Adopt reviewed dependency closure, retaining notices and source hashes."""
-import hashlib, json, math, pathlib, re, shutil
+"""Adopt reviewed Mutable source files and their include closure into third_party/mutable.
+
+Usage: python3 tools/vendor_mutable.py ROOT [ROOT ...]
+  ROOT is a repository path such as plaits/dsp/voice.cc or stmlib/dsp/units.cc. Each root and
+  every file it includes (recursively) is copied from the review cache that tools/fetch_mutable.py
+  fills (docs/references/mutable_review), never from the network, and never executed.
+
+The manifest third_party/mutable/PROVENANCE.json is merged, not rewritten: records for files that
+are not touched stay as they are. Files with a local adaptation (a record carrying source_sha256)
+or taken from another revision (a record carrying revision) are left unchanged; the tool only
+checks that the cached upstream source still matches the recorded source hash. Request 167 found
+the previous version rewrote the manifest with the Plaits records alone, which would have dropped
+every Beads, Rings and Clouds record.
+"""
+import hashlib, json, pathlib, re, shutil, sys
+
 root = pathlib.Path(__file__).resolve().parents[1]
 cache = root / 'docs/references/mutable_review'
 dest = root / 'third_party/mutable'
-todo = ['plaits/dsp/drums/analog_bass_drum.h',
-        'plaits/dsp/oscillator/variable_shape_oscillator.h',
-        'plaits/dsp/physical_modelling/modal_voice.cc',
-        'plaits/dsp/physical_modelling/resonator.cc',
-        'stmlib/dsp/units.cc', 'stmlib/utils/random.cc']
-records, seen = [], set()
-while todo:
-    path = todo.pop(0)
-    if path in seen: continue
-    seen.add(path)
-    repo = 'stmlib' if path.startswith('stmlib/') else 'eurorack'
-    relative = path[7:] if repo == 'stmlib' else path
-    data = (cache / repo / relative).read_bytes()
-    assert b'Permission is hereby granted' in data, path
-    target = dest / path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    record = {'path': path}
-    if path == 'stmlib/dsp/dsp.h':
-        record['source_sha256'] = hashlib.sha256(data).hexdigest()
-        marker = b'inline float Interpolate(const float* table, float index, float size) {\n  index *= size;\n  MAKE_INTEGRAL_FRACTIONAL(index)\n  float a = table[index_integral];'
-        assert data.count(marker) == 1
-        data = data.replace(marker, marker + b'\n  if (index_fractional == 0.0f) return a;  // Exact table entries need no neighbour.')
-    target.write_bytes(data)
-    record['sha256'] = hashlib.sha256(data).hexdigest()
-    records.append(record)
-    todo += re.findall(r'^#include "([^"]+)"', data.decode(), re.M)
+manifest_path = dest / 'PROVENANCE.json'
 
-source = (cache / 'eurorack/plaits/resources.cc').read_text()
-notice = source[:source.index('#include')]
-arrays = []
-for name, count in [('lut_sine', 641), ('lut_stiffness', 65)]:
-    match = re.search(r'const float ' + name + r'\[\] = \{(.*?)\};', source, re.S)
-    assert match
-    values = [float(v) for v in match[1].split(',') if v.strip()]
-    assert len(values) == count and all(math.isfinite(v) for v in values)
-    arrays.append(match[0])
-    print(name, len(values), min(values), max(values))
-selected = notice + '// Optisynth: only the two arrays used by this DSP subset.\n#include "plaits/resources.h"\nnamespace plaits {\n' + '\n'.join(arrays) + '\n}\n'
-(dest / 'plaits/resources_selected.cc').write_text(selected)
-records.append({'path': 'plaits/resources_selected.cc', 'source_sha256': hashlib.sha256(source.encode()).hexdigest(),
-                'sha256': hashlib.sha256(selected.encode()).hexdigest(), 'extracted_arrays': ['lut_sine', 'lut_stiffness']})
-shutil.copyfile(cache / 'stmlib/LICENSE', dest / 'LICENSE-stmlib')
-shutil.copyfile(cache / 'eurorack/README.md', dest / 'README-upstream.md')
-(dest / 'PROVENANCE.json').write_text(json.dumps({'revisions': json.loads((cache / 'receipt.json').read_text())['revisions'], 'files': records}, indent=2)+'\n')
-print(len(records), 'reviewed source files adopted; no upstream scripts executed')
+# Local adaptations applied when a file is adopted for the first time. Each keeps the upstream
+# hash as source_sha256 so later runs leave the adapted copy alone.
+INTERPOLATE = b'inline float Interpolate(const float* table, float index, float size) {\n  index *= size;\n  MAKE_INTEGRAL_FRACTIONAL(index)\n  float a = table[index_integral];'
+# Request 167: Pow2Fast adds a negative octave count to the float's exponent with a signed left
+# shift, which is undefined before C++20 (UBSan, six-operator FM). Shifting the same bits as unsigned
+# gives the identical two's-complement result.
+POW2FAST = b'  r.w += x_integral << 23;'
+ADAPTATIONS = {
+    'stmlib/dsp/dsp.h': lambda data: data.replace(
+        INTERPOLATE, INTERPOLATE + b'\n  if (index_fractional == 0.0f) return a;  // Exact table entries need no neighbour.')
+        if data.count(INTERPOLATE) == 1 else None,
+    'plaits/dsp/fm/dx_units.h': lambda data: data.replace(
+        POW2FAST, b'  r.w += static_cast<int32_t>(static_cast<uint32_t>(x_integral) << 23);  // Defined shift of the same bits.')
+        if data.count(POW2FAST) == 1 else None,
+}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def main(roots):
+    if not roots:
+        sys.exit(__doc__)
+    manifest = json.loads(manifest_path.read_text())
+    receipt = json.loads((cache / 'receipt.json').read_text())
+    if receipt['revisions'] != manifest['revisions']:
+        sys.exit(f"review cache revisions {receipt['revisions']} differ from the manifest's {manifest['revisions']}")
+    records = {r['path']: r for r in manifest['files']}
+    order = [r['path'] for r in manifest['files']]
+    todo, seen, adopted, kept = list(roots), set(), [], []
+    while todo:
+        path = todo.pop(0)
+        if path in seen:
+            continue
+        seen.add(path)
+        if '..' in pathlib.PurePosixPath(path).parts:
+            sys.exit(f'refusing path {path}')
+        repo = 'stmlib' if path.startswith('stmlib/') else 'eurorack'
+        source = (cache / repo / (path[7:] if repo == 'stmlib' else path)).read_bytes()
+        if b'Permission is hereby granted' not in source:
+            sys.exit(f'{path}: no MIT notice in the cached source')
+        target = dest / path
+        record = records.get(path)
+        if record and 'revision' in record:
+            # Taken from another revision on purpose (for example clouds/dsp/window.h).
+            if sha(target.read_bytes()) != record['sha256']:
+                sys.exit(f'{path}: local copy no longer matches its recorded hash')
+            kept.append(path)
+            data = target.read_bytes()
+        elif record and 'source_sha256' in record:
+            if sha(source) != record['source_sha256']:
+                sys.exit(f'{path}: upstream source changed since the local adaptation was recorded')
+            if sha(target.read_bytes()) != record['sha256']:
+                sys.exit(f'{path}: adapted copy no longer matches its recorded hash')
+            kept.append(path)
+            data = target.read_bytes()
+        else:
+            data = source
+            new = {'path': path}
+            if path in ADAPTATIONS:
+                adapted = ADAPTATIONS[path](source)
+                if adapted is None:
+                    sys.exit(f'{path}: adaptation marker not found')
+                new['source_sha256'] = sha(source)
+                data = adapted
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            new['sha256'] = sha(data)
+            if record != new:
+                adopted.append(path)
+            if path not in records:
+                order.append(path)
+            records[path] = new
+        for include in re.findall(r'^#include "([^"]+)"', data.decode(), re.M):
+            todo.append(include)
+    shutil.copyfile(cache / 'stmlib/LICENSE', dest / 'LICENSE-stmlib')
+    shutil.copyfile(cache / 'eurorack/README.md', dest / 'README-upstream.md')
+    manifest['files'] = [records[p] for p in order]
+    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
+    print(f'{len(seen)} files in the closure: {len(adopted)} adopted or updated, {len(kept)} locally adapted kept; '
+          f'{len(manifest["files"])} records in the manifest; no upstream scripts executed')
+    for path in adopted:
+        print('  adopted', path)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

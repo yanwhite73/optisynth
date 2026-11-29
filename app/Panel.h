@@ -4,6 +4,7 @@
 #include "../src/modular/granular_tape.h"
 #include "../src/modular/physical_resonator.h"
 #include "../src/modular/texture_clouds.h"
+#include "../src/modular/macro_oscillator.h"
 #include "../plugin/Source/TypingKeyboard.h"
 #include <ApplicationServices/ApplicationServices.h>
 #include <map>
@@ -27,6 +28,7 @@ Colour panelColour(const std::string& id) {
     if(id=="fx.granular_tape")return Colour(0xffdcdbd5);
     if(id=="resonator.physical")return Colour(0xffd3d7dc);   // Halo: brushed light grey
     if(id=="fx.granular_texture")return Colour(0xffcfd2cc);   // Cumulus: warm light grey
+    if(id=="osc.macro")return Colour(0xffdfe0dc);   // Weft: pale satin grey
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
     if(id=="modal.voice")return Colour(0xffdac9bd);
@@ -418,6 +420,20 @@ inline void customiseControl(const std::string& type,Control& c,bool face){
         c.slider.updateText();
         return;
     }
+    if(type=="osc.macro"){   // Weft (request 167): Plaits' attenuverter law and short face labels
+        const auto& id=c.param.id;
+        if(id.size()>4&&id.compare(id.size()-4,4,"_amt")==0){
+            c.slider.textFromValueFunction=[](double v){const float a=macroOscillatorAmount(float(v));
+                return std::abs(a)<.005f?String("0"):(a>0?"+":"")+String(a,2);};
+            if(face)c.label.setText(id=="fm_amt"?"FM":String(id.substr(0,id.size()-4)).toUpperCase(),dontSendNotification);
+        }
+        if(face&&id=="lpg_colour")c.label.setText("LPG RESPONSE",dontSendNotification);
+        if(id=="lpg_colour")c.slider.textFromValueFunction=[](double v){return v<.02?String("VCFA"):v>.98?String("VCA"):String(int(std::lround(v*100)))+"% VCA";};
+        if(id=="root")c.slider.textFromValueFunction=[](double v){static const char* names[12]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+            const int n=int(std::lround(53+14*v));return String(names[n%12])+String(n/12-1);};
+        c.slider.updateText();
+        return;
+    }
     if(type=="resonator.physical"){   // Halo (request 151): Rings' knob laws
         const auto& id=c.param.id;
         if(id=="frequency")c.slider.textFromValueFunction=[](double v){const int st=int(std::lround(physicalResonatorTranspose(float(v))));return (st>0?"+":"")+String(st)+" st";};
@@ -463,6 +479,27 @@ struct LitButton final : Button {
             g.setColour(led.withMultipliedBrightness(.25f+.75f*std::clamp(ledLevel,0.f,1.f)));g.fillEllipse(light);
         }
         g.setColour(legendColour);g.setFont(font(text::label));g.drawFittedText(legend,r.toNearestInt(),Justification::centredTop,2,1.f);// "ASSIGN: CUSTOM" wraps instead of truncating
+    }
+};
+// Request 167: Weft's column of eight model lights, as on the original panel. The active model
+// (after the MODEL CV) is lit in its bank's colour; the one chosen with the buttons blinks when
+// the CV moves away from it (ui.cc UpdateLEDs). The model's name sits below.
+struct ModelLadder final : juce::Component, juce::SettableTooltipClient {
+    int active=8,selected=8;Colour legendColour=ink;
+    static Colour bankColour(int bank){const Colour c[3]={Colour(0xffe8c040),Colour(0xff58d46a),Colour(0xffe8503c)};return c[std::clamp(bank,0,2)];}
+    void paint(Graphics& g) override {
+        const float pitch=10.f,top=3.f,x=float(getWidth())*.5f;
+        const bool blink=(Time::getMillisecondCounter()/256)%2==0;
+        for(int row=0;row<8;++row){
+            const auto light=Rectangle<float>(x-3.5f,top+pitch*float(row),7,7);
+            Colour c=Colour(0xff3a3c3d);
+            if(active%8==row)c=bankColour(macroOscillatorBank(active));
+            else if(selected%8==row&&selected!=active&&blink)c=bankColour(macroOscillatorBank(selected)).withMultipliedBrightness(.7f);
+            g.setColour(Colour(0xff26282a));g.fillEllipse(light.expanded(1.5f));
+            g.setColour(c);g.fillEllipse(light);
+        }
+        g.setColour(legendColour);g.setFont(font(text::label));
+        g.drawFittedText(String(macroOscillatorModelName(active)).toUpperCase(),0,int(top+pitch*8+4),getWidth(),getHeight()-int(top+pitch*8+4),Justification::centredTop,3,1.f);
     }
 };
 struct FaceRow { const char* legend; int diameterPercent; std::vector<std::string> parameters; };
@@ -528,6 +565,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     LitButton polyButton,modelButton;std::shared_ptr<Controls> haloControls;uint32_t modelDownAt=0;bool modelDown=false;
     // Cumulus: lit Freeze, and the Blend button (press: CV target; hold 1 s: quality; hold 4 s: mode), as ui.cc.
     LitButton cloudFreeze,blendButton;std::shared_ptr<Controls> cloudControls;uint32_t blendDownAt=0;bool blendDown=false;float cloudLevel=-1;
+    // Request 167: Weft's two model buttons and its ladder of model lights.
+    LitButton weftLeft,weftRight;ModelLadder weftLadder;std::shared_ptr<Controls> weftControls;float weftRange=-1;
     Rectangle<int> content,waveArea;int dividerY=0,jackTop=headerHeight;
     const Faceplate* plate=nullptr;
     static constexpr int legendHeight=16;
@@ -548,15 +587,16 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         more.onClick=[this]{++subpage;resized();repaint();};
         presetButton.onClick=[this]{if(choosePreset)choosePreset();};section.onChange=[this]{subpage=0;resized();repaint();};
         presetName.setFont(font(12));presetName.setColour(Label::textColourId,ink);
-        setupTape();setupHalo();setupClouds();
+        setupTape();setupHalo();setupClouds();setupWeft();
     }
     ~ModulePanel() override {removeMouseListener(this);}
     bool isTape() const {return current=="fx.granular_tape";}
     bool isHalo() const {return current=="resonator.physical";}
     bool isClouds() const {return current=="fx.granular_texture";}
-    bool hasCustomFace() const {return isTape()||isHalo()||isClouds();}
+    bool isWeft() const {return current=="osc.macro";}
+    bool hasCustomFace() const {return isTape()||isHalo()||isClouds()||isWeft();}
     float tapeValue(const char* id) const {auto* c=control(id);return c?float(c->slider.getValue()):0.f;}
-    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();}
+    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();tickWeft();}
     void setupTape(){
         freezeButton.legend="FREEZE";seedButton.legend="SEED";qualityButton.legend="QUALITY";assignButton.legend="ASSIGN";
         qualityButton.diameter=assignButton.diameter=16;qualityButton.led=movementColour(1);
@@ -671,7 +711,64 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             g.setColour((i==3?Colour(0xffe8503c):Colour(0xff58d46a)).withMultipliedBrightness(on?1.f:.2f));g.fillEllipse(light);
         }
     }
-    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
+    // ui.cc Navigate: with two banks, each button cycles its own bank of eight (left: pitched,
+    // green; right: noise and percussion, red) and a press on the other button keeps the row.
+    // With previous / next, the buttons step through all 24 models, including the eight 1.2
+    // models (yellow). The hardware toggles between the two with a short press on both buttons.
+    void setupWeft(){
+        weftLeft.diameter=weftRight.diameter=16;
+        weftLeft.setTooltip("Model button: cycles the pitched models (green), or steps back with Previous / next selected below");
+        weftRight.setTooltip("Model button: cycles the noise and percussion models (red), or steps on with Previous / next selected below");
+        for(auto* b:{&weftLeft,&weftRight})addChildComponent(*b);
+        addChildComponent(weftLadder);
+        weftLadder.setTooltip("Model lights: the lit row is the active model; a blinking row is the one the buttons chose, when the MODEL CV moves away from it");
+        auto navigate=[this](int button){
+            const int engine=std::clamp(int(std::lround(tapeValue("model"))),0,23);
+            int next;
+            if(tapeValue("navigation")>=.5f)next=(engine+(button==0?23:1))%24;
+            else{const int bank=button+1;next=bank*8+(engine%8+(engine/8==bank?1:0))%8;}
+            setTapeValue("model",float(next));
+        };
+        weftLeft.onClick=[navigate]{navigate(0);};
+        weftRight.onClick=[navigate]{navigate(1);};
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> weftRows() const {
+        const int L=knob*3/2,M=knob*23/20,S=std::max(28,knob*7/10);
+        auto cell=[&](const char* id,int d)->TapeItem{auto* c=control(id);return {c,std::max(c->textWidth()+8,d+12),d+Control::labelHeight+Control::valueHeight};};
+        auto lit=[&](const LitButton& b,int w)->TapeItem{return {const_cast<LitButton*>(&b),w,b.diameter+6+Control::labelHeight};};
+        const TapeItem ladder{const_cast<ModelLadder*>(&weftLadder),116,3+80+4+3*Control::labelHeight};
+        return {
+            {"",{lit(weftLeft,104),lit(weftRight,104)}},
+            {"",{cell("frequency",L),ladder,cell("harmonics",L)}},
+            {"",{cell("timbre",M),cell("morph",M)}},
+            {"CV amounts",{cell("timbre_amt",S),cell("fm_amt",S),cell("morph_amt",S)}},
+            {"Hidden functions",{cell("lpg_colour",S),cell("decay",S),cell("range",S),cell("root",S)}},
+            {"",{cell("navigation",S),cell("keys",S)}}};
+    }
+    // Frequency reads as the note it sets in the chosen range (ui.cc Poll), or in Hz for the LFO range.
+    static String noteText(float note){
+        static const char* names[12]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+        const int n=int(std::lround(note));const float cents=(note-float(n))*100.f;
+        return String(names[((n%12)+12)%12])+String(int(std::floor(float(n)/12.f))-1)+(std::abs(cents)>=5?String(cents>0?" +":" ")+String(int(std::lround(cents)))+String::fromUTF8("\xc2\xa2"):String());
+    }
+    void tickWeft(){
+        if(!isWeft())return;
+        const int engine=std::clamp(int(std::lround(tapeValue("model"))),0,23);
+        const int meter=weftControls?int(weftControls->meters[kWeftActiveEngine].load(std::memory_order_relaxed)):0;
+        const int active=meter>0?meter-1:engine;   // the meter holds the engine plus one once audio runs
+        const bool alt=tapeValue("navigation")>=.5f;
+        const String left=alt?"PREVIOUS":"PITCHED",right=alt?"NEXT":"NOISE + DRUMS";
+        const Colour leftLed=alt?ModelLadder::bankColour(0):ModelLadder::bankColour(1),rightLed=alt?ModelLadder::bankColour(0):ModelLadder::bankColour(2);
+        if(weftLeft.legend!=left||weftRight.legend!=right||weftLeft.led!=leftLed||weftRight.led!=rightLed){
+            weftLeft.legend=left;weftRight.legend=right;weftLeft.led=leftLed;weftRight.led=rightLed;weftLeft.ledLevel=weftRight.ledLevel=1;
+            weftLeft.repaint();weftRight.repaint();}
+        const int shown=active>=0&&active<24?active:engine;
+        weftLadder.legendColour=panelInk(current);
+        if(weftLadder.active!=shown||weftLadder.selected!=engine||shown!=engine){weftLadder.active=shown;weftLadder.selected=engine;weftLadder.repaint();}
+        const float range=tapeValue("range")+10*tapeValue("root");
+        if(range!=weftRange){weftRange=range;if(auto* c=control("frequency"))c->slider.updateText();}
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isWeft()?weftRows():isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
     // ui.cc: green, yellow (both) and red lights; the hidden models pulse.
     static Colour haloColour(int step){const Colour c[3]={Colour(0xff58d46a),Colour(0xffe8c040),Colour(0xffe8503c)};return c[std::clamp(step,0,2)];}
     void tickHalo(){
@@ -800,6 +897,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         haloControls=type=="resonator.physical"?controls:nullptr;modelDown=false;
         for(auto* b:{&cloudFreeze,&blendButton}){b->setVisible(type=="fx.granular_texture");b->legendColour=panelInk(type);}
         cloudControls=type=="fx.granular_texture"?controls:nullptr;blendDown=false;cloudLevel=-1;
+        for(auto* b:{&weftLeft,&weftRight}){b->setVisible(type=="osc.macro");b->legendColour=panelInk(type);}
+        weftLadder.setVisible(type=="osc.macro");weftControls=type=="osc.macro"?controls:nullptr;weftRange=-1;
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
         const auto& d=panel(type);
         for(size_t i=0;i<d.parameters.size();++i){auto p=d.parameters[i];auto& saved=state[type];if(!saved.count(p.id))saved[p.id]=p.initial;
@@ -823,6 +922,15 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(isClouds()){
             for(const char* hidden:{"freeze","blend_target"})if(auto* c=control(hidden))c->setVisible(false);
             tickClouds();
+        }
+        if(isWeft()){
+            if(auto* c=control("model"))c->setVisible(false);
+            if(auto* c=control("frequency"))c->slider.textFromValueFunction=[this](double v){
+                const int range=std::clamp(int(std::lround(tapeValue("range"))),0,10);
+                const float note=macroOscillatorNote(float(v),range,tapeValue("root"));
+                if(range==0){const float hz=440.f*std::exp2((note-69.f)/12.f);return String(hz,hz<1?3:2)+" Hz";}
+                return noteText(note);};
+            tickWeft();
         }
         if(isReferenceSequencer(type)){referenceSequence=std::make_unique<optiui::ReferenceSequenceLauncher>(type,state[type],controls);referenceSequence->parameterChanged=changed;addAndMakeVisible(*referenceSequence);}
         if(type=="seq.performance"){performance=std::make_unique<optiui::PerformanceLauncher>(controls,state[type]);performance->parameterChanged=changed;addAndMakeVisible(*performance);}
@@ -879,7 +987,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();}
+    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();}
     void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);if(isClouds())paintCloudLights(g);}
     void setConnections(const GraphSpec& graph) {
         bindMovement(graph);

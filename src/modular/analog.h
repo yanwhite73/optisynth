@@ -5,7 +5,7 @@
 
 namespace optisynth {
 inline bool isAnalog(const std::string& id) {
-    return id.rfind("analog.",0)==0||id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id=="resonator.physical";
+    return id.rfind("analog.",0)==0||id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id=="resonator.physical"||id=="osc.macro";
 }
 // Modules that always run once per rack, even when patched upstream of a voice mixer.
 inline bool isGlobalOnly(const std::string& id) {

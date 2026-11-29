@@ -1625,3 +1625,14 @@ The optimized modular suite passed 556 checks, and the ASan/UBSan suite passed 5
 ## 29 November 2026 — Cumulus feedback switch, request 166
 
 Gentler feedback is opt-in. The native check uses the actual checkbox, confirms that enabled state survives save and recall, then plays the factory sound with it off. The 23-point sweep of Drifting repeats covers both positions of the switch. Off reproduced the 0.0.39 measurements. On increased the halfway repeat tail by 9.1 dB and retained the original full return at maximum. The optimized suite passed 559 modular checks and the sanitizer suite passed 549. [Measurements and curve](../research/modules/CLOUDS_RINGS_REVIEW.md#optional-feedback-curve-in-0040)
+
+## 29 November 2026 — Weft, the complete Plaits voice (request 167)
+
+Programme item 2, worked by a parallel agent on branch `plaits` while Elements continued on `elements`. Weft hosts all 24 Plaits models with the firmware's own voice, LPG and envelope. The host reproduces plaits.cc, ui.cc, pot_controller.h and settings.cc. Against a direct render of the firmware Voice with the upstream desktop test's settings, the host's output matched sample for sample.
+
+Three findings shaped the host:
+- **Tuning.** The firmware tunes against its real 47 872 Hz codec clock. At the rack's 48 kHz every model would have played 4.6 cents sharp, so the host lowers the root to compensate. A3 now measures 219.987 Hz.
+- **Undefined behaviour.** The sanitizer found a signed left shift of a negative value in the six-operator FM's power-of-two helper. It is now an unsigned shift of the same bits, recorded with both hashes, as for the Clouds adaptations.
+- **Vendoring tool.** `tools/vendor_mutable.py` rewrote the provenance manifest with only the Plaits records. Run for this port, it would have kept 15 of the 124 records and deleted the rest, including every Beads, Rings and Clouds record. It now merges records, takes the files to adopt as arguments and keeps adapted files.
+
+**CV scaling.** The firmware's calibration scales and the published input ranges give the CV scales. Only V/OCT is confirmed by a source comment. FM measured 7.48 semitones per volt with the attenuverter fully up. [Design, checks and open items](../research/modules/WEFT.md)

@@ -29,6 +29,29 @@ queue += [('eurorack', 'clouds/' + p) for p in [
     'dsp/pvoc/frame_transformation.cc', 'dsp/pvoc/phase_vocoder.cc', 'dsp/pvoc/stft.cc',
     'resources.cc', 'resources.h', 'clouds.cc', 'cv_scaler.cc', 'cv_scaler.h', 'ui.cc', 'ui.h',
     'settings.cc', 'settings.h', 'meter.h', 'test/clouds_test.cc', 'test/makefile', 'makefile']]
+# Request 167: Plaits, every model, read in full before the port (DSP, main loop, CV scaling, UI,
+# settings, user data, desktop test). plaits.cc includes user_data_receiver.h, whose decoder lives in the
+# separate stm_audio_bootloader repository; the rack has no audio upload, so that repository is skipped.
+queue += [('eurorack', 'plaits/' + p) for p in [
+    'plaits.cc', 'pot_controller.h', 'settings.cc', 'settings.h', 'ui.cc', 'ui.h', 'user_data.h',
+    'resources.cc', 'resources.h',
+    'dsp/voice.cc', 'dsp/voice.h', 'dsp/chords/chord_bank.cc',
+    'dsp/engine/additive_engine.cc', 'dsp/engine/bass_drum_engine.cc', 'dsp/engine/chord_engine.cc',
+    'dsp/engine/fm_engine.cc', 'dsp/engine/grain_engine.cc', 'dsp/engine/hi_hat_engine.cc',
+    'dsp/engine/modal_engine.cc', 'dsp/engine/noise_engine.cc', 'dsp/engine/particle_engine.cc',
+    'dsp/engine/snare_drum_engine.cc', 'dsp/engine/speech_engine.cc', 'dsp/engine/string_engine.cc',
+    'dsp/engine/swarm_engine.cc', 'dsp/engine/virtual_analog_engine.cc',
+    'dsp/engine/waveshaping_engine.cc', 'dsp/engine/wavetable_engine.cc',
+    'dsp/engine2/chiptune_engine.cc', 'dsp/engine2/phase_distortion_engine.cc',
+    'dsp/engine2/six_op_engine.cc', 'dsp/engine2/string_machine_engine.cc',
+    'dsp/engine2/virtual_analog_vcf_engine.cc', 'dsp/engine2/wave_terrain_engine.cc',
+    'dsp/fm/algorithms.cc', 'dsp/fm/dx_units.cc', 'dsp/physical_modelling/string.cc',
+    'dsp/physical_modelling/string_voice.cc', 'dsp/speech/lpc_speech_synth.cc',
+    'dsp/speech/lpc_speech_synth_controller.cc', 'dsp/speech/lpc_speech_synth_phonemes.cc',
+    'dsp/speech/lpc_speech_synth_words.cc', 'dsp/speech/naive_speech_synth.cc',
+    'dsp/speech/sam_speech_synth.cc', 'drivers/cv_adc.cc', 'drivers/cv_adc.h',
+    'drivers/normalization_probe.h', 'drivers/pots_adc.cc', 'drivers/leds.cc', 'drivers/switches.cc',
+    'drivers/audio_dac.cc', 'test/plaits_test.cc', 'test/makefile', 'makefile']]
 queue += [('stmlib', 'dsp/atan.cc')]   # Clouds' phase vocoder (clouds/test/makefile)
 queue += [('stmlib', 'README.md'), ('stmlib', 'LICENSE'), ('stmlib', 'utils/random.cc'),
           ('stmlib', 'dsp/units.cc')]
@@ -53,6 +76,8 @@ while queue:
     receipts.append({'repo': repo, 'path': path, 'url': url,
                      'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
     for inc in re.findall(r'^#include "([^"]+)"', data.decode(), re.M):
+        if inc.startswith('stm_audio_bootloader/'):
+            continue   # separate repository: Plaits' audio upload decoder, unused by the rack
         queue.append(('stmlib', inc[7:]) if inc.startswith('stmlib/') else (repo, inc))
 # Request 151: at the pinned revision clouds/dsp/window.h has lost both `done_ = false;` lines in
 # Window::Start (commits fbb53ba and 0e3756f each removed one of a duplicated pair, March 2023),

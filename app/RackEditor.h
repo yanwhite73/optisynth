@@ -290,9 +290,10 @@ public:
                 std::vector<juce::Component*> parts;
                 if(test.isTape())parts={&test.freezeButton,&test.seedButton,&test.qualityButton,&test.assignButton};
                 else if(test.isHalo())parts={&test.polyButton,&test.modelButton};
+                else if(test.isWeft())parts={&test.weftLeft,&test.weftRight,&test.weftLadder};   // request 167: two buttons and the ladder set Model
                 else parts={&test.cloudFreeze,&test.blendButton};
                 for(auto& k:test.knobs)if(k->isVisible())parts.push_back(k.get());
-                require(parts.size()==test.knobs.size(),"Every custom-face parameter has a control or button");
+                require(parts.size()==test.knobs.size()+(test.isWeft()?2:0),"Every custom-face parameter has a control or button");
                 for(size_t i=0;i<parts.size();++i){
                     const auto r=parts[i]->getBounds();
                     require(r.getY()>=test.content.getY()&&r.getBottom()<=test.content.getBottom()&&r.getX()>=ModulePanel::pad-1&&r.getRight()<=test.getWidth()-ModulePanel::pad+1,"Custom-face control inside the face");
@@ -568,7 +569,7 @@ public:
             for(const auto& f:factoryPresets()){starters.insert(f.starter);
                 require(std::find(presetCategories().begin(),presetCategories().end(),f.info.category)!=presetCategories().end()&&!f.info.tags.empty()&&!f.info.description.empty(),"Factory metadata complete");
                 for(const auto& t:f.info.tags)require(normaliseTag(t)==t,"Factory tags normalised");}
-            require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42),"Factory catalogue lists every starter once");}
+            require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42)&&starters.count(47)&&starters.count(48),"Factory catalogue lists every starter once");}
         {
             const auto newest=std::max_element(factoryPresets().begin(),factoryPresets().end(),[](const FactoryPreset& a,const FactoryPreset& b){return a.updatedSeconds<b.updatedSeconds;});
             require(browser.visibleEntry(0).starter==newest->starter,"Newest factory revision comes first");
@@ -993,6 +994,31 @@ public:
                 std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
                 if(writer)stream.release();
                 require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Halo into Cumulus audition");
+            }
+            // Request 167: Weft's two factory patches load, keep their settings, and play with headroom.
+            for(const auto& [id,name,node]:std::initializer_list<std::tuple<int,const char*,const char*>>{{47,"Weft - Struck FM","weft"},{48,"Weft - Model walk","weft"}}){
+                require(loadFactory(id),"Weft factory patch loads");drain();
+                require(document.graph.outputs.front().node=="level" && synthPanel.control(node,"timbre") && synthPanel.control("cumulus","reverb") && synthPanel.layoutSound(),"Weft and Cumulus share one panel");
+                capture(String(name).toLowerCase().replace(" - ","-").replaceCharacter(' ','-')+"-panel.png");
+                auto saved=readRack(rackJSON(document));
+                require(nodeParameter(saved.graph,"weft","model",-1)==(id==47?10:8) && nodeParameter(saved.graph,"weft","timbre_amt",-1)>.35f,"Weft settings survive save and recall");
+                Runtime instrument(saved.graph);instrument.clock.tempo(saved.tempo);
+                const int playFrames=int(std::lround(32*60*48000/saved.tempo))/quantum*quantum,frames=playFrames+48000*6;
+                AudioBuffer<float> sound(2,frames);
+                for(int i=0;i+quantum<=frames;i+=quantum){
+                    if(i==0)instrument.clock.play(true);
+                    if(i==playFrames)instrument.clock.play(false);
+                    instrument.render(sound.getWritePointer(0,i),sound.getWritePointer(1,i),quantum,{},nullptr,nullptr);
+                }
+                sound.applyGain(saved.gain);
+                const float peak=std::max(sound.getMagnitude(0,0,frames),sound.getMagnitude(1,0,frames));
+                const float rms=std::sqrt(.5f*(sound.getRMSLevel(0,0,playFrames)*sound.getRMSLevel(0,0,playFrames)+sound.getRMSLevel(1,0,playFrames)*sound.getRMSLevel(1,0,playFrames)));
+                std::printf("%s: rms %.4f peak %.4f\n",name,rms,peak);
+                require(std::isfinite(peak)&&peak<.8f&&rms>.015f&&rms<.08f,"Weft factory patch renders with headroom at the factory loudness");
+                auto wav=directory.getChildFile(String(name)+".wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
+                std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
+                if(writer)stream.release();
+                require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Weft audition");
             }
             // Requests 145-149: Handpan drift, an improvised steel melody in Mala's smooth clouds.
             require(loadFactory(41),"Handpan drift loads");drain();
