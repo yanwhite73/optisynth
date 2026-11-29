@@ -1547,12 +1547,6 @@ Asked of Claude after 0.0.39. Claude recommended Elements, the rest of programme
 item 3, and offered the DLD firmware port (item 5) as the delay alternative. Waiting
 for Yan's choice.
 
-## 165 — Optional gentler Cumulus feedback curve
-
-```text
-maybe a toggle for flattening out the feedback curve a bit would be useful
-```
-
 ## 165 — Build Elements next
 
 ```text
@@ -1561,3 +1555,9 @@ ok go ahead
 
 Approves Claude's recommendation in request 164: Elements, completing programme
 item 3. Claude works on branch `elements` in the worktree `../optisynth-elements`.
+
+## 166 — Optional gentler Cumulus feedback curve
+
+```text
+maybe a toggle for flattening out the feedback curve a bit would be useful
+```

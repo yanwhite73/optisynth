@@ -209,7 +209,7 @@ struct Control : juce::Component {
         slider.setValue(value,dontSendNotification);slider.updateText();slider.setDoubleClickReturnValue(true,p.initial);
         slider.setTooltip(p.label+" / double-click to reset");
         slider.onValueChange=[this,changed]{toggle.setToggleState(slider.getValue()>=.5,dontSendNotification);changed(float(slider.getValue()));};addAndMakeVisible(label);addAndMakeVisible(slider);
-        const bool loopSwitch=p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
+        const bool loopSwitch=p.id=="gentle_feedback"||p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
         if(loopSwitch||p.id=="loop"||p.id=="retrigger"){
             isSwitch=true;label.setVisible(false);slider.setVisible(false);addAndMakeVisible(toggle);toggle.setButtonText(loopSwitch?String(p.label):p.id=="loop"?"Loop while held":"Reset on note");
             toggle.setColour(ToggleButton::textColourId,text);toggle.setColour(ToggleButton::tickColourId,text);toggle.setColour(ToggleButton::tickDisabledColourId,text.withAlpha(.5f));
@@ -643,6 +643,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"",{cell("position",L),cell("size",L),cell("pitch",L)}},
             {"",{cell("input_gain",S),cell("density",M),cell("texture",M)}},
             {"Blend",{cell("dry_wet",S),cell("spread",S),cell("feedback",S),cell("reverb",S)}},
+            {"",{cell("gentle_feedback",S)}},
             {"Hidden functions",{cell("quality",S),cell("mode",S)}}};
     }
     // ui.cc: the four LEDs follow the input level (the output when frozen); the last lights on clipping.
