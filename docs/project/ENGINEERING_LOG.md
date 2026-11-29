@@ -1728,3 +1728,5 @@ The voice rule shaped the build. The runtime refuses a once-per-rack module insi
 The new checks exposed a fragile existing check. "Filter routing inputs" compared the editor's routing-row vector to 2. That vector only grows, with the largest module selected earlier in the run, so selecting Aether (17 inputs) earlier broke it. It now checks the selected module's own ports.
 
 The panel first captured as blank text. It had no background, and JUCE's default white text fell on the capture's white. The panel now paints its own background and sets every colour explicitly.
+
+Delivered as 0.0.47 from the main checkout (executable SHA-256 `8fbf458de068…`) after 649 optimised modular checks and the native suite passed there. The suite includes the ten roll-range checks. Captures and receipts are in `build/reviews/ranges-0.0.47/`.

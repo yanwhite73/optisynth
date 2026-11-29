@@ -1672,3 +1672,11 @@ Claude takes "this list" as the range controls set out in request 179. Claude bu
 ```text
 youre asking for too many approvals. Just build
 ```
+
+## 183 — A proper interface: preset browsing, settings icons, click-away close
+
+```text
+also lets have proper UI with a browse presets, settings icons and auto close preset browser when clicking away. UI is a bit clunky atm
+```
+
+Sent to Claude during request 180. Claude delivered 0.0.47 first, then started on the header and browser.
