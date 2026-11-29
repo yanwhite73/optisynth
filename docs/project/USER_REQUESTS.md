@@ -1573,3 +1573,9 @@ Plaits-derived macro oscillator: the first module in the programme that nobody
 has started. Item 4 is the remainder of Cumulus. A parallel Claude agent works on
 item 2 on branch `plaits` in the worktree `../optisynth-plaits`, while Claude
 continues Elements on branch `elements`.
+
+## 168 — Ableton availability of the modular synth
+
+```text
+Can I use optisynth in ableton yet?
+```

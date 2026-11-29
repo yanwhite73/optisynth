@@ -6,6 +6,8 @@
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
 
+**Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+
 ## 0.0.40 — Optional gentler Cumulus feedback
 
 In **Drifting repeats** or **Halo into Cumulus**, enable **Gentler feedback** beside Feedback on the synth panel. The switch is also on the Cumulus rack card. Off uses the original Clouds response, including in older saved patches. On brings up the middle repeats and gives more knob travel before regeneration. Both settings reach the original maximum. The switch is saved with the patch.
