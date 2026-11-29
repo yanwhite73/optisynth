@@ -1064,7 +1064,7 @@ public:
             // Request 167: Weft's two factory patches load, keep their settings, and play with headroom.
             for(const auto& [id,name,node]:std::initializer_list<std::tuple<int,const char*,const char*>>{{47,"Weft - Struck FM","weft"},{48,"Weft - Model walk","weft"}}){
                 require(loadFactory(id),"Weft factory patch loads");drain();
-                require(document.graph.outputs.front().node=="level" && synthPanel.control(node,"timbre") && synthPanel.control("cumulus","reverb") && synthPanel.layoutSound(),"Weft and Cumulus share one panel");
+                require(document.graph.outputs.front().node=="cumulus" && synthPanel.control(node,"timbre") && synthPanel.control("cumulus","reverb") && synthPanel.layoutSound(),"Weft and Cumulus share one panel");
                 capture(String(name).toLowerCase().replace(" - ","-").replaceCharacter(' ','-')+"-panel.png");
                 auto saved=readRack(rackJSON(document));
                 require(nodeParameter(saved.graph,"weft","model",-1)==(id==47?10:8) && nodeParameter(saved.graph,"weft","timbre_amt",-1)>.35f,"Weft settings survive save and recall");

@@ -349,7 +349,7 @@ inline PerformancePtr weftSequence(bool walk) {
     return data;
 }
 inline RackDocument weftStruckFm(float gain) {
-    RackDocument d;d.gain=gain;d.tempo=80;
+    RackDocument d;d.gain=gain*1.4f;d.tempo=80;
     d.graph.nodes={{"sequence","seq.performance",{},weftSequence(false)},
         {"weft","osc.macro",{{"model",10},{"harmonics",.5f},{"timbre",.22f},{"morph",.56f},{"timbre_amt",.55f},
             {"decay",.5f},{"lpg_colour",.5f}}},
@@ -358,41 +358,33 @@ inline RackDocument weftStruckFm(float gain) {
         {"blend","utility.mix",{{"gain_a",.8f},{"gain_b",.55f}}},
         {"cumulus","fx.granular_texture",{{"position",.4f},{"size",.55f},{"density",.6f},{"texture",.7f},
             {"dry_wet",.3f},{"spread",.7f},{"feedback",.15f},{"reverb",.55f}}},
-        // Make-up level after Cumulus. Raising the patch gain instead would compound with the
-        // gain carried over from the previous preset; raising Cumulus' input would clip its codec.
-        {"level","utility.stereo_mix",{{"gain_a",1.4f},{"gain_b",0}}},
         // Slow drift in the modulation index and feedback: every pass of the line sounds a little different.
         {"move_weft_timbre","mod.lfo",{{"rate",.06f},{"depth",1},{"wave",0},{"retrigger",0}}},
         {"move_weft_morph","mod.lfo",{{"rate",.035f},{"depth",1},{"wave",0},{"retrigger",0}}}};
     d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_notes"},{"bass","notes"}},
-        {{"weft","out"},{"blend","a"}},{{"bass","out"},{"blend","b"}},{{"blend","out"},{"cumulus","in_l"}},{{"cumulus","out"},{"level","a"}}};
+        {{"weft","out"},{"blend","a"}},{{"bass","out"},{"blend","b"}},{{"blend","out"},{"cumulus","in_l"}}};
     d.graph.modulations={{{"move_weft_timbre","out"},{"weft","timbre"},.08f},{{"move_weft_morph","out"},{"weft","morph"},.1f}};
-    d.graph.outputs={{"level","out"}};
+    d.graph.outputs={{"cumulus","out"}};
     d.panel={"ivory",{{"WEFT / LINE",{{"weft","harmonics","Harmonics"},{"weft","timbre","Timbre"},{"weft","morph","Morph"},
                                        {"weft","timbre_amt","Envelope"},{"weft","decay","Decay"},{"weft","lpg_colour","LPG response"}}},
         {"WEFT / BASS",{{"bass","timbre","Timbre"},{"bass","decay","Decay"},{"blend","gain_b","Level"}}},
-        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"},{"level","gain_a","Level"}}}}};
+        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
     return d;
 }
 inline RackDocument weftModelWalk(float gain) {
-    RackDocument d;d.gain=gain;d.tempo=92;
+    RackDocument d;d.gain=gain*1.5f;d.tempo=92;
     d.graph.nodes={{"sequence","seq.performance",{},weftSequence(true)},
         {"weft","osc.macro",{{"model",8},{"harmonics",.45f},{"timbre",.35f},{"morph",.45f},{"timbre_amt",.4f},{"morph_amt",.2f},
             {"decay",.55f},{"lpg_colour",.4f}}},
         {"cumulus","fx.granular_texture",{{"position",.3f},{"size",.5f},{"density",.55f},{"texture",.7f},
-            {"dry_wet",.25f},{"spread",.65f},{"feedback",.1f},{"reverb",.5f}}},
-        {"level","utility.stereo_mix",{{"gain_a",1.5f},{"gain_b",0}}}};
-    d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_cv"},{"weft","model"}},{{"weft","out"},{"cumulus","in_l"}},
-        {{"cumulus","out"},{"level","a"}}};
-    d.graph.outputs={{"level","out"}};
+            {"dry_wet",.25f},{"spread",.65f},{"feedback",.1f},{"reverb",.5f}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_cv"},{"weft","model"}},{{"weft","out"},{"cumulus","in_l"}}};
+    d.graph.outputs={{"cumulus","out"}};
     d.panel={"ivory",{{"WEFT",{{"weft","frequency","Frequency"},{"weft","harmonics","Harmonics"},{"weft","timbre","Timbre"},{"weft","morph","Morph"}}},
         {"STRIKE",{{"weft","timbre_amt","Timbre env"},{"weft","morph_amt","Morph env"},{"weft","decay","Decay"},{"weft","lpg_colour","LPG response"}}},
-        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"},{"level","gain_a","Level"}}}}};
+        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
     return d;
 }
-inline RackDocument starterDocument(int which,float gain) {
-    if(which==47)return weftStruckFm(gain);
-    if(which==48)return weftModelWalk(gain);
 // Request 165: Aether, the open Elements design. Both examples stay on the harmonic GEOMETRY notch so
 // notes read as pitched, blend a held bow with a soft strike, and use the module's own SPACE reverb.
 inline NodeSpec aetherVoice(std::vector<std::pair<std::string,float>> changes={}) {
@@ -443,6 +435,8 @@ inline RackDocument aetherBowedResonance(float gain) {
 inline RackDocument starterDocument(int which,float gain) {
     if(which==45)return aetherBowAndMallet(gain);
     if(which==46)return aetherBowedResonance(gain);
+    if(which==47)return weftStruckFm(gain);
+    if(which==48)return weftModelWalk(gain);
     if (which == 43) {
         RackDocument d;
         d.gain = gain;

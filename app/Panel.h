@@ -433,6 +433,9 @@ inline void customiseControl(const std::string& type,Control& c,bool face){
         if(id=="lpg_colour")c.slider.textFromValueFunction=[](double v){return v<.02?String("VCFA"):v>.98?String("VCA"):String(int(std::lround(v*100)))+"% VCA";};
         if(id=="root")c.slider.textFromValueFunction=[](double v){static const char* names[12]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
             const int n=int(std::lround(53+14*v));return String(names[n%12])+String(n/12-1);};
+        c.slider.updateText();
+        return;
+    }
     if(type=="resonator.modal_synth"){   // Aether (request 165): Elements' knob laws (cv_scaler.cc)
         const auto& id=c.param.id;
         if(id=="coarse")c.slider.textFromValueFunction=[](double v){static const char* names[12]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
@@ -997,6 +1000,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 if(range==0){const float hz=440.f*std::exp2((note-69.f)/12.f);return String(hz,hz<1?3:2)+" Hz";}
                 return noteText(note);};
             tickWeft();
+        }
         if(isAether()){
             if(auto* c=control("play"))c->setVisible(false);
             tickAether();

@@ -118,8 +118,8 @@ The checks are in `tests/macro_oscillator_checks.h` and run in the optimised and
 - **Cost.** Every model runs without allocation and inside its real-time budget.
 
 **Suites.**
-- The optimised modular suite passes 583 checks.
-- The ASan/UBSan suite passes 573 checks with `halt_on_error=1`. Its first run reported the six-operator shift described above.
+- The optimised modular suite passes 583 checks, and 614 once merged with Aether.
+- The ASan/UBSan suite passes 573 checks with `halt_on_error=1`, and 600 once merged with Aether. Its first run reported the six-operator shift described above.
 - The native check of the app candidate passes. It covers:
   - the Weft face: every control placed inside the face without overlaps;
   - both factory patches, with their saved settings recalled and a render at the factory loudness.
@@ -136,13 +136,13 @@ The checks are in `tests/macro_oscillator_checks.h` and run in the optimised and
   - A D minor ninth arpeggio plays up and down. The sequencer's second lane steps the MODEL input once a bar, by offsets of k / 23.69 of the rack's 5 V unit. Each note picks up the change: two-operator FM, waveshaping, harmonic oscillator, granular formants, chords, modal resonator, wave terrain (a 1.2 model, below the green bank) and the pair of classic waveforms.
   - Wavetable and inharmonic string are left out. With these settings they sit about 9 dB under the rest (`build/studies/plaits/model-walk-levels.txt`).
 
-**Levels.** Each patch ends in a stereo mixer used as a make-up level, 1.4 and 1.5. A factory patch's output gain is set relative to the gain carried over from the previous patch, so raising it would compound from patch to patch. Raising Cumulus' input instead would clip its 16-bit codec.
+**Levels.** Each patch carries an output trim of 1.4 and 1.5. Since 0.0.41 the trim applies to the default output gain rather than the previous patch's gain. Raising Cumulus' input instead would clip its 16-bit codec.
 
-**Measurements.** The native check renders 32 beats and a 6-second tail at the gain carried over from Halo into Cumulus:
-- Struck FM: RMS 0.040, peak 0.246.
-- Model walk: RMS 0.044, peak 0.320.
+**Measurements.** The native check renders 32 beats and a 6-second tail at each patch's own level:
+- Struck FM: RMS 0.031, peak 0.189.
+- Model walk: RMS 0.034, peak 0.245.
 
-At the default output gain of 0.25, the offline renders measure RMS 0.031 and 0.034.
+Halo into Cumulus measures RMS 0.032 in the same check.
 
 The listening files are `build/auditions/Weft - Struck FM.wav` and `build/auditions/Weft - Model walk.wav`. Neither patch has been judged by ear by Yan.
 
