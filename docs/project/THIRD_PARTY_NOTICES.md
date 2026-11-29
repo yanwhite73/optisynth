@@ -21,3 +21,5 @@ is a float port of Beads' gain_control.cc, credited in src/modular/granular_tape
 The pinned revision and host adaptations are recorded in [Mala](../research/modules/MALA.md).
 
 Halo incorporates the MIT-licensed Rings firmware, and Cumulus incorporates the four original Clouds processing modes by Emilie Gillet. Source notices remain in `third_party/mutable/rings` and `third_party/mutable/clouds`. The pinned Eurorack revision is `f4cfa7697095a28d292bff758beb51deb49b5a86`. Optisynth's stmlib linear interpolation returns an exact table entry directly, including the final entry. The host also uses defined integer arithmetic for sample fractions and correlation, and pointer subtraction for reverse FFT indices. The original and local hashes for these adaptations are in `third_party/mutable/PROVENANCE.json`.
+
+Aether incorporates the MIT-licensed Elements firmware by Emilie Gillet, at the same pinned revision. Source notices remain in `third_party/mutable/elements`. One adaptation saturates the easter egg FM oscillator's float-to-unsigned phase conversion, as the Cortex-M4 does in hardware; its original and local hashes are in `third_party/mutable/PROVENANCE.json`.

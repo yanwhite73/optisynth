@@ -510,6 +510,104 @@
     {
       "path": "stmlib/utils/buffer_allocator.h",
       "sha256": "5f29d58fa9fd5cb0872326cf42b17345a059940c485c6b64a44353d38e7bc2e0"
+    },
+    {
+      "path": "elements/dsp/part.cc",
+      "sha256": "f36b48a2155a631b8ce52bcec32fd7cedc30c9276e6c5bb09129899c4a7224a8"
+    },
+    {
+      "path": "elements/dsp/voice.cc",
+      "sha256": "960636e412017f1cef2ffb4dc0709b8e4ce1debfd607ff7f67abc2b0d2af866e"
+    },
+    {
+      "path": "elements/dsp/exciter.cc",
+      "sha256": "b757322bd6706a7e4204710edba450c998fff366f556559a48fe56d92eb61fb2"
+    },
+    {
+      "path": "elements/dsp/resonator.cc",
+      "sha256": "98f0bcb7c948f2ba5cbb9c368dd1689f1ddfde9d05dade7c551ab5f351a070ee"
+    },
+    {
+      "path": "elements/dsp/string.cc",
+      "sha256": "b710651bcac80e10f09d20fbfbe0fd00dc0873ca6dac0a6bd5011470b2baba72"
+    },
+    {
+      "path": "elements/dsp/tube.cc",
+      "sha256": "c1bad82db0c62e44355c6eac6187c1c5b39be436e128d96ff253f11a00ad02e0"
+    },
+    {
+      "path": "elements/dsp/multistage_envelope.cc",
+      "sha256": "1728205b6e2b7a289cfce19df269c1893316fc47070dd9fe11b7150ddc48be03"
+    },
+    {
+      "path": "elements/dsp/ominous_voice.cc",
+      "sha256": "c4805441a254cdc47588d07a31079fbd01d52ccf3081a5c2dd47669c4dfdd82c"
+    },
+    {
+      "path": "elements/resources.cc",
+      "sha256": "21352e0f4ad57028434194a30d337dcd8e6396d0e27492c1b28f38126b371203"
+    },
+    {
+      "path": "elements/dsp/part.h",
+      "sha256": "05057110780d807d87b0e5697f77bfb963339eb6577a3b80281db55a998e65f0"
+    },
+    {
+      "path": "elements/resources.h",
+      "sha256": "51dd331d43320f69689bb978f6d81d877338d6db3edef33dc19afbb4c0279a45"
+    },
+    {
+      "path": "elements/dsp/voice.h",
+      "sha256": "7c0fbcab7b0207f9077bc14c30b6869c8db90495fd51314f3f2c048cdeecd068"
+    },
+    {
+      "path": "elements/dsp/exciter.h",
+      "sha256": "42c53263a6f5440bc64a3a8e4cf217e2bb6b45d696250f012b0b5db782ea32a8"
+    },
+    {
+      "path": "elements/dsp/dsp.h",
+      "sha256": "df8d626a36beb95df94792d6d21552a085adbcb6e30d3359b42ca2de42885f10"
+    },
+    {
+      "path": "elements/dsp/resonator.h",
+      "sha256": "21f3fc8b389862eae4139704eb790d575d3ca502e860dd2fa36e8149cd4e624f"
+    },
+    {
+      "path": "elements/drivers/debug_pin.h",
+      "sha256": "13d18229dd5a0502c27d0770d4a7be4eba0340830d3709e531e9390041e8e860"
+    },
+    {
+      "path": "elements/dsp/string.h",
+      "sha256": "5cb5e354d17d38e445c4c4b659b6fff172ee5e213a9d8135e7a7ebf9fd586982"
+    },
+    {
+      "path": "elements/dsp/tube.h",
+      "sha256": "49abfd6f688f3296a2601a4efca1f4968f598c6bfbec23698dde74299b1c7a11"
+    },
+    {
+      "path": "elements/dsp/multistage_envelope.h",
+      "sha256": "4f882b1ac54c7c603ae08d8b8df164db8579ac0f6565650e4d704fb3bd41df12"
+    },
+    {
+      "path": "elements/dsp/ominous_voice.h",
+      "sha256": "14e51601130bf30c0a1c0a39f94b5f1c211c5e81ec3205dcb4ec3cda983e00dc",
+      "source_sha256": "d8cb83dd1bfeda15e543ad68f3ab6f3d01a491258381e6627ac4725658c40f41",
+      "note": "FmOscillator::SineFm: explicit saturation for the float-to-uint32 phase offset, matching the Cortex-M4 VCVT.U32 the firmware runs on; the unmodified conversion is undefined for negative FM (UBSan, request 165)."
+    },
+    {
+      "path": "elements/dsp/fx/reverb.h",
+      "sha256": "a004c7230ea922ebdacb7d75aa645e430f0030656ff1e3bcb29f113dc1a896f3"
+    },
+    {
+      "path": "elements/dsp/patch.h",
+      "sha256": "2c60d997a980a13b0b929e5c9b5caa336809b0c6fe92eb552e95dd5a0f66f425"
+    },
+    {
+      "path": "elements/dsp/fx/diffuser.h",
+      "sha256": "e57ed81f0fb4ad5645a1b3dc71ce283b51ab35d141850150f3f2a6f692984084"
+    },
+    {
+      "path": "elements/dsp/fx/fx_engine.h",
+      "sha256": "64ad3f311e90ed69f5c105b6084f1180f0e02128d4b3640df48908b5087c8677"
     }
   ]
 }

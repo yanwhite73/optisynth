@@ -4,6 +4,7 @@
 #include "../src/modular/granular_tape.h"
 #include "../src/modular/physical_resonator.h"
 #include "../src/modular/texture_clouds.h"
+#include "../src/modular/modal_synth.h"
 #include "../plugin/Source/TypingKeyboard.h"
 #include <ApplicationServices/ApplicationServices.h>
 #include <map>
@@ -27,6 +28,7 @@ Colour panelColour(const std::string& id) {
     if(id=="fx.granular_tape")return Colour(0xffdcdbd5);
     if(id=="resonator.physical")return Colour(0xffd3d7dc);   // Halo: brushed light grey
     if(id=="fx.granular_texture")return Colour(0xffcfd2cc);   // Cumulus: warm light grey
+    if(id=="resonator.modal_synth")return Colour(0xffe3e0d8);   // Aether: off-white
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
     if(id=="modal.voice")return Colour(0xffdac9bd);
@@ -209,7 +211,7 @@ struct Control : juce::Component {
         slider.setValue(value,dontSendNotification);slider.updateText();slider.setDoubleClickReturnValue(true,p.initial);
         slider.setTooltip(p.label+" / double-click to reset");
         slider.onValueChange=[this,changed]{toggle.setToggleState(slider.getValue()>=.5,dontSendNotification);changed(float(slider.getValue()));};addAndMakeVisible(label);addAndMakeVisible(slider);
-        const bool loopSwitch=p.id=="gentle_feedback"||p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
+        const bool loopSwitch=p.id=="gentle_feedback"||p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="ominous"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
         if(loopSwitch||p.id=="loop"||p.id=="retrigger"){
             isSwitch=true;label.setVisible(false);slider.setVisible(false);addAndMakeVisible(toggle);toggle.setButtonText(loopSwitch?String(p.label):p.id=="loop"?"Loop while held":"Reset on note");
             toggle.setColour(ToggleButton::textColourId,text);toggle.setColour(ToggleButton::tickColourId,text);toggle.setColour(ToggleButton::tickDisabledColourId,text.withAlpha(.5f));
@@ -418,6 +420,24 @@ inline void customiseControl(const std::string& type,Control& c,bool face){
         c.slider.updateText();
         return;
     }
+    if(type=="resonator.modal_synth"){   // Aether (request 165): Elements' knob laws (cv_scaler.cc)
+        const auto& id=c.param.id;
+        if(id=="coarse")c.slider.textFromValueFunction=[](double v){static const char* names[12]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+            const int note=modalSynthCoarse(float(v))+19;return String(names[note%12])+String(note/12-1);};
+        if(id=="fine")c.slider.textFromValueFunction=[](double v){const float st=modalSynthFine(float(v));return std::abs(st)<.005f?String("0 st"):(st>0?"+":"")+String(st,2)+" st";};
+        if(id.size()>4&&id.compare(id.size()-4,4,"_amt")==0){
+            const bool fm=id=="fm_amt";
+            c.slider.textFromValueFunction=[fm](double v){const float a=modalSynthAmount(float(v),fm);
+                return std::abs(a)<.005f?String("0"):(a>0?"+":"")+String(a,2);};
+            // Attenuverters carry their socket's name, so each one reads as the jack below it.
+            static const std::map<std::string,const char*> jack{{"fm_amt","FM"},{"bow_timbre_amt","BOW TIM"},{"flow_amt","FLOW"},
+                {"blow_timbre_amt","BLOW TIM"},{"mallet_amt","MALLET"},{"strike_timbre_amt","STRK TIM"},{"geometry_amt","GEOM"},
+                {"brightness_amt","BRIGHT"},{"damping_amt","DAMP"},{"position_amt","POS"},{"space_amt","SPACE"}};
+            if(face)if(auto it=jack.find(id);it!=jack.end())c.label.setText(it->second,dontSendNotification);
+        }
+        c.slider.updateText();
+        return;
+    }
     if(type=="resonator.physical"){   // Halo (request 151): Rings' knob laws
         const auto& id=c.param.id;
         if(id=="frequency")c.slider.textFromValueFunction=[](double v){const int st=int(std::lround(physicalResonatorTranspose(float(v))));return (st>0?"+":"")+String(st)+" st";};
@@ -528,6 +548,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     LitButton polyButton,modelButton;std::shared_ptr<Controls> haloControls;uint32_t modelDownAt=0;bool modelDown=false;
     // Cumulus: lit Freeze, and the Blend button (press: CV target; hold 1 s: quality; hold 4 s: mode), as ui.cc.
     LitButton cloudFreeze,blendButton;std::shared_ptr<Controls> cloudControls;uint32_t blendDownAt=0;bool blendDown=false;float cloudLevel=-1;
+    // Request 165: Aether's PLAY button (lit by the gate) and its exciter and resonator lights.
+    LitButton playButton;std::shared_ptr<Controls> aetherControls;bool playDown=false;float exciterLight=-1,resonatorLight=-1;
     Rectangle<int> content,waveArea;int dividerY=0,jackTop=headerHeight;
     const Faceplate* plate=nullptr;
     static constexpr int legendHeight=16;
@@ -548,15 +570,16 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         more.onClick=[this]{++subpage;resized();repaint();};
         presetButton.onClick=[this]{if(choosePreset)choosePreset();};section.onChange=[this]{subpage=0;resized();repaint();};
         presetName.setFont(font(12));presetName.setColour(Label::textColourId,ink);
-        setupTape();setupHalo();setupClouds();
+        setupTape();setupHalo();setupClouds();setupAether();
     }
     ~ModulePanel() override {removeMouseListener(this);}
     bool isTape() const {return current=="fx.granular_tape";}
     bool isHalo() const {return current=="resonator.physical";}
     bool isClouds() const {return current=="fx.granular_texture";}
-    bool hasCustomFace() const {return isTape()||isHalo()||isClouds();}
+    bool isAether() const {return current=="resonator.modal_synth";}
+    bool hasCustomFace() const {return isTape()||isHalo()||isClouds()||isAether();}
     float tapeValue(const char* id) const {auto* c=control(id);return c?float(c->slider.getValue()):0.f;}
-    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();}
+    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();tickAether();}
     void setupTape(){
         freezeButton.legend="FREEZE";seedButton.legend="SEED";qualityButton.legend="QUALITY";assignButton.legend="ASSIGN";
         qualityButton.diameter=assignButton.diameter=16;qualityButton.led=movementColour(1);
@@ -671,7 +694,51 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             g.setColour((i==3?Colour(0xffe8503c):Colour(0xff58d46a)).withMultipliedBrightness(on?1.f:.2f));g.fillEllipse(light);
         }
     }
-    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
+    void setupAether(){
+        playButton.legend="PLAY";playButton.diameter=30;
+        playButton.setTooltip("Play: hold to open the exciter, as a gate on the GATE socket does. It lights while the gate is high.");
+        addChildComponent(playButton);
+        playButton.onStateChange=[this]{
+            const bool down=playButton.isDown();if(down==playDown)return;playDown=down;
+            setTapeValue("play",down?1.f:0.f);
+        };
+    }
+    // The original's rows, left (exciter) to right (resonator): mixer and tuning; the two large
+    // knobs per section with their lights between; the timbres and damping, position, space; then
+    // the ten attenuverters above their sockets.
+    std::vector<std::pair<String,std::vector<TapeItem>>> aetherRows() const {
+        const int L=knob*3/2,M=knob*23/20,S=std::max(28,knob*7/10);
+        auto cell=[&](const char* id,int d)->TapeItem{auto* c=control(id);return {c,std::max(c->textWidth()+8,d+12),d+Control::labelHeight+Control::valueHeight};};
+        auto lit=[&](const LitButton& b,int w)->TapeItem{return {const_cast<LitButton*>(&b),w,b.diameter+6+Control::labelHeight};};
+        auto toggle=[&](const char* id)->TapeItem{auto* c=control(id);return {c,c->textWidth()+8,Control::labelHeight+8};};
+        return {
+            {"",{cell("contour",M),cell("bow",M),cell("blow",M),cell("strike",M),cell("coarse",M),cell("fine",M),cell("fm_amt",S)}},
+            {"",{lit(playButton,64),cell("flow",L),cell("mallet",L),cell("geometry",L),cell("brightness",L)}},
+            {"",{cell("bow_timbre",M),cell("blow_timbre",M),cell("strike_timbre",M),cell("damping",M),cell("position",M),cell("space",M)}},
+            {"CV amounts",{cell("bow_timbre_amt",S),cell("flow_amt",S),cell("blow_timbre_amt",S),cell("mallet_amt",S),cell("strike_timbre_amt",S),
+                           cell("geometry_amt",S),cell("brightness_amt",S),cell("damping_amt",S),cell("position_amt",S),cell("space_amt",S)}},
+            {"Hidden functions",{cell("model",S),toggle("ominous")}}};
+    }
+    // ui.cc: PLAY lights with the gate; the exciter and resonator lights follow their levels.
+    void tickAether(){
+        if(!isAether())return;
+        const auto meter=[&](int i){return aetherControls?aetherControls->meters[size_t(i)].load(std::memory_order_relaxed):0.f;};
+        const float gate=meter(kAetherGate),exciter=meter(kAetherExciter),resonator=meter(kAetherResonator);
+        if(std::abs(playButton.glow-gate)>.01f){playButton.glow=gate;playButton.repaint();}
+        if(std::abs(exciter-exciterLight)>.02f||std::abs(resonator-resonatorLight)>.02f){exciterLight=exciter;resonatorLight=resonator;repaint();}
+    }
+    void paintAetherLights(Graphics& g){
+        auto between=[&](const char* a,const char* b,Colour colour,float level){
+            auto* left=control(a);auto* right=control(b);if(!left||!right||!left->isVisible())return;
+            const float x=.5f*float(left->getRight()+right->getX()),y=float(left->getY()+Control::labelHeight+left->slider.getHeight()/2);
+            const auto light=Rectangle<float>(x-5,y-5,10,10);
+            g.setColour(Colour(0xff26282a));g.fillEllipse(light.expanded(1.5f));
+            g.setColour(colour.withMultipliedBrightness(.2f+.8f*std::clamp(level,0.f,1.f)));g.fillEllipse(light);
+        };
+        between("flow","mallet",Colour(0xffe8503c),exciterLight);
+        between("geometry","brightness",Colour(0xff58d46a),resonatorLight);
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isAether()?aetherRows():isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
     // ui.cc: green, yellow (both) and red lights; the hidden models pulse.
     static Colour haloColour(int step){const Colour c[3]={Colour(0xff58d46a),Colour(0xffe8c040),Colour(0xffe8503c)};return c[std::clamp(step,0,2)];}
     void tickHalo(){
@@ -800,6 +867,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         haloControls=type=="resonator.physical"?controls:nullptr;modelDown=false;
         for(auto* b:{&cloudFreeze,&blendButton}){b->setVisible(type=="fx.granular_texture");b->legendColour=panelInk(type);}
         cloudControls=type=="fx.granular_texture"?controls:nullptr;blendDown=false;cloudLevel=-1;
+        playButton.setVisible(type=="resonator.modal_synth");playButton.legendColour=panelInk(type);
+        aetherControls=type=="resonator.modal_synth"?controls:nullptr;playDown=false;exciterLight=resonatorLight=-1;
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
         const auto& d=panel(type);
         for(size_t i=0;i<d.parameters.size();++i){auto p=d.parameters[i];auto& saved=state[type];if(!saved.count(p.id))saved[p.id]=p.initial;
@@ -823,6 +892,10 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(isClouds()){
             for(const char* hidden:{"freeze","blend_target"})if(auto* c=control(hidden))c->setVisible(false);
             tickClouds();
+        }
+        if(isAether()){
+            if(auto* c=control("play"))c->setVisible(false);
+            tickAether();
         }
         if(isReferenceSequencer(type)){referenceSequence=std::make_unique<optiui::ReferenceSequenceLauncher>(type,state[type],controls);referenceSequence->parameterChanged=changed;addAndMakeVisible(*referenceSequence);}
         if(type=="seq.performance"){performance=std::make_unique<optiui::PerformanceLauncher>(controls,state[type]);performance->parameterChanged=changed;addAndMakeVisible(*performance);}
@@ -879,8 +952,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();}
-    void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);if(isClouds())paintCloudLights(g);}
+    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickAether();}
+    void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);if(isClouds())paintCloudLights(g);if(isAether())paintAetherLights(g);}
     void setConnections(const GraphSpec& graph) {
         bindMovement(graph);
         if(current=="analog.filter")if(auto* fm=control("fm_depth"))fm->showFilterFmSource(graph,instance);

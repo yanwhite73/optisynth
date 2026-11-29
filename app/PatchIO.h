@@ -92,6 +92,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {21,1795378702,{"Reed squelch","Bass","Two struck optical gates blend a resonant saw and a short sub. Play short notes with varying velocity.",{"low-pass-gate","squelch","pluck"}},"panel"},
         {22,1795378702,{"Glass loops","Percussion","Struck modal glass into independent clocked echoes. Hold one side and play over it.",{"modal","looping-delay","glass"}},"panel"},
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"low-pass-gate","polyphonic","swell"}},"panel"},
+        {46,1795953629,{"Aether / Bowed resonance","Texture","A slow, wandering line bowed on a modal body, with a soft mallet at each onset and the module's own reverb. Bow, Geometry and Position drift slowly; try Contour, Space and the Resonator choice.",{"elements","modal","bowed","sequence","generative"}},"panel"},
+        {45,1795953628,{"Aether / Bow and mallet","Keys","Each key strikes the body and then bows it while held. Bow and Strike set the blend, Contour the swell, Geometry the material and Space the width and room.",{"elements","modal","bowed","keyboard"}},"panel"},
         {44,1795790106,{"Cumulus / Drifting repeats","Texture","Play a few short notes. Position sets the delay, Drift rate moves it slowly, and Freeze holds the captured phrase.",{"clouds","delay","keyboard","movement"}},"panel"},
         {43,1795790105,{"Halo / Open strings","Keys","Play a broken chord and let the strings overlap. Structure retunes the sympathetic strings and Damping sets how long they ring.",{"rings","resonator","strings","keyboard"}},"panel"},
         {42,1795782633,{"Halo into Cumulus","Texture","A sequence strums Halo's sympathetic strings and Cumulus turns them into a granular cloud with reverb. Try Halo's Resonator button and Cumulus' Freeze.",{"resonator","granular","sequence","ambient"}},"panel"},
@@ -304,7 +306,56 @@ inline RackDocument haloIntoCumulus(float gain) {
                      {"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
     return d;
 }
+// Request 165: Aether, the open Elements design. Both examples stay on the harmonic GEOMETRY notch so
+// notes read as pitched, blend a held bow with a soft strike, and use the module's own SPACE reverb.
+inline NodeSpec aetherVoice(std::vector<std::pair<std::string,float>> changes={}) {
+    NodeSpec n{"aether","resonator.modal_synth",{{"contour",.72f},{"bow",.5f},{"bow_timbre",.55f},{"blow",.1f},{"flow",.5f},
+        {"blow_timbre",.35f},{"strike",.45f},{"mallet",.3f},{"strike_timbre",.45f},{"geometry",.275f},{"brightness",.5f},
+        {"damping",.62f},{"position",.22f},{"space",.75f}}};
+    for(const auto& [id,v]:changes){bool found=false;for(auto& p:n.parameters)if(p.first==id){p.second=v;found=true;}if(!found)n.parameters.push_back({id,v});}
+    return n;
+}
+inline PanelLayout aetherPanel() {
+    return {"slate",{{"EXCITER",{{"aether","contour","Contour"},{"aether","bow","Bow"},{"aether","blow","Blow"},{"aether","strike","Strike"},
+                                 {"aether","bow_timbre","Bow timbre"},{"aether","mallet","Mallet"}}},
+        {"RESONATOR",{{"aether","geometry","Geometry"},{"aether","brightness","Brightness"},{"aether","damping","Damping"},
+                      {"aether","position","Position"},{"aether","space","Space"},{"aether","model","Resonator"}}}}};
+}
+inline RackDocument aetherBowAndMallet(float gain) {
+    RackDocument d;d.gain=gain;
+    d.graph.nodes={aetherVoice()};
+    d.graph.outputs={{"aether","out"}};
+    d.panel=aetherPanel();
+    return d;
+}
+// A slow quarter-note line in D dorian with chances, long gates for the bow, and three slow
+// drifts: bow grain, the exact point on the GEOMETRY notch, and the pickup position.
+inline RackDocument aetherBowedResonance(float gain) {
+    RackDocument d;d.gain=gain*3.f;d.tempo=66;   // the voice alone peaks near -20 dBFS; bring it to the factory loudness
+    auto data=std::make_shared<PerformanceData>();
+    const char* names[]={"Bow","Track 2","Track 3","Track 4"};
+    for(int t=0;t<4;++t){auto& track=data->tracks[size_t(t)];track.name=names[t];
+        for(auto& bank:track.patterns){bank.scale=0;for(auto& step:bank.steps)step.on=false;}}
+    auto& line=data->tracks[0].patterns[0];line.last=15;line.division=3;
+    for(auto [at,pitch,chance]:std::initializer_list<std::tuple<int,int,float>>{
+            {0,50,1.f},{2,57,.8f},{4,53,.7f},{5,55,.4f},{6,60,.6f},{8,50,1.f},{10,62,.6f},{11,60,.4f},{12,57,.8f},{14,52,.5f},{15,55,.3f}}){
+        auto& s=line.steps[size_t(at)];s.on=true;s.pitch=pitch;s.velocity=.8f;s.gate=.9f;s.chance=chance;
+    }
+    d.graph.nodes={{"sequence","seq.performance",{},data},aetherVoice({{"contour",.7f},{"bow",.55f},{"bow_timbre",.5f},{"blow",.12f},
+            {"blow_timbre",.3f},{"strike",.3f},{"strike_timbre",.35f},{"geometry",.29f},{"brightness",.45f},{"damping",.7f},{"position",.2f},{"space",.82f}}),
+        {"move_aether_bow_timbre","mod.lfo",{{"rate",.07f},{"wave",0},{"depth",1},{"retrigger",0}}},
+        {"move_aether_geometry","mod.lfo",{{"rate",.031f},{"wave",0},{"depth",1},{"retrigger",0}}},
+        {"move_aether_position","mod.lfo",{{"rate",.05f},{"wave",0},{"depth",1},{"retrigger",0}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"aether","notes"}}};
+    d.graph.modulations={{{"move_aether_bow_timbre","out"},{"aether","bow_timbre"},.1f},
+        {{"move_aether_geometry","out"},{"aether","geometry"},.02f},{{"move_aether_position","out"},{"aether","position"},.08f}};
+    d.graph.outputs={{"aether","out"}};
+    d.panel=aetherPanel();
+    return d;
+}
 inline RackDocument starterDocument(int which,float gain) {
+    if(which==45)return aetherBowAndMallet(gain);
+    if(which==46)return aetherBowedResonance(gain);
     if (which == 43) {
         RackDocument d;
         d.gain = gain;
@@ -613,8 +664,11 @@ inline RackDocument factoryDocument(int which,float gain) {
 }
 // Instrument starters provide a new sound graph. Carry the edited note generator
 // into that graph when requested. Sequencer starters supply their own patterns.
+// Each factory sound brings its own level, as a saved user preset does: its trim applies to the
+// default document gain, not to the previous sound's gain, so browsing cannot compound the trims
+// (request 165: Bowed resonance x3 then Halo into Cumulus x1.3 played at x3.9).
 inline RackDocument chooseStarter(const RackDocument& current, int index, bool keepSequence) {
-    auto next = factoryDocument(index, current.gain);
+    auto next = factoryDocument(index, RackDocument{}.gain);
     auto isSequence = [](const NodeSpec& n) { return n.type.rfind("seq.", 0) == 0; };
     if (!keepSequence || std::any_of(next.graph.nodes.begin(), next.graph.nodes.end(), isSequence))
         return next;
