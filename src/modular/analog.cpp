@@ -2,6 +2,7 @@
 // docs/research/instruments/CLASSIC_PAD_ARCHITECTURE.md. The Prism tank adapts Clouds Parasites.
 #include "analog.h"
 #include "gate_delay.h"
+#include "twin_loops.h"
 #include "granular_tape.h"
 #include "physical_resonator.h"
 #include "texture_clouds.h"
@@ -587,6 +588,7 @@ std::vector<Panel> analogPanels() {
     }
     p.push_back(std::move(gate));
     p.push_back(std::move(delay));
+    p.push_back(twin::definition());
     p.push_back({"fx.prism_tank", "Prism tank", "Modulated stereo reverb with pitch feedback and a clocked echo", "effect", {
         {"mix","Mix","",0,1,.38f}, {"size","Size","",0,1,.65f}, {"decay","Regeneration","",0,1.18f,.82f},
         {"diffusion","Diffusion","",0,1,.75f}, {"tone","Damping tilt","",-1,1,-.24f},
@@ -642,6 +644,8 @@ void analogPorts(const std::string& id, ModuleType& type) {
         macroOscillatorPorts(type);
     } else if (id == "resonator.modal_synth") {
         modalSynthPorts(type);
+    } else if (id == "fx.twin_loops") {
+        twin::ports(type);
     } else if (id == "fx.dual_loop") {
         type.inputs = {{"in",SignalType::Audio,false,2},{"a",SignalType::Audio},{"b",SignalType::Audio},{"ping",SignalType::Control}};
         type.outputs = {{"out",SignalType::Audio,false,2},{"wet_a",SignalType::Audio},{"wet_b",SignalType::Audio}};
@@ -718,6 +722,7 @@ std::unique_ptr<AudioModule> makeAnalog(const NodeSpec& n, const PrepareContext&
     if (id == "voice.mix") return std::make_unique<VoiceMix>(n);
     if (id == "mod.wheel") return std::make_unique<Wheel>(n);
     if (id == "analog.dual_lpg") return std::make_unique<DualGate>(n);
+    if (id == "fx.twin_loops") return std::make_unique<twin::Module>(n);
     if (id == "fx.dual_loop") return std::make_unique<DualDelay>(n);
     if (id == "fx.prism_tank") return std::make_unique<PrismTank>(n);
     if (id == "fx.reverb") return std::make_unique<Fx>(n, "reverb");

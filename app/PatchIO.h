@@ -94,6 +94,7 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"low-pass-gate","polyphonic","swell"}},"panel"},
         {49,1795965000,{"Chord arp / Held wire","Ostinato","Press Play seq, then hold a chord. Latch keeps it sounding until the next chord. Save played steps on the arp card captures the phrase as an editable preset.",{"arpeggiator","held-chord","string","capture"}},"modular"},
         {51,1795966800,{"Memory loom / Passing thread","Sequence","An eight-step plucked-string figure. The accents repeat while one pitch decision evolves each lap. Catch pitch to keep a pass, then use Change one below the rhythm strip to loosen its pattern of accents.",{"memory","generative","plucked-string","sequence"}},"modular"},
+        {50,1795966200,{"Twin loops / Shuttle glass","Sequence","A four-bar plucked phrase and two independent echo memories. Play seq. Hold B in the second half, reverse the captured phrase, then lower A Feed to hear its short repeats fade.",{"twin-loops","looping-delay","four-bars","plucked"}},"panel"},
         {48,1795953141,{"Weft / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"macro-oscillator","sequence","generative","low-pass-gate"}},"panel"},
         {47,1795953140,{"Weft / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"macro-oscillator","fm","low-pass-gate","generative"}},"panel"},
         {46,1795953629,{"Aether / Bowed resonance","Texture","A slow, wandering line bowed on a modal body, with a soft mallet at each onset and the module's own reverb. Bow, Geometry and Position drift slowly; try Contour, Space and the Resonator choice.",{"elements","modal","bowed","sequence","generative"}},"panel"},
@@ -434,6 +435,29 @@ inline RackDocument aetherBowedResonance(float gain) {
     d.panel=aetherPanel();
     return d;
 }
+inline RackDocument shuttleGlass(float gain){
+    RackDocument d;d.gain=gain*1.65f;d.tempo=104;
+    auto score=std::make_shared<PerformanceData>();
+    for(auto& t:score->tracks)for(auto& p:t.patterns)for(auto& s:p.steps)s.on=false;
+    auto& t=score->tracks[0];t.name="Pluck";auto& phrase=t.patterns[0];
+    phrase.last=31;phrase.division=2;phrase.scale=0;
+    for(auto [at,pitch,vel]:std::initializer_list<std::tuple<int,int,float>>{
+            {0,57,.9f},{3,64,.51f},{5,69,.68f},{8,60,.72f},{10,67,.45f},{13,71,.73f},
+            {16,53,.86f},{19,60,.58f},{21,67,.75f},{24,55,.8f},{27,62,.55f},{29,69,.64f}}){
+        auto& step=phrase.steps[size_t(at)];step.on=true;step.pitch=pitch;step.velocity=vel;step.gate=.35f;
+    }
+    d.graph.nodes={{"sequence","seq.performance",{{"chain",0}},score},
+        {"glass","osc.macro",{{"model",10},{"harmonics",.42f},{"timbre",.24f},{"morph",.57f},
+            {"timbre_amt",.4f},{"decay",.33f},{"lpg_colour",.58f}}},
+        {"memory","fx.twin_loops",{{"a_time",3},{"a_range",0},{"a_feedback",.43f},{"a_mix",.39f},
+            {"b_time",2},{"b_range",1},{"b_feedback",.42f},{"b_feed",.86f},{"b_mix",.47f}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"glass","notes"}},{{"glass","out"},{"memory","a"}}};
+    d.graph.outputs={{"memory","out"}};
+    d.panel={"slate",{{"SHORT ECHO / LEFT",{{"memory","a_feed","Feed A"},{"memory","a_feedback","Feedback A"},{"memory","a_mix","Mix A"}}},
+        {"PHRASE LOOP / RIGHT",{{"memory","b_hold","Hold B"},{"memory","b_reverse","Reverse B"},{"memory","b_window","Window B"},{"memory","b_mix","Mix B"}}},
+        {"PLUCK",{{"glass","timbre","FM colour"},{"glass","decay","Decay"}}}}};
+    return d;
+}
 inline RackDocument starterDocument(int which,float gain) {
     if(which==49){
         RackDocument d;d.gain=.84f;d.tempo=98;
@@ -450,6 +474,7 @@ inline RackDocument starterDocument(int which,float gain) {
         d.graph.connections={{{"memory","notes"},{"aether","notes"}},{{"memory","accent"},{"aether","strength"}},{{"aether","out"},{"answer","in"}}};
         d.graph.outputs={{"answer","out"}};return d;
     }
+    if(which==50)return shuttleGlass(gain);
     if(which==45)return aetherBowAndMallet(gain);
     if(which==46)return aetherBowedResonance(gain);
     if(which==47)return weftStruckFm(gain);
