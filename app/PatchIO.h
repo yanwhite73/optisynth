@@ -300,7 +300,8 @@ inline RackDocument haloIntoCumulus(float gain) {
     d.panel={"slate",{{"HALO",{{"halo","frequency","Frequency"},{"halo","structure","Structure"},{"halo","brightness","Brightness"},
                                  {"halo","damping","Damping"},{"halo","position","Position"}}},
         {"CUMULUS",{{"cumulus","position","Position"},{"cumulus","size","Size"},{"cumulus","density","Density"},{"cumulus","texture","Texture"},
-                    {"cumulus","dry_wet","Dry/wet"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
+                    {"cumulus","dry_wet","Dry/wet"},{"cumulus","feedback","Feedback"},{"cumulus","gentle_feedback","Gentler feedback"},
+                     {"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
     return d;
 }
 inline RackDocument starterDocument(int which,float gain) {
@@ -328,7 +329,7 @@ inline RackDocument starterDocument(int which,float gain) {
         d.graph.outputs = {{"cumulus","out"}};
         d.panel = {"slate", {{"STRUCK SOURCE", {{"tap","structure","Material"},{"tap","brightness","Brightness"},{"tap","decay","Decay"}}},
             {"LOOPING DELAY", {{"cumulus","position","Position"},{"move_cumulus_position","rate","Drift rate"},
-                {"cumulus","feedback","Feedback"},{"cumulus","dry_wet","Dry/wet"},{"cumulus","reverb","Reverb"},
+                {"cumulus","feedback","Feedback"},{"cumulus","gentle_feedback","Gentler feedback"},{"cumulus","dry_wet","Dry/wet"},{"cumulus","reverb","Reverb"},
                 {"cumulus","freeze","Freeze"}}}}};
         return d;
     }

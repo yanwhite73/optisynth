@@ -149,6 +149,20 @@ static void textureCloudsChecks() {
         check(share < .25, "Cumulus runs well inside real time");
     }
 
+    // On identical loop input the optional curve should lift midrange returns
+    // and postpone the onset of regeneration while retaining both end stops.
+    auto tailAt = [&](float feedback, int gentle) {
+        Settings settings{{"mode", 2}, {"dry_wet", 1}, {"position", .42f}, {"density", .5f},
+                          {"texture", .5f}, {"feedback", feedback}};
+        if (gentle >= 0) settings.emplace_back("gentle_feedback", float(gentle));
+        return rms(slice(render(settings, left, 4, sine(440, .25f, .35)).l, 1.3, 2.3));
+    };
+    check(tailAt(.5f, -1) == tailAt(.5f, 0), "Old patches recall the original feedback curve");
+    check(tailAt(0, 0) == tailAt(0, 1) && tailAt(1, 0) == tailAt(1, 1),
+          "Feedback curves share zero return and maximum regeneration");
+    check(tailAt(.5f, 1) > 1.6 * tailAt(.5f, 0) && tailAt(.9f, 1) < tailAt(.9f, 0),
+          "Gentler feedback brings up middle repeats and extends the decaying range");
+
     // In the rack, fed by an oscillator.
     GraphSpec g;
     g.nodes = {{"tone", "osc.sine", {{"level", .5f}}}, {"cumulus", "fx.granular_texture", {{"dry_wet", .7f}}}};

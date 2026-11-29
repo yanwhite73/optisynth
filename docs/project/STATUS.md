@@ -6,6 +6,10 @@
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
 
+## 0.0.40 — Optional gentler Cumulus feedback
+
+In **Drifting repeats** or **Halo into Cumulus**, enable **Gentler feedback** beside Feedback on the synth panel. The switch is also on the Cumulus rack card. Off uses the original Clouds response, including in older saved patches. On brings up the middle repeats and gives more knob travel before regeneration. Both settings reach the original maximum. The switch is saved with the patch.
+
 ## 0.0.39 — Playable Halo and Cumulus presets
 
 Open the preset browser and search for **Halo** or **Cumulus**. **Halo / Open strings** (Keys) plays a sympathetic-string resonator directly from the keyboard. **Cumulus / Drifting repeats** (Texture) sends short struck notes into a slowly modulated looping delay. **Halo into Cumulus** (Texture) runs a saved 72 BPM sequence through both modules with **Play seq**. All three have editable panels.

@@ -17,7 +17,7 @@
 namespace optisynth {
 namespace {
 enum Param { Position, Size, Pitch, Density, Texture, InputGain, DryWet, Spread, Feedback, Reverb,
-             BlendTarget, Freeze, Quality, Mode, ParamCount };
+             BlendTarget, Freeze, Quality, Mode, GentleFeedback, ParamCount };
 enum Input { InStereo, InL, InR, FreezeIn, TrigIn, PositionCv, SizeCv, VOctCv, BlendCv, DensityCv, TextureCv, InputCount };
 constexpr int kCodecBlock = 32;                  // clouds.cc: codec.Start(32, ...) at 32 kHz
 constexpr int kHostBlock = kCodecBlock * 3 / 2;  // the same millisecond at 48 kHz
@@ -25,6 +25,16 @@ constexpr int kAdcLatency = 5;                   // cv_scaler.h
 constexpr float kGateThreshold = .25f;
 // Rack control 1.0 is 5 V. The CV inputs are calibrated for +-5 V over the ADC's 10 V span (manual).
 constexpr float kRackToAdc = .5f;
+
+// At 90% travel the original processor is still at 0.82, near the end
+// of the measured decaying range. Join smoothly to its full gain at 100%.
+float gentlerFeedback(float x) {
+    constexpr float knee = .9f, level = .82f;
+    if (x <= knee) return level * (3.f * x) / (knee + 2.f * x);
+    const float t = (x - knee) / (1.f - knee);
+    const float slope = level * (1.f - knee) / (3.f * knee);
+    return level + t * (slope + t * (1.f - level - slope));
+}
 
 class Cumulus final : public AudioModule {
 public:
@@ -42,6 +52,7 @@ public:
         large.reset(new uint8_t[118784]()); small.reset(new uint8_t[65536 - 128]());
         processor = firmware::makeZeroed<clouds::GranularProcessor>();
         processor->Init(large.get(), 118784, small.get(), 65536 - 128);
+        curveMix = controls->values[GentleFeedback].load() >= .5f ? 1.f : 0.f;
         quality = std::clamp(int(std::lround(controls->values[Quality].load())), 0, 3);
         mode = std::clamp(int(std::lround(controls->values[Mode].load())), 0, 3);
         processor->set_quality(quality);
@@ -139,7 +150,11 @@ private:
         }
         p->dry_wet = std::clamp((blend[0] + blendMod[0]) * 1.05f - .025f, 0.f, 1.f);
         p->stereo_spread = std::clamp(blend[1] + blendMod[1], 0.f, 1.f);
-        p->feedback = std::clamp(blend[2] + blendMod[2], 0.f, 1.f);
+        const float feedback = std::clamp(blend[2] + blendMod[2], 0.f, 1.f);
+        const float targetMix = parameter(effective, GentleFeedback) >= .5f ? 1.f : 0.f;
+        // Crossfade over 20 codec blocks (20 ms) when switching a ringing loop.
+        curveMix += std::clamp(targetMix - curveMix, -.05f, .05f);
+        p->feedback = feedback + curveMix * (gentlerFeedback(feedback) - feedback);
         p->reverb = std::clamp(blend[3] + blendMod[3], 0.f, 1.f);
         // Pitch: the quantised pot law plus V/OCT, slewed unless it jumps by half a semitone.
         const float noteIn = wired[VOctCv] ? lastCv[VOctCv] * 60.f : 0.f;
@@ -185,6 +200,7 @@ private:
         controls->meters[kCumulusClipping].store(level > .97f ? 1.f : 0.f, std::memory_order_relaxed);
     }
 
+    float curveMix = 0.f;
     Panel definition;
     firmware::Zeroed<clouds::GranularProcessor> processor;
     std::unique_ptr<uint8_t[]> large, small;
@@ -222,7 +238,8 @@ Panel textureCloudsPanel() {
         {"blend_target", "Blend CV target", "", 0, 3, 0, false, 1, {"Dry/wet", "Stereo spread", "Feedback", "Reverb"}},
         {"freeze", "Freeze", "", 0, 1, 0, false, 1},
         {"quality", "Quality", "", 0, 3, 0, false, 1, {"16-bit stereo, 1 s", "16-bit mono, 2 s", "8-bit stereo, 4 s", "8-bit mono, 8 s"}},
-        {"mode", "Mode", "", 0, 3, 0, false, 1, {"Granular", "Pitch shifter / time stretcher", "Looping delay", "Spectral"}}}};
+        {"mode", "Mode", "", 0, 3, 0, false, 1, {"Granular", "Pitch shifter / time stretcher", "Looping delay", "Spectral"}},
+        {"gentle_feedback", "Gentler feedback", "", 0, 1, 0, false, 1}}};
 }
 
 void textureCloudsPorts(ModuleType& type) {

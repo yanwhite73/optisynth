@@ -1547,12 +1547,6 @@ Asked of Claude after 0.0.39. Claude recommended Elements, the rest of programme
 item 3, and offered the DLD firmware port (item 5) as the delay alternative. Waiting
 for Yan's choice.
 
-## 165 — Optional gentler Cumulus feedback curve
-
-```text
-maybe a toggle for flattening out the feedback curve a bit would be useful
-```
-
 ## 165 — Build Elements next
 
 ```text
@@ -1561,3 +1555,21 @@ ok go ahead
 
 Approves Claude's recommendation in request 164: Elements, completing programme
 item 3. Claude works on branch `elements` in the worktree `../optisynth-elements`.
+
+## 166 — Optional gentler Cumulus feedback curve
+
+```text
+maybe a toggle for flattening out the feedback curve a bit would be useful
+```
+
+## 167 — Hand the next programme module to a parallel agent
+
+```text
+handoff the next module in the list to another agent to work concurrently
+```
+
+Claude took "the next module in the list" as programme item 2, the complete
+Plaits-derived macro oscillator: the first module in the programme that nobody
+has started. Item 4 is the remainder of Cumulus. A parallel Claude agent works on
+item 2 on branch `plaits` in the worktree `../optisynth-plaits`, while Claude
+continues Elements on branch `elements`.

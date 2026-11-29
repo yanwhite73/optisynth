@@ -937,6 +937,16 @@ public:
                 const bool strings = id == 43;
                 require(synthPanel.control(strings ? "halo" : "cumulus", strings ? "structure" : "position")
                     && synthPanel.layoutSound(), "Example controls are visible");
+                if (!strings) {
+                    auto* curve = synthPanel.control("cumulus", "gentle_feedback");
+                    require(curve && curve->isSwitch && !curve->toggle.getToggleState(),
+                            "Gentler feedback is an opt-in switch on Drifting repeats");
+                    curve->toggle.setToggleState(true, sendNotificationSync);
+                    const auto saved = readRack(rackJSON(document));
+                    require(nodeParameter(saved.graph,"cumulus","gentle_feedback",-1)==1,
+                            "Enabled feedback curve survives save and recall");
+                    curve->toggle.setToggleState(false, sendNotificationSync);
+                }
                 capture(strings ? "halo-open-strings.png" : "cumulus-drifting-repeats.png");
                 const auto recalled = readRack(rackJSON(document));
                 Runtime instrument(recalled.graph);
@@ -960,6 +970,8 @@ public:
             require(loadFactory(42),"Halo into Cumulus loads");drain();
             require(document.graph.outputs.front().node=="cumulus" && synthPanel.control("halo","structure") && synthPanel.control("cumulus","freeze")
                     && synthPanel.layoutSound(),"Halo and Cumulus share one panel");
+            require(synthPanel.control("cumulus","gentle_feedback") && synthPanel.control("cumulus","feedback"),
+                    "The paired preset exposes feedback and its curve");
             capture("halo-into-cumulus-panel.png");
             auto pairing=readRack(rackJSON(document));
             require(nodeParameter(pairing.graph,"halo","model",-1)==1 && nodeParameter(pairing.graph,"cumulus","spread",-1)>.69f,"Halo and Cumulus settings survive save and recall");
