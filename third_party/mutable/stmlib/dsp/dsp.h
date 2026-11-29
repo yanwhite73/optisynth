@@ -44,6 +44,7 @@ inline float Interpolate(const float* table, float index, float size) {
   index *= size;
   MAKE_INTEGRAL_FRACTIONAL(index)
   float a = table[index_integral];
+  if (index_fractional == 0.0f) return a;  // Exact table entries need no neighbour.
   float b = table[index_integral + 1];
   return a + (b - a) * index_fractional;
 }

@@ -3,6 +3,8 @@
 #include "analog.h"
 #include "gate_delay.h"
 #include "granular_tape.h"
+#include "physical_resonator.h"
+#include "texture_clouds.h"
 #include "clouds/dsp/fx/oliverb.h"
 #include "../core/effects.h"
 #include <cmath>
@@ -598,6 +600,8 @@ std::vector<Panel> analogPanels() {
     p.push_back(effectPanel("fx.delay", "Stereo delay", "delay_stereo", "Stereo delay with filtered feedback (inherited library)", .25f));
     p.push_back(effectPanel("fx.phaser", "Phaser", "phaser", "Stereo phaser (inherited library)", .4f));
     p.push_back(granularTapePanel());
+    p.push_back(physicalResonatorPanel());
+    p.push_back(textureCloudsPanel());
     return p;
 }
 
@@ -626,6 +630,10 @@ void analogPorts(const std::string& id, ModuleType& type) {
         type.outputs = {{"sum",SignalType::Audio},{"a",SignalType::Audio},{"b",SignalType::Audio}};
     } else if (id == "fx.granular_tape") {
         granularTapePorts(type);
+    } else if (id == "resonator.physical") {
+        physicalResonatorPorts(type);
+    } else if (id == "fx.granular_texture") {
+        textureCloudsPorts(type);
     } else if (id == "fx.dual_loop") {
         type.inputs = {{"in",SignalType::Audio,false,2},{"a",SignalType::Audio},{"b",SignalType::Audio},{"ping",SignalType::Control}};
         type.outputs = {{"out",SignalType::Audio,false,2},{"wet_a",SignalType::Audio},{"wet_b",SignalType::Audio}};
@@ -690,6 +698,8 @@ GraphSpec padPatch(int model) {
 std::unique_ptr<AudioModule> makeAnalog(const NodeSpec& n, const PrepareContext& c) {
     const auto& id = n.type;
     if (id == "fx.granular_tape") return makeGranularTape(n);
+    if (id == "resonator.physical") return makePhysicalResonator(n);
+    if (id == "fx.granular_texture") return makeTextureClouds(n);
     if (id == "analog.vco") return std::make_unique<Vco>(n, c);
     if (id == "analog.filter") return std::make_unique<ObFilter>(n);
     if (id == "analog.env") return std::make_unique<AnalogEnv>(n);

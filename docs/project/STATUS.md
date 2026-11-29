@@ -1,10 +1,14 @@
-# Optisynth status — 27 November 2026
+# Optisynth status — 29 November 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
 **Standing programme:** faithful reproductions of sophisticated modules. See
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
+
+## 0.0.39 — Playable Halo and Cumulus presets
+
+Open the preset browser and search for **Halo** or **Cumulus**. **Halo / Open strings** (Keys) plays a sympathetic-string resonator directly from the keyboard. **Cumulus / Drifting repeats** (Texture) sends short struck notes into a slowly modulated looping delay. **Halo into Cumulus** (Texture) runs a saved 72 BPM sequence through both modules with **Play seq**. All three have editable panels.
 
 ## 0.0.38 — Handpan drift replaces Grain circle
 

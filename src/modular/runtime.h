@@ -75,6 +75,7 @@ public:
     // Called off the audio thread once wiring is known: one entry per input port,
     // 0 when unpatched, otherwise the source output's channel count (1 or 2).
     virtual void patched(const std::vector<int>&) {}
+    virtual void patchedOutputs(const std::vector<bool>&) {}
 };
 Registry moduleRegistry(const SampleBank& samples={},const SpectralBank& spectral={});
 

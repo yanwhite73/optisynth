@@ -1615,3 +1615,9 @@ Going forward, choose an output's home before creating it. Keep maintained sourc
 ## 27 November 2026 — Independent Halo and Cumulus review (request 157)
 
 The optimised modular tests passed 552 checks. The sanitized run found a test buffer overrun, then a separate Cumulus pitch-table read after the test fixtures were corrected in isolation. Direct rack renders also distinguished sequencer playback from keyboard playback and Freeze switch recall from actual processor state. Include direct playing, saved control state and final partial render blocks in qualification for these modules. Findings, source locations and measured results are in the [branch review](../research/modules/CLOUDS_RINGS_REVIEW.md).
+
+## 29 November 2026 — Playable Halo and Cumulus examples (request 159)
+
+Yan wanted examples he could play and edit. The earlier handoff pointed to an audition while the installed app still lacked the modules. Bundle the examples with the module release, exercise each from the native browser and give the installed names and playing gesture. Version 0.0.39 includes a direct keyboard example for each module and the sequenced pairing. The native checks recall both keyboard patches, render a played phrase and measure their tails. The shared preset renders 32 beats and its release.
+
+The optimized modular suite passed 556 checks, and the ASan/UBSan suite passed 546 with undefined behaviour configured to halt the run. The optimized build also checks ten real-time budgets. All 124 vendored-source hashes matched the provenance manifest. The initial branch findings and the shipping changes are in the [module review](../research/modules/CLOUDS_RINGS_REVIEW.md#0039-follow-up).

@@ -20,4 +20,10 @@ Local receipts are in `build/reviews/claude-157/probes.txt` and `build/logs/clau
 
 ## Audition the draft preset
 
-[Listen to Halo into Cumulus](../../../build/auditions/Halo%20into%20Cumulus.wav). This is the stereo render from Claude’s native check of factory preset 42 in the Texture category. It plays a 72 BPM sympathetic-string sequence through the granular processor and its reverb for 32 beats, followed by an eight-second tail. The prototype embeds this single combined example in the factory browser. Installed version 0.0.38 predates both modules.
+[Listen to Halo into Cumulus](../../../build/auditions/Halo%20into%20Cumulus.wav). This is the stereo render from Claude’s native check of factory preset 42 in the Texture category. It plays a 72 BPM sympathetic-string sequence through the granular processor and its reverb for 32 beats, followed by an eight-second tail. The prototype embeds this single combined example in the factory browser. At the time of review, installed version 0.0.38 predated both modules.
+
+## 0.0.39 follow-up
+
+The release addresses all five review findings. Halo plays a host note with its internal exciter when the pitch, strum and audio inputs are free. Patching a single Odd or Even jack yields the mono mix. Cumulus reapplies Freeze after buffer preparation, including when quality changes. Sanitizer qualification also exposed nonportable operations in the imported Clouds correlation, looping-delay and spectral FFT routines. Their local adaptations and upstream hashes are recorded in the provenance manifest.
+
+Factory presets 42–44 cover the sequenced pairing and two direct keyboard instruments. The native panel checks load, serialize and recall the two keyboard examples, play two notes and measure their output and tails. The paired preset check renders 32 beats followed by eight seconds of decay. Frozen-buffer storage slots and hardware audio comparison remain open.

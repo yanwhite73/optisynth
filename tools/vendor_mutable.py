@@ -20,8 +20,15 @@ while todo:
     assert b'Permission is hereby granted' in data, path
     target = dest / path
     target.parent.mkdir(parents=True, exist_ok=True)
+    record = {'path': path}
+    if path == 'stmlib/dsp/dsp.h':
+        record['source_sha256'] = hashlib.sha256(data).hexdigest()
+        marker = b'inline float Interpolate(const float* table, float index, float size) {\n  index *= size;\n  MAKE_INTEGRAL_FRACTIONAL(index)\n  float a = table[index_integral];'
+        assert data.count(marker) == 1
+        data = data.replace(marker, marker + b'\n  if (index_fractional == 0.0f) return a;  // Exact table entries need no neighbour.')
     target.write_bytes(data)
-    records.append({'path': path, 'sha256': hashlib.sha256(data).hexdigest()})
+    record['sha256'] = hashlib.sha256(data).hexdigest()
+    records.append(record)
     todo += re.findall(r'^#include "([^"]+)"', data.decode(), re.M)
 
 source = (cache / 'eurorack/plaits/resources.cc').read_text()

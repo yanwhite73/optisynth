@@ -1479,6 +1479,16 @@ this folder is also like a general dump for too many things
 general lack of discipline in managing files, I have flagged it repeatedly and it must be recorded
 ```
 
+## 156 — Clouds and Rings next
+
+```text
+Next I would like clouds and rings. I didnt like any of these sounds in mala yet
+```
+
+Moves programme items 3 (Rings-derived resonator) and 4 (Clouds, all modes) ahead
+of item 2. Mala stays open: no preset has yet sounded good to Yan (see also
+request 150).
+
 ## 157 — Independent review of Claude’s Clouds and Rings work
 
 ```text
@@ -1489,4 +1499,16 @@ check claude's work so far
 
 ```text
 where are the example presets demonstrating the work?
+```
+
+## 159 — Play the examples in the installed synth
+
+```text
+No
+```
+
+Asked whether the examples should be playable in the installed app, Yan replied:
+
+```text
+Yes
 ```
