@@ -1785,3 +1785,5 @@ Yan rolled on 0.0.49 and got no sound. His saved settings were bold: Amount 83%,
 - **Shared code.** The editor and the audit use the same functions. The native level check now uses Yan's settings.
 
 **Failure and prevention (request 187: "you should have been writing a roll audit anyway").** The roll ranges shipped with structural checks and one level check on three patches at moderate settings. Nothing measured what rolls do across the library at the settings a player would choose. Optimystery has kept a roll evaluation log since 16 November for the same reason, and that lesson was not carried over. Any feature that generates or changes sound now ships with an audit across every factory and library patch, at default and at extreme settings. Its receipt sits beside the native checks.
+
+Delivered as 0.0.50 from the main checkout (executable SHA-256 `9d3690b0df8a…`) after 649 optimised modular checks and the native suite passed there. A default-settings audit of the release build (916 draws, 62 patches) returned sounding results throughout. Audits: `build/studies/roll-audit-185/release-defaults/` and `yan-settings/`.
