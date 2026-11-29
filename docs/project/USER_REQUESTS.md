@@ -1579,3 +1579,10 @@ continues Elements on branch `elements`.
 ```text
 Can I use optisynth in ableton yet?
 ```
+
+## 169 — Review installed Aether and locate its presets
+
+```text
+Elements is done and installed as Aether in Optisynth 0.0.41. by claude
+review it and see if presets exist
+```

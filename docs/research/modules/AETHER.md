@@ -98,3 +98,15 @@ per-step chances and long gates, bowed with a soft mallet at each onset.
   [`build/auditions/Aether - Bowed resonance.wav`](../../../build/auditions/Aether%20-%20Bowed%20resonance.wav).
 
 Both are starting points measured for level and recall, not yet judged by ear.
+
+## Independent review of installed 0.0.41 (request 169)
+
+The signed Release executable matched its delivery receipt. Its native check loaded both Aether factory presets, exercised the keyboard and the rack PLAY button, and rendered the sequenced patch. The new 37.09-second stereo render matched the existing audition byte for byte. Enumerating the factory graphs found exactly two containing `resonator.modal_synth`, numbers 45 and 46. Both use the modal resonator with bow and mallet excitation. String, Sympathetic strings, the Ominous voice and an example led by the blow exciter are opportunities for a wider demonstration.
+
+**Overlapping sequencer notes can leave the wrong pitch sounding.** The rack sends the newest remaining held note when another note ends. On that release the trigger flag is false, and Aether only updates its stored MIDI pitch on a trigger. With the Performance sequencer’s combined Notes output feeding the module, a two-second A3 was held under an E4 starting at 0.25 s. Moving the E4 release from 0.30 to 0.4875 s produced the same output with A3 held. Repeating the comparison with A3 absent gave a stereo difference of 0.00736 RMS. The shipped sequence uses one track and long, non-overlapping notes. A regression check should require a return to the held A3 while its gate stays high, without another mallet strike. See [the rack’s held-note selection](../../../src/modular/runtime.cpp) and [Aether’s note handling](../../../src/modular/modal_synth.cpp).
+
+**Keyboard dynamics.** The same A3 in factory 45 at velocities 0.1 and 1.0 gave zero measured stereo difference with identical DSP initialisation. This is the documented choice to derive strength from the STRENGTH socket. It limits how expressively a velocity-sensitive keyboard can play the factory patch.
+
+**Fidelity evidence.** Of the 24 files under `third_party/mutable/elements`, 23 matched the Git blobs at the pinned revision. The remaining file is the documented Ominous oscillator adaptation. The upstream comparison measures short-window RMS on the right output of one reference patch, excluding the first 40 ms after each strike. The reported −0.01 dB median supports agreement in level for that setup. A hardware comparison, including attack timbre, remains open. [Upstream Elements source](https://github.com/pichenettes/eurorack/tree/f4cfa7697095a28d292bff758beb51deb49b5a86/elements)
+
+Local receipts are in `build/reviews/aether-169`, `build/logs/aether-review-169-native.log` and `build/studies/aether-review-169/results.txt`.
