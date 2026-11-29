@@ -1642,6 +1642,8 @@ A pre-existing bug also surfaced. Loading a factory preset applied its level tri
 
 Development builds and native checks ran from the `elements` worktree's own `build/app-candidate`, which was never delivered. Delivery is from the main checkout only.
 
+Delivered as 0.0.41 from the main checkout (executable SHA-256 `ff224457ac6a…`), after the optimised (590), ASan/UBSan (576) and native checks passed there. Review captures are in `build/reviews/aether-0.0.41/`, and the audition is `build/auditions/Aether - Bowed resonance.wav`.
+
 ## 29 November 2026 — Weft, the complete Plaits voice (request 167)
 
 Programme item 2, worked by a parallel agent on branch `plaits` while Elements continued on `elements`. Weft hosts all 24 Plaits models with the firmware's own voice, LPG and envelope. The host reproduces plaits.cc, ui.cc, pot_controller.h and settings.cc. Against a direct render of the firmware Voice with the upstream desktop test's settings, the host's output matched sample for sample.
