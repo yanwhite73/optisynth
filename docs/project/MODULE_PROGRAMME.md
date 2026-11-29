@@ -44,7 +44,7 @@ Background:
 | --- | --- | --- | --- |
 | 1 | **Mala**: Beads granular / delay / reverb, with its panel | Mutable Beads source, MIT, unchanged | **Delivered in 0.0.36** (27 November). DSP, controls and panel done; offline, sanitizer and native checks pass; factory 40 "Seed rain" demonstrates it. Not compared with hardware recordings. [Design and checks](../research/modules/MALA.md) |
 | 2 | Complete Plaits-derived macro oscillator, all models | Mutable Plaits source, MIT | Not started. Three model cores already wrapped |
-| 3 | Rings-derived resonator, then Elements | Mutable source, MIT | Halo hosts the Rings firmware in 0.0.39. Elements remains open. |
+| 3 | Rings-derived resonator, then Elements | Mutable source, MIT | Halo hosts the Rings firmware in 0.0.39. Elements in progress (request 165, Claude, branch `elements`). |
 | 4 | Clouds, all modes, including the Parasites modes | Mutable source / Parasites, MIT | Cumulus hosts all four original Clouds modes in 0.0.39. Prism tank uses the Parasites reverb. Full Parasites modes and frozen-buffer storage remain open. |
 | 5 | Looping delay on the real 4ms DLD firmware | 4ms DLD source, MIT | Manual-based study exists; firmware not ported |
 | 6 | 4ms Spectral Multiband Resonator; Ensemble Oscillator | 4ms source, MIT / BSD-2 | Not started |
