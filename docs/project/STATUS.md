@@ -8,6 +8,21 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.42 — Weft, the complete Plaits voice
+
+Open the preset browser and search for **Weft**:
+- **Weft / Struck FM** (Sequence): press **Play seq**. A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow bass from a second Weft.
+- **Weft / Model walk** (Sequence): press **Play seq**. One arpeggio changes synthesis model every bar.
+
+To play Weft from the keyboard, choose it on a Source card in the Modular view. It waits silently for a key, then strikes its low-pass gate.
+
+Weft runs all 24 models of the final Plaits firmware with its own panel layout:
+- **Model buttons.** The left button cycles the eight pitched models (green lights) and the right button the eight noise and percussion models (red). To reach the eight newer models (yellow), set **Model buttons** under Hidden functions to Previous / next.
+- **Hidden functions.** LPG response, LPG decay, Frequency range (including the LFO and octave modes) and Octave root are knobs under Hidden functions. On the hardware they need a button held while turning a knob.
+- **Notes.** Set **Notes** to Pitch only to make the module drone, as the hardware does with nothing in TRIG.
+
+[How Weft follows the firmware, and what was checked](../research/modules/WEFT.md)
+
 ## 0.0.41 — Aether: the Elements synthesis voice
 
 Search the preset browser for **Aether**.
