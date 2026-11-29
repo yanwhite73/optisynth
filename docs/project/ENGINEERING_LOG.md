@@ -1688,3 +1688,29 @@ Offline 48 kHz stereo comparisons from the saved files, in linear full-scale uni
 | Turning Chords | .2592 | .0298 | .0353 changing arp advance from every step to on hit |
 
 The native Fit regression exposed the vertical cost of a separate meter row on a small rack. Place the strip beside the two gains and exercise the original six-module fixture. The direct meter test must prepare modules at their supported 48 kHz, 24-frame quantum. The arp traversal test must keep the simulated transport revision steady until a real seek. These checks distinguish render, display and test-fixture errors.
+
+## 29 November 2026 — Review against Yan's objectives (requests 178 and 179)
+
+Claude reviewed the modules, patches and randomisation delivered through 0.0.44 against the module programme, Yan's patch feedback and request 172.
+
+- **Modules: partly met.** Mala, Halo, Cumulus, Aether and Weft run the unchanged Mutable DSP with original-style panels and visible sockets. Each has upstream comparisons and sanitizer checks.
+  - Still missing: any deep delay or reverb (requests 97 and 115), the 4ms firmware, Make Noise designs, Cumulus' frozen-buffer slots and its Parasites modes.
+  - Nothing has been compared with hardware. Weft's non-pitch CV scales are inferred, and Aether ignores velocity.
+- **Patches: not met.** Yan found the Mala and handpan presets unusable (149–151), disliked the presets generally (150), and found the first two Aether examples unusable (171). The two positives were Copper's delay movement (152) and Halo with Cumulus (163). Weft and the three Aether studies await his judgement. Automated checks establish level, recall and audibility, not musical value.
+- **Randomisation: not met.** Yan judged the fixed nudge inadequate (179). The 0.0.44 rolls have these limits:
+  - each changes 2–5 controls per module by 4.5–19%;
+  - they skip every choice and mode, so a Weft model, an Aether resonator or a Cumulus mode is never rolled;
+  - routing only adds an LFO or an audio cable, never the new modules' CV inputs;
+  - chains draw from seven generic processors;
+  - nothing checks what a roll does to the sound.
+
+**Requirement (179): Optimystery-style range controls.** Source: `../ableton/randomizer/docs/product/generator_spec.md` (AMOUNT), `product/design.md` §3 (per-family probability and warp) and `architecture/lfo_rows_contract.md` (count, rate and depth ranges). The Optisynth equivalents:
+- AMOUNT 0–100% from the saved state.
+- A count range for controls per module, and for modules.
+- Probability and warp per module family (source, resonator, filter, envelope, modulator, effect).
+- A chance to change models and modes.
+- Modulation routes from 1–16 with a sound-versus-effect split, rate and depth ranges, sync, and a reroll per route. Sources include envelopes and sequencer CV into module CV inputs.
+- Chains that can insert any rack module, weighted by family.
+- Locks per module and per control.
+- Safe caps (feedback and resonance) and a post-roll level check.
+- The sequencer roll (176) should share the same controls.

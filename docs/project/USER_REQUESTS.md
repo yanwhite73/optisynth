@@ -1642,3 +1642,27 @@ spawn another agent to build the next module
 ```text
 wasnt that agent already doing that? I meant a second one
 ```
+
+## 178 — Review recent modules, patches and randomisation against objectives
+
+```text
+review the recent modules and patches, as well as the randomisation work - has it met my objectives?
+```
+
+Asked of Claude. Answered as a verdict in the conversation; evidence and gaps recorded in the engineering log.
+
+## 179 — Randomisation needs Optimystery-style range controls
+
+```text
+"nudges 2–5 controls per module by 4.5–19%," not adequate. We will need similar range controls to optimystery
+```
+
+Sent during request 178, replying to Claude's description of the 0.0.44 variation rolls. Optimystery is the Ableton randomizer (`../ableton/randomizer`).
+
+## 180 — Build the Optimystery-style range controls
+
+```text
+ok codex is building memory-loom, review and contonue with this list
+```
+
+Claude takes "this list" as the range controls set out in request 179. Claude builds them on branch `ranges` in `../optisynth-ranges`, while Codex delivers Memory loom.
