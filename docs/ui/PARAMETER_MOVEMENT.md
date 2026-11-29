@@ -2,6 +2,10 @@
 
 Requests 94–95. Interaction proposal for the desktop synth. The first review should use Modal Percussion Decay and Analog VCO pulse width at the smallest supported rack zoom.
 
+## Default rate for new LFOs (0.0.48)
+
+Open **Settings → Default LFO rate** in the top bar. Drag the slider or click its value and enter a duration such as `24 s` or a frequency such as `0.04 Hz`. The initial value is 0.0625 Hz (16 seconds per cycle). The setting persists between launches and applies to a new knob assignment, a second private LFO, and an LFO added to a rack. Reusing an existing source or making an independent copy retains its current rate. Randomise has its own rate range.
+
 ## Checking that movement can be heard (0.0.37, request 146)
 
 A route can be correct and still inaudible. Possible causes:

@@ -468,9 +468,9 @@ inline RackDocument starterDocument(int which,float gain) {
         return d;
     }
     if(which==51){
-        RackDocument d;d.gain=.78f;d.tempo=92;
+        RackDocument d;d.gain=.94f;d.tempo=92;
         d.graph.nodes={{"memory","seq.memory",{{"seed",719},{"length",8},{"division",2},{"pitch_drift",1},{"root",50},{"scale",5},{"spread",21},{"density",.74f}}},
-            aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.77f},{"mallet",.26f},{"geometry",.39f},{"brightness",.59f},{"damping",.49f},{"space",.45f}}),
+            aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.36f},{"mallet",.10f},{"strike_timbre",.30f},{"geometry",.14f},{"brightness",.37f},{"damping",.49f},{"space",.45f}}),
             {"answer","fx.delay",{{"time_l_ms",489.13f},{"time_r_ms",815.22f},{"feedback",.32f},{"mix",.24f},{"highpass_hz",320},{"lowpass_hz",2600}}}};
         d.graph.connections={{{"memory","notes"},{"aether","notes"}},{{"memory","accent"},{"aether","strength"}},{{"aether","out"},{"answer","in"}}};
         d.graph.outputs={{"answer","out"}};return d;

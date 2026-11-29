@@ -1730,3 +1730,33 @@ The new checks exposed a fragile existing check. "Filter routing inputs" compare
 The panel first captured as blank text. It had no background, and JUCE's default white text fell on the capture's white. The panel now paints its own background and sets every colour explicitly.
 
 Delivered as 0.0.47 from the main checkout (executable SHA-256 `8fbf458de068…`) after 649 optimised modular checks and the native suite passed there. The suite includes the ten roll-range checks. Captures and receipts are in `build/reviews/ranges-0.0.47/`.
+
+### 29 November — Passing thread and The Answering Room (182–183)
+
+Compared the five shipped performances, then rendered the two reported patches with their delay bypassed and The Answering Room with each Aether exciter isolated. The original five stereo renders peak between −12.2 and −4.62 dBFS. In The Answering Room the dry mallet alone measured −3.03 dB of energy above 3.5 kHz relative to its full-band RMS. Breath alone measured −10.82 dB, bow alone −36.20 dB. The combined dry sound measured −6.41 dB. These offline figures localise the bright transient; they do not identify clicks on a particular audio device.
+
+The revised lead uses the mallet model in place of its sampled strike, less breath, and lower brightness. The feedback times, note events, rests, pickup-position movement and piano-roll data are unchanged. Passing thread uses a lighter, darker strike and less string dispersion. Stereo measurements at 48 kHz over the same 16 seconds, with the echo in:
+
+| Preset | RMS original / revised, dBFS | Above 3.5 kHz relative to full band, original / revised | Revised peak |
+|---|---:|---:|---:|
+| The Answering Room | −22.82 / −23.02 | −6.90 / −21.16 dB | −5.49 dBFS |
+| Passing thread | −20.06 / −20.35 | −21.03 / −27.48 dB | −4.08 dBFS |
+
+Yan's favourited **Seven over Eight lfo 1** provides a reference for movement. It moves mallet at 0.0224 Hz, delay A feed at 0.039 Hz and bass morph at 0.0977 Hz, alongside several other rates. **Aether - Latchwire lfo** moves both the exciter and delay. Preserve personal library copies and favourites when updating authored presets. New movement starts at 0.0625 Hz (16 s) and has a personal setting for slower or faster starts. Existing source rates travel with the patch.
+
+## 29 November 2026 — Header icons, settings menu and click-away browser (request 184)
+
+Yan found the interface clunky and asked for a proper Browse control, settings icons, and a preset browser that closes when he clicks away.
+
+**Icons.** The existing text buttons keep their behaviour, so the native checks that find them by label still work. `HeaderLook` (`app/Icons.h`) draws a vector icon beside the text, or instead of it for previous, next, settings and zoom. The transport buttons swap icons with their state (Stop seq, Stop audio).
+
+**Settings.** One gear menu gathers:
+- the view on load;
+- Codex's default LFO rate (request 183, built at the same time; its separate menu was folded in);
+- cables, control size and keep-sequence;
+- the library folder;
+- JUCE's own `AudioDeviceSelectorComponent` for audio and MIDI devices.
+
+**Click-away.** A global mouse listener closes the browser on any press in the main window outside it. Popup menus, file choosers and dialogs are separate windows, so they leave it open. So does a save form in progress.
+
+New native checks cover Browse, the click-away rules, the gear and its settings, and the icons on the header buttons. Development builds ran in `../optisynth-interface`; review captures are in `build/reviews/interface-184/`.

@@ -7,6 +7,23 @@
 // route's signed Depth, the source's Rate / Shape / Reset (shared sources say so),
 // Bypass for a live A/B, Make independent, and Remove.
 namespace {
+inline juce::String lfoRateText(double hz){
+    return juce::String(hz,hz<1?4:hz<10?2:1)+" Hz / "+(hz<1?juce::String(1/hz,1)+" s":juce::String(1000/hz,0)+" ms");
+}
+inline void configureLfoRateText(juce::Slider& rate){
+    rate.setTextValueSuffix({});
+    rate.textFromValueFunction=lfoRateText;
+    rate.valueFromTextFunction=[](const juce::String& text){
+        const double v=text.getDoubleValue();
+        if(v>0 && !text.containsIgnoreCase("Hz")){
+            if(text.trimEnd().endsWithIgnoreCase("ms"))return 1000./v;
+            if(text.trimEnd().endsWithIgnoreCase("s"))return 1./v;
+        }
+        return v;
+    };
+    rate.updateText();
+}
+
 struct MovementActions {
     std::function<void()> add;                                       // a private LFO for this parameter
     std::function<void(const std::string&)> useExisting;            // route an LFO already in the patch
@@ -131,17 +148,7 @@ private:
             }else if(link.lfo)depth=sourceControl("depth","Level");
             if(link.lfo){
                 rate=sourceControl("rate","Rate");
-                rate->slider.setTextValueSuffix({});
-                rate->slider.textFromValueFunction=[](double v){return String(v,v<1?3:v<10?2:1)+" Hz / "+(v<1?String(1/v,1)+" s":String(1000/v,0)+" ms");};
-                rate->slider.valueFromTextFunction=[](const String& text){
-                    const double v=text.getDoubleValue();
-                    if(v>0 && !text.containsIgnoreCase("Hz")){
-                        if(text.trimEnd().endsWithIgnoreCase("ms"))return 1000./v;
-                        if(text.trimEnd().endsWithIgnoreCase("s"))return 1./v;
-                    }
-                    return v;
-                };
-                rate->slider.updateText();
+                configureLfoRateText(rate->slider);
                 clock.setFont(font(text::label));clock.setColour(Label::textColourId,paper);addAndMakeVisible(clock);
                 shape=sourceControl("wave","Shape");reset=sourceControl("retrigger","Reset on note");
                 if(link.destinations.size()>1&&link.route>=0){
