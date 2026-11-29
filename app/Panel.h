@@ -13,6 +13,7 @@
 #include "SequencerEditor.h"
 #include "PerformanceEditor.h"
 #include "ReferenceSequencerEditor.h"
+#include "MemoryStrip.h"
 
 using namespace juce;
 using namespace optisynth;
@@ -21,6 +22,7 @@ const Colour ink(0xff202224), paper(0xffe8e5d8), teal(0xff86b9c7), orange(0xffd7
 Font font(float size) { return Font(FontOptions(size)); }
 using Values=std::map<std::string,std::map<std::string,float>>;
 Colour panelColour(const std::string& id) {
+    if(id=="seq.memory")return Colour(0xffb9cdbd);
     if(isSequencer(id))return Colour(0xffc9bf91);
     if(id=="sample.player")return Colour(0xffd7ca96);
     if(id=="spectral.engine")return Colour(0xff8ebecb);
@@ -213,7 +215,7 @@ struct Control : juce::Component {
         slider.setValue(value,dontSendNotification);slider.updateText();slider.setDoubleClickReturnValue(true,p.initial);
         slider.setTooltip(p.label+" / double-click to reset");
         slider.onValueChange=[this,changed]{toggle.setToggleState(slider.getValue()>=.5,dontSendNotification);changed(float(slider.getValue()));};addAndMakeVisible(label);addAndMakeVisible(slider);
-        const bool loopSwitch=p.id=="gentle_feedback"||p.id=="freeze"||p.id=="seed"||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="ominous"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
+        const bool loopSwitch=p.id=="gentle_feedback"||p.id=="freeze"||(p.id=="seed" && p.minimum==0 && p.maximum==1)||p.id=="seed_latch"||p.id=="r_gate"||p.id=="string_synth"||p.id=="ominous"||p.id=="a_hold"||p.id=="b_hold"||p.id=="a_reverse"||p.id=="b_reverse";
         if(loopSwitch||p.id=="loop"||p.id=="retrigger"){
             isSwitch=true;label.setVisible(false);slider.setVisible(false);addAndMakeVisible(toggle);toggle.setButtonText(loopSwitch?String(p.label):p.id=="loop"?"Loop while held":"Reset on note");
             toggle.setColour(ToggleButton::textColourId,text);toggle.setColour(ToggleButton::tickColourId,text);toggle.setColour(ToggleButton::tickDisabledColourId,text.withAlpha(.5f));
@@ -415,6 +417,18 @@ struct Jack : Button {
 // Request 137: Mala's readouts follow the hardware laws (pitch notches, attenurandomizer dead band).
 // face: the module card, where the attenurandomizers sit in their own row with short labels.
 inline void customiseControl(const std::string& type,Control& c,bool face){
+    if(type=="seq.memory"){
+        if(c.param.id=="pitch_drift"||c.param.id=="rhythm_drift"){
+            c.slider.setTextValueSuffix({});
+            c.slider.textFromValueFunction=[](double v){const int laps=int(std::round(v));return laps?String(laps)+(laps==1?" lap":" laps"):String("Locked");};
+        }
+        if(c.param.id=="root"){
+            c.slider.setTextValueSuffix({});
+            c.slider.textFromValueFunction=[](double v){static const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+                int note=int(std::round(v));return String(names[note%12])+String(note/12-1);};
+        }
+        c.slider.updateText();return;
+    }
     if(type=="fx.granular_texture"){   // Cumulus (request 151): Clouds' quantised pitch law
         if(c.param.id=="pitch")c.slider.textFromValueFunction=[](double v){const float st=textureCloudsPitch(float(v));
             return (st>0?"+":"")+String(st,std::abs(st-std::round(st))<.05f?0:1)+" st";};
@@ -526,6 +540,9 @@ struct FaceRow { const char* legend; int diameterPercent; std::vector<std::strin
 using Faceplate=std::vector<FaceRow>;
 inline const Faceplate* faceplate(const std::string& type) {
     static const std::map<std::string,Faceplate> plates{
+        {"seq.memory",{{"Loop",90,{"length","division","seed"}},
+                         {"Rhythm memory",95,{"density","gate","rhythm_drift","rhythm_take"}},
+                         {"Pitch memory",95,{"root","scale","spread","pitch_drift","pitch_take"}}}},
         {"analog.dual_lpg",{{"Gate opening",145,{"a_control","b_control"}},{"Damping",95,{"a_damp","b_damp"}},
                              {"Key strike",70,{"a_keys","b_keys"}}}},
         {"fx.dual_loop",{{"Channel clocks",145,{"a_time","b_time"}},
@@ -590,6 +607,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     // Request 165: Aether's PLAY button (lit by the gate) and its exciter and resonator lights.
     LitButton playButton;std::shared_ptr<Controls> aetherControls;bool playDown=false;float exciterLight=-1,resonatorLight=-1;
     Rectangle<int> content,waveArea;int dividerY=0,jackTop=headerHeight;
+    std::unique_ptr<optiui::MemoryStrip> memoryStrip;
     const Faceplate* plate=nullptr;
     static constexpr int legendHeight=16;
     int rowDiameter(const FaceRow& row) const {return knob*row.diameterPercent/100;}
@@ -956,6 +974,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     std::string selected() const {int i=choice.getSelectedId()-1;return i>=0&&i<int(types.size())?types[size_t(i)]:types.front();}
     void select(const std::string& type) {auto it=std::find(types.begin(),types.end(),type);if(it==types.end())throw std::invalid_argument("Wrong module family: "+type);choice.setSelectedId(int(it-types.begin())+1,dontSendNotification);}
     void show(const std::string& type,Values& state,std::shared_ptr<Controls> controls,std::function<void(const std::string&,float)> changed={}) {
+        memoryStrip.reset();
+        if(type=="seq.memory"){memoryStrip=std::make_unique<optiui::MemoryStrip>(controls,changed);addAndMakeVisible(*memoryStrip);}
         current=type;plate=faceplate(type);family=panel(type).family;routed=bool(controls);select(type);sequence.reset();performance.reset();referenceSequence.reset();knobs.clear();jacks.clear();look.markings=panelInk(type);
         sampleButton.setVisible(type=="sample.player");sampleName.setVisible(type=="sample.player");strokeRole.setVisible(type=="sample.player");
         for(auto* b:{&freezeButton,&seedButton,&qualityButton,&assignButton}){b->setVisible(type=="fx.granular_tape");b->legendColour=panelInk(type);}
@@ -1060,7 +1080,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();tickAether();}
+    void tickMovement(){if(memoryStrip)memoryStrip->repaint();for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();tickAether();}
     void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);if(isClouds())paintCloudLights(g);if(isAether())paintAetherLights(g);}
     void setConnections(const GraphSpec& graph) {
         bindMovement(graph);
@@ -1111,7 +1131,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 for(const auto& id:row.parameters)rowWidth+=faceCellWidth(id,row)+gap;
                 width=std::max(width,rowWidth-gap);height+=faceRowHeight(row)+gap;
             }
-            return {0,0,width,height-gap};
+            return {0,0,std::max(width,memoryStrip?350:0),height-gap+(memoryStrip?85:0)};
         }
         if(editorContent())return {0,0,panelWidth(current)-2*pad,300};   // sequencer editors keep their own layouts
         if(current=="spectral.engine")return {0,0,3*cw+2*gap,28+gap+28+gap+2*ch+gap};
@@ -1202,6 +1222,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 controls.performLayout(Rectangle<int>(pad,y+legendHeight,inner,faceRowHeight(row)-legendHeight).toFloat());
                 y+=faceRowHeight(row)+gap;
             }
+            if(memoryStrip)memoryStrip->setBounds(pad,y,inner,80);
             return;
         }
         if(referenceSequence){referenceSequence->setBounds(content);return;}

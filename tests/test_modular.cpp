@@ -47,6 +47,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "pattern_checks.h"
 #include "performance_checks.h"
 #include "reference_sequencer_checks.h"
+#include "memory_sequence_checks.h"
 int main(int argc,char** argv){try {
     std::filesystem::create_directories("build/fixtures");
     std::filesystem::create_directories("build/auditions/tests");
@@ -126,7 +127,7 @@ int main(int argc,char** argv){try {
     gateDelayChecks();
     if(argc==2 && std::string(argv[1])=="--gate-delay"){std::printf("%d device checks passed\n",checks);return 0;}
     analogChecks();
-    sequencerChecks();patternChecks();performanceChecks();referenceSequencerChecks();
+    sequencerChecks();patternChecks();performanceChecks();referenceSequencerChecks();memorySequenceChecks();
     spectralChecks();
     sampleChecks();handDrumChecks();
     for(int i=0;i<4;++i){auto g=rackPreset(i);validateRack(g);auto x=render(g);check(energy(x)>1e-6,"Rack starter audible");check(x==render(g),"Rack starter deterministic");wav("build/auditions/tests/rack-"+std::to_string(i)+".wav",x);}

@@ -368,6 +368,28 @@ public:
                 }
             }
         }
+        {
+            const auto doc=starterDocument(51,.25f);
+            require(commit(doc,"memory"),"Memory loom preset loads");
+            auto* card=hardware.find("memory");
+            require(card && card->memoryStrip && card->memoryStrip->isVisible(),"Memory face exposes both capture lanes");
+            require(card->control("seed")&&!card->control("seed")->isSwitch,"Memory seed exposes its full numeric range");
+            player.restart();player.playing=true;
+            std::array<float,480> block{};
+            float peak=0;
+            for(int chunk=0;chunk<900;++chunk){player.render(block.data(),int(block.size()));for(float v:block)peak=std::max(peak,std::abs(v));}
+            auto h=handles.at("memory");const int heard=h->laneHeads[1].load();
+            require(heard>0 && peak>.01f && peak<1,"Passing thread plays and evolves with headroom");
+            card->memoryStrip->capture(1,false);
+            require(int(h->values[MemPitchTake].load())==heard && h->values[MemPitchDrift].load()==0,"Catch copies heard pitch memory and locks it");
+            card->memoryStrip->capture(0,true);
+            auto recalled=readRack(rackJSON(document));Runtime engine(recalled.graph);
+            require(engine.controls("memory")->values[MemPitchTake].load()==heard && engine.controls("memory")->values[MemRhythmTake].load()==1,"Both lane takes persist across JSON recall");
+            auto image=card->createComponentSnapshot(card->getLocalBounds());
+            FileOutputStream stream(directory.getChildFile("memory-loom-playing.png"));stream.setPosition(0);stream.truncate();
+            require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Playing memory strip capture");
+            player.playing=false;player.restart();
+        }
         // Exercise explicit old-format import using the actual 0.0.2 keys.
         const auto legacy=JSON::parse(R"({"format":"optisynth.instrument","version":1,"source":"modal.voice","envelope":"spectral.ahdsfr","filter":"spectral.lowpass","amplitudeEnvelope":true,"filterEnvelope":true,"gain":0.25,"parameters":{"modal.voice":{"decay":0.7},"spectral.lowpass":{"cutoff_hz":1800}}})");
         auto imported=readRack(legacy);auto expected=instrumentPatch("modal.voice","spectral.ahdsfr","spectral.lowpass",true,true);
