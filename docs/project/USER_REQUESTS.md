@@ -1791,3 +1791,9 @@ may as well put a lock by a list of each module, and a lock on the module as wel
 ```text
 and a bypass for each module too
 ```
+
+## 197 — Module die appears to do nothing
+
+```text
+the dice on a module does nothong
+```

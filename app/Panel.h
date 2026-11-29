@@ -966,6 +966,9 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         }
     }
     void mouseDown(const MouseEvent& e) override {
+        // These controls already target their own instance. Selecting a card here can
+        // scroll it under the pointer between a button's down and up events.
+        if(e.eventComponent==&rollButton || e.eventComponent==&rollLockButton || e.eventComponent==&bypassButton)return;
         if(activated && !dynamic_cast<Jack*>(e.eventComponent))activated();
         if(e.mods.isPopupMenu()&&e.eventComponent==this&&rowMenu)rowMenu();   // right-click on the card body or header
     }

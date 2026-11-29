@@ -108,12 +108,18 @@ public:
         synthPanel.isBypassed=[this](const std::string& id){return moduleBypassed(id);};
         synthPanel.lockSection=[this](const auto& ids,TextButton& anchor){sectionSwitch(ids,anchor,false);};
         synthPanel.bypassSection=[this](const auto& ids,TextButton& anchor){sectionSwitch(ids,anchor,true);};
-        synthPanel.rollSection=[this](const std::vector<std::string>& ids,TextButton& button){
-            if(ids.size()==1){rollModule(ids.front());return;}
+        synthPanel.rollSection=[this](const std::vector<std::string>& ids,const PanelSection& section,TextButton& button){
+            auto roll=[safe=SafePointer<RackSynth>(this),section](const std::string& id){
+                if(!safe)return;
+                std::vector<std::string> displayed;
+                for(const auto& c:section.controls)if(c.node==id && !c.parameter.empty())displayed.push_back(c.parameter);
+                safe->rollModule(id,displayed);
+            };
+            if(ids.size()==1){roll(ids.front());return;}
             PopupMenu menu;menu.addSectionHeader("Roll one module");
             for(size_t i=0;i<ids.size();++i)menu.addItem(int(i)+1,String(ids[i])+" / "+panel(modelOf(ids[i])).name,moduleCanRoll(ids[i]));
-            menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&button),[safe=SafePointer<RackSynth>(this),ids](int result){
-                if(safe && result>0 && result<=int(ids.size()))safe->rollModule(ids[size_t(result-1)]);
+            menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&button),[roll,ids](int result){
+                if(result>0 && result<=int(ids.size()))roll(ids[size_t(result-1)]);
             });
         };
         synthPanel.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::panel,{node,key});};
@@ -261,6 +267,24 @@ public:
         if(code=='-'||code=='_'){setDensity(stepDensity(-1));return true;}
         if(code=='0'){setDensity(44);return true;}
         return false;
+    }
+    // Use window-relative hit testing and the JUCE button's press/release path.
+    // Also deliver the down to ModulePanel, which listens to descendant presses.
+    // Native peer injection is discarded by macOS if another window covers the test window.
+    static void clickVisibleDie(TextButton& button){
+        auto* window=button.getTopLevelComponent();
+        if(!window || !button.isShowing())throw std::runtime_error("Module die is not showing");
+        auto pos=window->getLocalPoint(&button,button.getLocalBounds().getCentre());
+        auto* hit=window->getComponentAt(pos);
+        if(hit!=&button)throw std::runtime_error("Module die is covered: "+button.getTitle().toStdString());
+        const auto point=hit->getLocalPoint(window,pos).toFloat();
+        auto time=Time::getCurrentTime();
+        const MouseEvent down(Desktop::getInstance().getMainMouseSource(),point,ModifierKeys::leftButtonModifier,
+                              0,0,0,0,0,hit,hit,time,point,time,1,false);
+        hit->mouseEnter(down);hit->mouseDown(down);
+        if(auto* panel=hit->findParentComponentOfClass<ModulePanel>())panel->mouseDown(down);
+        if(!button.isDown() || window->getComponentAt(pos)!=hit)throw std::runtime_error("Module die lost the pointer before release");
+        hit->mouseUp(down);
     }
     // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
     void rollRangeChecks(const File& directory){
@@ -494,8 +518,25 @@ public:
             require(card && card->rollButton.isVisible() && card->rollButton.isEnabled(),"Aether has a roll button");
             require(!card->rollButton.getBounds().intersects(card->menuButton.getBounds()) &&
                     !card->rollButton.getBounds().intersects(card->choice.getBounds()),"Dice clears the model selector and row menu");
-            card->rollButton.onClick();
-            require(rollUndo && moved(before,document,"aether")>0,"Roll reaches the clicked instance");
+            while(auto* modal=Component::getCurrentlyModalComponent()){modal->exitModalState(0);modal->setVisible(false);}
+            setView("modular",false);focusMode.setToggleState(false,dontSendNotification);resized();
+            // A visible button on a partially scrolled, unselected card.
+            const auto position=hardware.getLocalPoint(&card->rollButton,card->rollButton.getLocalBounds().getCentre());
+            rackView.setViewPosition(std::max(0,position.x-100),card->getY());
+            const auto visibleArea=rackView.getViewPosition();const auto selectedBefore=selected;
+            clickVisibleDie(card->rollButton);
+            require(rackView.getViewPosition()==visibleArea && selected==selectedBefore,"Module die keeps the rack and current selection in place");
+            if(!rollUndo || moved(before,document,"aether")==0)throw std::runtime_error("Module click failed: "+status.getText().toStdString());
+            const auto& params=panel("resonator.modal_synth").parameters;
+            int liveChanges=0;
+            for(size_t i=0;i<params.size();++i){
+                const auto& p=params[i];const auto v=value(document,"aether",p);
+                if(value(before,"aether",p)==v)continue;
+                require(handles.at("aether")->values[i].load()==v,"Clicked die publishes every edit to DSP");
+                require(std::abs(card->control(p.id)->slider.getValue()-v)<.001,"Clicked die updates its displayed knob");
+                ++liveChanges;
+            }
+            require(liveChanges>0,"A module roll updates live and displayed controls");
             auto other=document;
             for(auto& n:other.graph.nodes)if(n.id=="aether")n=node(before,"aether");
             require(JSON::toString(rackJSON(other))==previous,"Everything outside the target survives the roll");
@@ -509,6 +550,35 @@ public:
             toggleRollLock("aether");
             FileOutputStream stream(directory.getChildFile("module-dice.png"));stream.setPosition(0);stream.truncate();
             require(PNGImageFormat().writeImageToStream(card->createComponentSnapshot(card->getLocalBounds()),stream),"Capture the module dice");
+        }
+        {
+            RackDocument sound;
+            sound.graph.nodes={{"voice","osc.variable",{{"shape",.4f},{"sync",1.f}}}};
+            sound.graph.outputs={{"voice","out"}};
+            sound.panel.sections={{"Timbre",{{"voice","shape","Shape"}}}};
+            require(commit(sound,"voice"),"Audible section die fixture");drain();setView("panel",false);
+            std::function<TextButton*(Component&)> findDie=[&](Component& c)->TextButton*{
+                if(c.getTitle()=="Roll voice")return dynamic_cast<TextButton*>(&c);
+                for(auto* child:c.getChildren())if(auto* die=findDie(*child))return die;
+                return nullptr;
+            };
+            auto* die=findDie(synthPanel);
+            require(die && die->isShowing(),"Synth section exposes its die");
+            const auto saved=rollSettings();auto one=saved;one.controlsMin=one.controlsMax=1;one.amount=75;one.perFamily=false;
+            storeRollSettings(one);
+            auto played=[&]{
+                std::array<float,2400> samples{};
+                Runtime voice(document.graph);voice.render(samples.data(),int(samples.size()),{57,.8f,true,true});
+                return samples;
+            };
+            const auto before=played();
+            clickVisibleDie(*die);
+            const auto shape=nodeParameter(document.graph,"voice","shape",.4f);
+            require(shape!=.4f && std::abs(synthPanel.control("voice","shape")->slider.getValue()-shape)<.001,
+                    "One-control roll changes the knob on the clicked section");
+            require(played()!=before,"Playing the same note after the module roll yields different audio");
+            require(status.getText().contains("Shape"),"Targeted roll reports the changed knob");
+            undoRoll();require(played()==before,"Undo restores the original waveform");storeRollSettings(saved);
         }
         require(directory.getChildFile("roll-ranges-check.txt").replaceWithText(
             "PASS: Amount 0/20/100, controls count, family Chance and Warp, model change, routes count/side/rate/depth and reroll, "
@@ -531,7 +601,7 @@ public:
             }
             if(auto* row=variations->moduleRow("aether"))vary=&row->die;
             require(vary && vary->isShowing() && back && !back->isEnabled(),"Variation controls and initial undo state");
-            vary->onClick();require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
+            clickVisibleDie(*vary);require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
             {
                 FileOutputStream stream(directory.getChildFile("variation-panel.png"));
                 stream.setPosition(0);stream.truncate();
@@ -2121,7 +2191,7 @@ private:
     struct Loudness { double rms=0; float peak=0; };
     static Loudness probe(const RackDocument& d){const auto l=rollListen(d);return {l.rms,l.finite?l.peak:99.f};}
     String rollPatch(Roll mode,const std::string& id){return rollPatch(mode,id,rollSettings());}
-    String rollPatch(Roll mode,const std::string& id,const RollSettings& settings){
+    String rollPatch(Roll mode,const std::string& id,const RollSettings& settings,const std::vector<std::string>& displayed={}){
         if(loading)return "Wait for the patch to finish loading";
         try{
             // Level check (request 185): up to ten draws, easing a bold Amount after five refusals.
@@ -2137,12 +2207,26 @@ private:
                 if(!running)return "Could not open audio output. Choose an output in Settings > Audio and MIDI devices.";
                 outcome.result=std::string(sequenced?(player.playing.load()?"Sequence playing: ":"Sequence preview / Play seq to loop: "):"Keyboard patch / play keys: ")+fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
                 outcome.doc=std::move(fresh.doc);
-            }else outcome=rollChecked(variation,document,mode,id,settings,registry);
+            }else outcome=rollChecked(variation,document,mode,id,settings,registry,displayed);
             if(!outcome.doc){
                 const String refusal=String("Ten draws failed the level check (")+outcome.lastReason+"). Nothing changed: lower Amount or Warp.";
                 message(refusal,true);return refusal;
             }
             std::string result=outcome.result;
+            if(mode==Roll::module){
+                const auto& nodes=outcome.doc->graph.nodes;
+                const auto target=std::find_if(nodes.begin(),nodes.end(),[&](const auto& n){return n.id==id;});
+                if(target!=nodes.end()){
+                    if(isSequencerModule(target->type))result=id+" / sequence rolled";
+                    else{
+                        StringArray names;
+                        for(const auto& p:panel(target->type).parameters)
+                            if(nodeParameter(document.graph,id,p.id,p.initial)!=nodeParameter(outcome.doc->graph,id,p.id,p.initial))names.add(p.label);
+                        if(!names.isEmpty())result=id+" / "+names.joinIntoString(", ",0,3).toStdString()+
+                            (names.size()>3?" +"+std::to_string(names.size()-3):"");
+                    }
+                }
+            }
             if(outcome.judged)result+=(String(", level ")+(outcome.verdict.change>=0?"+":"")+String(outcome.verdict.change,1)+" dB").toStdString();
             if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
             auto accepted=std::move(outcome.doc);
@@ -2675,17 +2759,26 @@ private:
         const auto node=std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const auto& n){return n.id==id;});
         return node!=document.graph.nodes.end() && PatchVariation::canRoll(document,*node);
     }
-    String rollModule(const std::string& id){
+    String rollModule(const std::string& id,std::vector<std::string> displayed={}){
         const auto type=modelOf(id);
         if(type.empty()||!moduleCanRoll(id))return "This module has no unlocked controls to roll.";
-        const auto result=rollPatch(Roll::module,id,rollSettings());
+        if(displayed.empty() && currentView=="panel"){
+            PanelLayout scratch;
+            for(const auto& section:effectivePanel(document,scratch).sections)
+                for(const auto& c:section.controls)if(c.node==id && !c.parameter.empty())displayed.push_back(c.parameter);
+        }
+        const auto result=rollPatch(Roll::module,id,rollSettings(),displayed);
         if(loading)message(result);
         return result;
     }
     void bindModuleDice(ModulePanel& card){
         auto& button=card.rollButton;
         const auto id=card.instance;
-        button.onClick=[this,id]{rollModule(id);};
+        button.onClick=[this,id,&card]{
+            std::vector<std::string> displayed;
+            for(const auto& knob:card.knobs)if(knob->isVisible() && knob->slider.isEnabled())displayed.push_back(knob->param.id);
+            rollModule(id,displayed);
+        };
         optiui::HeaderLook::moduleLock(card.rollLockButton,PatchVariation::locked(document,id),String(id));
         optiui::HeaderLook::moduleBypass(card.bypassButton,moduleBypassed(id),String(id));
         card.bypassButton.onClick=[this,id]{toggleModuleBypass(id);};

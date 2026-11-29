@@ -17,6 +17,7 @@ class SynthPanelView final : public juce::Component {
     // A titled group: JUCE Grid of two rows, each column as wide as its widest text.
     struct Section final : juce::Component {
         std::string title;const PanelTheme* theme=nullptr;std::vector<juce::Component*> items;int columns=1,knob=60;
+        PanelSection layout;
         TextButton rollButton,lockButton,bypassButton;std::vector<std::string> moduleIds;
         static constexpr int titleHeight=26,pad=8,gap=4;
         Control* controlAt(size_t i) const {return dynamic_cast<Control*>(items[i]);}
@@ -59,7 +60,7 @@ class SynthPanelView final : public juce::Component {
     };
 public:
     std::function<void(const std::string&,const std::string&,float)> changed;
-    std::function<void(const std::vector<std::string>&,TextButton&)> rollSection;
+    std::function<void(const std::vector<std::string>&,const PanelSection&,TextButton&)> rollSection;
     std::function<void(const std::vector<std::string>&,TextButton&)> lockSection,bypassSection;
     std::function<bool(const std::string&)> canRoll,isLocked,isBypassed;
     void updateRollButtons(){
@@ -97,7 +98,7 @@ public:
         title=d.info.name.empty()?"Untitled patch":d.info.name;
         subtitle=d.info.category;for(const auto& t:d.info.tags)subtitle+=(subtitle.empty()?"":"  ·  ")+t;
         for(const auto& s:layout.sections){
-            auto section=std::make_unique<Section>();section->title=s.title;section->theme=&theme;
+            auto section=std::make_unique<Section>();section->title=s.title;section->layout=s;section->theme=&theme;
             for(const auto& c:s.controls){
                 const auto node=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==c.node;});
                 if(node==d.graph.nodes.end())continue;
@@ -131,7 +132,7 @@ public:
             optiui::HeaderLook::set(dice,optiui::Icon::dice);
             const String description=section->moduleIds.size()==1?"Roll "+String(section->moduleIds.front()):String("Choose a module to roll");
             dice.setTitle(description);dice.setTooltip(description);
-            dice.onClick=[this,group=section.get()]{if(rollSection)rollSection(group->moduleIds,group->rollButton);};
+            dice.onClick=[this,group=section.get()]{if(rollSection)rollSection(group->moduleIds,group->layout,group->rollButton);};
             section->lockButton.onClick=[this,group=section.get()]{if(lockSection)lockSection(group->moduleIds,group->lockButton);};
             section->bypassButton.onClick=[this,group=section.get()]{if(bypassSection)bypassSection(group->moduleIds,group->bypassButton);};
             section->addAndMakeVisible(section->bypassButton);section->addAndMakeVisible(section->lockButton);section->addAndMakeVisible(dice);

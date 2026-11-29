@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.55 — Targeted module dice
+
+Click a die on a partially visible module to roll it in place. With an eligible knob displayed, a targeted roll with nonzero amount changes a knob on that section or page first. The status names the module and changed controls, and sequencer rolls identify the sequence.
+
 ## 0.0.54 — Module dice, locks, bypass and LFO ranges
 
 Click the die beside a module’s model selector in the rack or focus view. In the synth panel, each section has a die in its heading; sections shared by several modules offer a choice of instance. The targeted roll uses your Randomise ranges, keeps the wiring and honours module and control locks. A sequencer die rolls its score in Keep mode. **Randomise → Undo last roll** restores the previous state.

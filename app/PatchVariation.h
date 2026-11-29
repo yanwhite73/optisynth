@@ -134,7 +134,7 @@ class PatchVariation {
 public:
     explicit PatchVariation(uint32_t seed) : rng(seed) {}
 
-    std::string apply(RackDocument& d, Roll mode, const std::string& focus, const RollSettings& s, const Registry& registry) {
+    std::string apply(RackDocument& d, Roll mode, const std::string& focus, const RollSettings& s, const Registry& registry, const std::vector<std::string>& displayed={}) {
         s.validate();
         const auto active=compileGraph(d.graph,registry).nodes;
         if(mode==Roll::chain) return chain(d,active,registry,s);
@@ -187,7 +187,7 @@ public:
                 if(n.parameters!=before||n.performance!=data)++sequences;
                 continue;
             }
-            edits+=vary(d,n,depth(s,rollFamily(n.type)),s);
+            edits+=vary(d,n,depth(s,rollFamily(n.type)),s,displayed);
             if(chance(s.modelChance))models+=switchModel(d,n);
         }
         if(!edits&&!models&&!sequences) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
@@ -384,16 +384,20 @@ private:
     }
 
     // Each chosen control lands uniformly inside +-spread of its range around the saved value.
-    int vary(const RackDocument& d,NodeSpec& n,float spread,const RollSettings& s){
+    int vary(const RackDocument& d,NodeSpec& n,float spread,const RollSettings& s,const std::vector<std::string>& displayed={}){
         if(spread<=0)return 0;
         auto targets=controls(d,n);
         if(targets.empty())return 0;
-        size_t visible=0;for(const auto* p:targets)if(shown(d,n.id,p->id))++visible;
+        auto isVisible=[&](const Parameter* p){
+            return displayed.empty()?shown(d,n.id,p->id):std::find(displayed.begin(),displayed.end(),p->id)!=displayed.end();
+        };
+        const auto split=std::stable_partition(targets.begin(),targets.end(),isVisible);
+        const auto visible=size_t(split-targets.begin());
         std::shuffle(targets.begin(),targets.begin()+long(visible),rng);
         std::shuffle(targets.begin()+long(visible),targets.end(),rng);
         const int want=integer(s.controlsMin,s.controlsMax);
         // Mostly panel controls, sometimes a deeper one.
-        if(int(visible)>want)for(int k=0;k<want;++k)if(visible+size_t(k)<targets.size()&&chance(20))std::swap(targets[size_t(k)],targets[visible+size_t(k)]);
+        if(int(visible)>want)for(int k=displayed.empty()?0:1;k<want;++k)if(visible+size_t(k)<targets.size()&&chance(20))std::swap(targets[size_t(k)],targets[visible+size_t(k)]);
         targets.resize(std::min(targets.size(),size_t(want)));
         int edits=0;
         for(const auto* p:targets){
@@ -581,23 +585,36 @@ private:
 // Up to ten draws until one passes the level check. After five refusals each further draw eases
 // Amount (and every Warp) by a quarter, so a bold setting still ends with a sounding patch.
 struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastReason; RollVerdict verdict; bool judged=false; int draws=0,eased=-1; };
-inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry){
+inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry,const std::vector<std::string>& displayed={}){
     RollOutcome out;
     const auto before=rollListen(d);
     out.judged=before.finite&&before.rms>1e-4;   // a patch silent before the roll cannot be judged
+    std::optional<RollLoudness> repeatBefore;
     for(int draw=0;draw<10;++draw){
         if(draw>=5){
             s.amount=std::max(1,s.amount*3/4);for(auto& f:s.families)f.warp=std::max(1,f.warp*3/4);
             out.eased=s.perFamily?-1:s.amount;
         }
         auto next=d;
-        try{out.result=generator.apply(next,mode,focus,s,registry);}
+        try{out.result=generator.apply(next,mode,focus,s,registry,displayed);}
         catch(const std::exception& e){if(draw==0)throw;out.lastReason=e.what();continue;}
         ++out.draws;
         if(!out.judged){out.doc=std::move(next);return out;}
         RollLoudness after;
         try{after=rollListen(next);}catch(const std::exception& e){out.lastReason=e.what();continue;}
         out.verdict=rollVerdict(before,after);
+        // A single favourable strike or grain can hide a very quiet variation.
+        // Only near the quiet boundary, compare fresh takes with the louder baseline.
+        if(out.verdict.accepted && (out.verdict.change < -12 || (before.rms>.004 && after.rms<.004))){
+            if(!repeatBefore)repeatBefore=rollListen(d);
+            auto reference=before;
+            reference.rms=std::max(reference.rms,repeatBefore->rms);
+            out.verdict=rollVerdict(reference,after);
+            for(int take=0;take<2 && out.verdict.accepted;++take){
+                const auto replay=rollVerdict(reference,rollListen(next));
+                if(!replay.accepted || replay.change<out.verdict.change)out.verdict=replay;
+            }
+        }
         if(out.verdict.accepted){out.doc=std::move(next);return out;}
         out.lastReason=out.verdict.reason;
     }
