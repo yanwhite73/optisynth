@@ -50,6 +50,7 @@ public:
         };
         addAndMakeVisible(cablesButton);
         cablesButton.setClickingTogglesState(true);
+        player.masterDynamicsEnabled.store(prefs.number("masterDynamics",1)!=0);
         hardware.showCables=prefs.number("showRackCables",1)!=0;
         cablesButton.setToggleState(hardware.showCables,dontSendNotification);
         cablesButton.setColour(TextButton::buttonOnColourId,teal);
@@ -1720,6 +1721,9 @@ public:
             applySetting(3);require(prefs.text("viewPolicy","")=="panel","Settings sets the view on load");
             applySetting(policy=="panel"?3:policy=="modular"?2:1);
             const bool cables=hardware.showCables;applySetting(10);require(hardware.showCables!=cables&&cablesButton.getToggleState()==hardware.showCables,"Settings toggles cables");applySetting(10);
+            require(player.masterDynamicsEnabled.load(),"Master dynamics defaults on");
+            applySetting(41);require(!player.masterDynamicsEnabled.load() && prefs.number("masterDynamics",1)==0,"Master dynamics bypass persists");
+            applySetting(41);require(player.masterDynamicsEnabled.load() && prefs.number("masterDynamics",0)==1,"Master dynamics re-enables");
             capture("header-icons.png");
         }
         // Format: version 6 round trip, version 5 compatibility, strict panel references, pruning.
@@ -1913,6 +1917,7 @@ private:
         menu.addItem(30,"Keep the current sequence when loading",true,browser.keepCurrentSequence());
         menu.addItem(31,"Show the preset library folder");
         menu.addSectionHeader("Audio");
+        menu.addItem(41,"Master compressor / limiter",true,player.masterDynamicsEnabled.load());
         menu.addItem(40,"Audio and MIDI devices...");
         menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&viewMenu),[safe=SafePointer<RackSynth>(this)](int result){if(safe)safe->applySetting(result);});
     }
@@ -1924,6 +1929,10 @@ private:
         else if(result==29)fitDensity();
         else if(result==30)browser.setKeepSequence(!browser.keepCurrentSequence());
         else if(result==31)browser.libraryFolder().revealToUser();
+        else if(result==41){
+            const bool enabled=!player.masterDynamicsEnabled.load();
+            player.masterDynamicsEnabled.store(enabled);prefs.set("masterDynamics",int(enabled));
+        }
         else if(result==40){
             DialogWindow::LaunchOptions o;
             auto* selector=new AudioDeviceSelectorComponent(deviceManager,0,0,1,2,true,false,true,false);selector->setSize(560,440);

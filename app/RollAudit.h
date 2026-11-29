@@ -31,6 +31,29 @@ inline bool legacyAccepts(const RollLoudness& before,const RollLoudness& after){
     const double change=20*std::log10((after.rms+1e-12)/before.rms);
     return !(change<-60||change>12||(after.peak>=.99f&&before.peak<.99f));
 }
+inline RollLoudness auditOutput(const RackDocument& doc,bool audition){
+    Player playback;OutputConverter converter;
+    converter.prepare(44100);playback.tempo.store(doc.tempo);playback.gain.store(doc.gain);
+    playback.publish(std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral));
+    const bool sequenced=std::any_of(doc.graph.nodes.begin(),doc.graph.nodes.end(),
+        [](const NodeSpec& node){return node.type.rfind("seq.",0)==0;});
+    if(audition)playback.auditionGenerated(sequenced);else playback.playing.store(sequenced);
+    std::array<float,441> left{},right{};RollLoudness l;double sum=0;
+    for(int block=0;block<300;++block){
+        if(!audition && !sequenced && (block%100==0 || block%100==80)){
+            const int pitch=block<100?57:block<200?60:64;
+            const bool on=block%100==0;
+            playback.note(pitch,on);playback.noteEvent(pitch,.8f,on);
+        }
+        converter.render(playback,left.data(),right.data(),441);
+        for(size_t i=0;i<left.size();++i){
+            sum+=double(left[i])*left[i]+double(right[i])*right[i];
+            l.peak=std::max({l.peak,std::abs(left[i]),std::abs(right[i])});
+        }
+    }
+    l.rms=std::sqrt(sum/(2*441*300));l.finite=std::isfinite(l.rms);
+    return l;
+}
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
     RollSettings s;s.amount=83;s.controlsMin=12;s.controlsMax=16;s.modulesMin=3;s.modulesMax=8;s.modelChance=46;int rolls=8;juce::File extra;
     for(const auto& a:args){
@@ -50,12 +73,17 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0; };
     std::map<std::string,Tally> tally;
     juce::String csv="patch,mode,seed,legacy_accepted,actual_change_db,silent,checked_accepted,checked_change_db,checked_draws,eased_amount,reason\n";
+    juce::String masterLevels="patch,raw_rms,raw_peak,master_rms,device_peak\n";
     int skipped=0;const auto registry=moduleRegistry();
     for(auto& [name,doc]:patches){
         try{prepareSamples(doc);}catch(...){}
         RollLoudness before,legacyBefore;
         try{before=rollListen(doc);legacyBefore=legacyProbe(doc);}catch(...){++skipped;continue;}
         if(!before.finite||before.rms<=1e-4){++skipped;continue;}   // silent before any roll: nothing to judge
+        const auto output=auditOutput(doc,false);
+        if(!output.finite || output.rms<=1e-5 || output.peak>MasterDynamics::ceiling+1e-6f)
+            throw std::runtime_error("Master output failed for "+name);
+        masterLevels<<juce::String(name).replace(","," ")<<","<<before.rms<<","<<before.peak<<","<<output.rms<<","<<output.peak<<"\n";
         for(auto mode:{Roll::patch,Roll::subset,Roll::chain,Roll::modulation}){
             const std::string modeName=mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":"modulation";
             for(int seed=1;seed<=rolls;++seed){
@@ -95,28 +123,16 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         auto result=generateChecked(generator,generationSettings,registry);
         if(!result.doc)throw std::runtime_error("Generation seed "+std::to_string(seed)+": "+result.lastReason);
         const auto& doc=*result.doc;
-        Player playback;OutputConverter converter;
-        converter.prepare(44100);playback.tempo.store(doc.tempo);playback.gain.store(doc.gain);
-        playback.publish(std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral));
-        playback.auditionGenerated(std::any_of(doc.graph.nodes.begin(),doc.graph.nodes.end(),
-            [](const NodeSpec& node){return node.type.rfind("seq.",0)==0;}));
-        std::array<float,441> left{},right{};RollLoudness l;double sum=0;
-        for(int block=0;block<300;++block){
-            converter.render(playback,left.data(),right.data(),441);
-            for(size_t i=0;i<left.size();++i){
-                sum+=double(left[i])*left[i]+double(right[i])*right[i];
-                l.peak=std::max({l.peak,std::abs(left[i]),std::abs(right[i])});
-            }
-        }
-        l.rms=std::sqrt(sum/(2*441*300));l.finite=std::isfinite(l.rms);
+        const auto l=auditOutput(doc,true);
         const int count=int(doc.graph.nodes.size());
-        if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>=.99f || count<generationSettings.modulesMin || count>generationSettings.modulesMax)
+        if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>MasterDynamics::ceiling+1e-6f || count<generationSettings.modulesMin || count>generationSettings.modulesMax)
             throw std::runtime_error("Generated rack failed independent playback or module-count check: seed "+std::to_string(seed));
         generations<<seed<<","<<count<<","<<juce::String(20*std::log10(l.rms),2)<<","<<juce::String(l.peak,4)<<","<<result.attempts
                    <<","<<juce::String(result.summary).replace(","," /")<<"\n";
     }
     summary<<generationCount<<" generated racks passed independent playback, peak and module-count checks.\n";
     if(!folder.getChildFile("generated-racks.csv").replaceWithText(generations))throw std::runtime_error("Cannot write generation audit");
+    if(!folder.getChildFile("master-output.csv").replaceWithText(masterLevels))throw std::runtime_error("Cannot write master output levels");
     folder.getChildFile("roll-audit.csv").replaceWithText(csv);
     folder.getChildFile("roll-audit.txt").replaceWithText(summary);
     return summary;

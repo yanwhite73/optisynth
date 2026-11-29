@@ -6,6 +6,41 @@
 #include <stdexcept>
 
 namespace optisynth {
+// Master insert at the engine's fixed 48 kHz, after patch gain and crossfades.
+class MasterDynamics {
+public:
+    static constexpr float ceiling=.89125094f; // -1 dBFS sample peak
+    void process(float& left,float& right,bool enabled) noexcept {
+        if(!std::isfinite(left))left=0;
+        if(!std::isfinite(right))right=0;
+        const float peak=std::max(std::abs(left),std::abs(right));
+        // Linked peak envelope, 8 ms attack and 120 ms release. Above -9 dBFS,
+        // sqrt(threshold / envelope) gives a 2:1 ratio in dB with unity makeup.
+        envelope_+=(peak-envelope_)*(peak>envelope_?attack_:release_);
+        const float compression=envelope_>threshold?std::sqrt(threshold/envelope_):1.f;
+        const float compressedPeak=peak*compression;
+        const float limit=compressedPeak>ceiling?ceiling/compressedPeak:1.f;
+        if(limit<limiterGain_)limiterGain_=limit;
+        else limiterGain_+=(limit-limiterGain_)*limiterRelease_;
+        wet_=std::clamp(wet_+(enabled?1.f:-1.f)/240.f,0.f,1.f);
+        const float gain=(1.f-wet_)+wet_*(compression*limiterGain_);
+        left*=gain;right*=gain;
+    }
+    // The device-rate interpolator can overshoot even bounded input. Apply
+    // the same trim to both channels for any remaining overshoot.
+    static void limitDevicePeak(float& left,float& right) noexcept {
+        const float peak=std::max(std::abs(left),std::abs(right));
+        if(peak>ceiling){const float gain=ceiling/peak;left*=gain;right*=gain;}
+    }
+private:
+    static constexpr float threshold=.3548134f;
+    const float attack_=float(-std::expm1(-1./(48000*.008)));
+    const float release_=float(-std::expm1(-1./(48000*.120)));
+    const float limiterRelease_=float(-std::expm1(-1./(48000*.080)));
+    float envelope_=0,wet_=1;
+    double limiterGain_=1;
+};
+
 // Single UI producer / audio consumer. No deletion in the audio callback.
 // Caller must stop audio before destruction. A 5 ms crossfade retires old plans.
 class Player {
@@ -36,6 +71,7 @@ public:
     std::atomic<float> bend{0},wheel{0}; // semitones, 0..1 (MIDI thread may write)
     std::atomic<float> load{0}; // smoothed DSP time / real time of the rendered audio
     std::atomic<float> gain{.25f};
+    std::atomic<bool> masterDynamicsEnabled{true};
     std::atomic<float> peak{0};
     std::atomic<float> tempo{120};
     std::atomic<bool> playing{false};
@@ -92,6 +128,7 @@ public:
             smoothedLoad_+=(spent*48000.f/float(count)-smoothedLoad_)*.002f;
             load.store(smoothedLoad_,std::memory_order_relaxed);
             float max=0;
+            const bool dynamicsOn=masterDynamicsEnabled.load(std::memory_order_relaxed);
             float target=gain.load(std::memory_order_relaxed);
             if(!std::isfinite(target))target=0;
             target=std::clamp(target,0.f,1.f);
@@ -101,10 +138,10 @@ public:
                 float x=output[i]*mix+(fading_?old_[i]*(1-mix):0);
                 smoothedGain_ += (target-smoothedGain_)*.004f;
                 x*=smoothedGain_;
-                // Guard unforeseen extreme resonance, not a model of Mutable's DAC.
-                output[i]=std::isfinite(x)?std::clamp(x,-.95f,.95f):0;
-                x=(right[i]*mix+(fading_?oldRight_[i]*(1-mix):0))*smoothedGain_;
-                right[i]=std::isfinite(x)?std::clamp(x,-.95f,.95f):0;
+                float y=(right[i]*mix+(fading_?oldRight_[i]*(1-mix):0))*smoothedGain_;
+                dynamics_.process(x,y,dynamicsOn);
+                output[i]=std::clamp(x,-.95f,.95f);
+                right[i]=std::clamp(y,-.95f,.95f);
                 max=std::max(max,std::max(std::abs(output[i]),std::abs(right[i])));
             }
             if(fading_ && fade_>=240) { retired_.store(fading_,std::memory_order_release);fading_=nullptr; }
@@ -173,6 +210,7 @@ private:
     std::atomic<uint64_t> packed_{48<<1};
     uint64_t serial_=0,seen_=0;
     int fade_=0;
+    MasterDynamics dynamics_;
     float smoothedGain_=0,smoothedLoad_=0;
     std::array<float,quantum> old_{};
     std::array<float,quantum> oldRight_{};
@@ -205,6 +243,7 @@ public:
         while(frames>0){const int n=std::min(frames,quantum);render(player,out,right.data(),n);out+=n;frames-=n;}
     }
     void render(Player& player,float* out,float* right,int frames) noexcept {
+        const bool dynamicsOn=player.masterDynamicsEnabled.load(std::memory_order_relaxed);
         for(int i=0;i<frames;++i) {
             while(position_>=0) {
                 if(index_==quantum) { player.render(block_.data(),blockRight_.data(),quantum);index_=0; }
@@ -213,8 +252,11 @@ public:
             const int phase=std::clamp(int((position_+1)*256),0,255);
             float sample=0,sampleRight=0;
             for(int k=0;k<32;++k){sample+=table_[phase][k]*history_[(write_-k)&31];sampleRight+=table_[phase][k]*historyRight_[(write_-k)&31];}
-            out[i]=std::isfinite(sample)?std::clamp(sample,-.95f,.95f):0;
-            right[i]=std::isfinite(sampleRight)?std::clamp(sampleRight,-.95f,.95f):0;
+            if(!std::isfinite(sample))sample=0;
+            if(!std::isfinite(sampleRight))sampleRight=0;
+            if(dynamicsOn)MasterDynamics::limitDevicePeak(sample,sampleRight);
+            out[i]=std::clamp(sample,-.95f,.95f);
+            right[i]=std::clamp(sampleRight,-.95f,.95f);
             position_+=ratio_;
         }
     }

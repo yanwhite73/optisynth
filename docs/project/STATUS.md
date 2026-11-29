@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.53 — Master compressor / limiter
+
+The standalone master processes both stereo channels together after output gain and patch crossfades. Compression starts at −9 dBFS with a 2:1 ratio, 8 ms attack and 120 ms release. A fast peak limiter has an 80 ms release and a −1 dBFS sample-peak ceiling, also enforced at the device sample rate. Quiet signals receive unity gain. **Settings → Audio → Master compressor / limiter** is enabled by default. The app remembers the bypass setting across launches and preset changes.
+
 ## 0.0.52 — Hear a generated patch immediately
 
 **Generate new patch** opens audio if necessary and auditions the installed rack. A keyboard patch plays three notes. A sequenced patch previews its own pattern for three seconds with the main transport stopped, or follows the existing transport during playback. Use **Play seq** to loop a sequenced patch. Playing a key takes over a keyboard audition, and **Undo last roll** cancels the preview when restoring the previous rack.

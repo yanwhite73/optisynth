@@ -1753,3 +1753,9 @@ continue claudes work
 ```text
 no audio from any generated patch
 ```
+
+## 191 — Default master compressor/limiter
+
+```text
+can we have a compressor limiter on by default
+```

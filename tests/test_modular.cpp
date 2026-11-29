@@ -54,6 +54,22 @@ void wav(const std::string& path,const std::vector<float>& x) {
 int main(int argc,char** argv){try {
     std::filesystem::create_directories("build/fixtures");
     std::filesystem::create_directories("build/auditions/tests");
+    {
+        MasterDynamics dynamics;
+        float left=.1f,right=-.05f;
+        dynamics.process(left,right,true);
+        check(left==.1f && right==-.05f,"Quiet master signal passes at unity");
+        left=4;right=-1;dynamics.process(left,right,true);
+        check(std::abs(left-MasterDynamics::ceiling)<1e-6f && right==-.25f*left,"First transient is limited with stereo image intact");
+        for(int i=0;i<48000;++i){left=.8f;right=.2f;dynamics.process(left,right,true);}
+        check(std::abs(left-std::sqrt(.8f*.3548134f))<.002f && right==left*.25f,"Master settles to 2:1 above threshold");
+        for(int i=0;i<96000;++i){left=.1f;right=-.04f;dynamics.process(left,right,true);}
+        check(std::abs(left-.1f)<1e-5f,"Gain recovers after a loud passage");
+        for(int i=0;i<480;++i){left=.8f;right=-.3f;dynamics.process(left,right,false);}
+        check(left==.8f && right==-.3f,"Master bypass restores dry stereo");
+        left=-1.15f;right=.575f;MasterDynamics::limitDevicePeak(left,right);
+        check(std::abs(left+MasterDynamics::ceiling)<1e-6f && right==-.5f*left,"Converted overshoot trims both channels together");
+    }
     // At fixed pitch, doubling bubble size halves its oscillation frequency.
     auto drop=[](float size,float decay){
         GraphSpec g;
@@ -294,7 +310,7 @@ int main(int argc,char** argv){try {
         p.publish(std::make_unique<Runtime>(g));p.note(48,true);
         allocations=0;watchAllocations=true;convert.render(p,b.data(),b.size());watchAllocations=false;
         check(allocations==0,"Conversion, handoff and playback allocate nothing");
-        double power=0;bool bounded=true;for(float v:b){bounded&=std::isfinite(v)&&std::abs(v)<=.95f;power+=v*v;}
+        double power=0;bool bounded=true;for(float v:b){bounded&=std::isfinite(v)&&std::abs(v)<=MasterDynamics::ceiling+1e-6f;power+=v*v;}
         check(bounded,"10,000 converted samples finite and bounded");
         check(power>1e-6,"Converted output audible");
         p.publish(std::make_unique<Runtime>(instrumentPatch("drum.analog","spectral.adsr","filter.bypass",false,false)));
