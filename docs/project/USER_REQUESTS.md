@@ -1512,3 +1512,9 @@ Asked whether the examples should be playable in the installed app, Yan replied:
 ```text
 Yes
 ```
+
+## 160 — Identify the pulse in Halo
+
+```text
+in halo what is creeating the tremelo effect?
+```
