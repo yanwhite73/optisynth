@@ -43,6 +43,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "physical_resonator_checks.h"
 #include "texture_clouds_checks.h"
 #include "macro_oscillator_checks.h"
+#include "modal_synth_checks.h"
 #include "pattern_checks.h"
 #include "performance_checks.h"
 #include "reference_sequencer_checks.h"
@@ -121,6 +122,7 @@ int main(int argc,char** argv){try {
     physicalResonatorChecks();
     textureCloudsChecks();
     macroOscillatorChecks();
+    modalSynthChecks();
     gateDelayChecks();
     if(argc==2 && std::string(argv[1])=="--gate-delay"){std::printf("%d device checks passed\n",checks);return 0;}
     analogChecks();

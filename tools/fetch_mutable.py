@@ -29,6 +29,12 @@ queue += [('eurorack', 'clouds/' + p) for p in [
     'dsp/pvoc/frame_transformation.cc', 'dsp/pvoc/phase_vocoder.cc', 'dsp/pvoc/stft.cc',
     'resources.cc', 'resources.h', 'clouds.cc', 'cv_scaler.cc', 'cv_scaler.h', 'ui.cc', 'ui.h',
     'settings.cc', 'settings.h', 'meter.h', 'test/clouds_test.cc', 'test/makefile', 'makefile']]
+# Request 165: Elements, read in full before the port (DSP, main loop, CV scaling, UI, desktop test).
+queue += [('eurorack', 'elements/' + p) for p in [
+    'dsp/part.cc', 'dsp/voice.cc', 'dsp/exciter.cc', 'dsp/resonator.cc', 'dsp/string.cc',
+    'dsp/tube.cc', 'dsp/multistage_envelope.cc', 'dsp/ominous_voice.cc', 'dsp/patch.h',
+    'resources.cc', 'resources.h', 'elements.cc', 'cv_scaler.cc', 'cv_scaler.h', 'ui.cc', 'ui.h',
+    'meter.h', 'test/elements_test.cc', 'test/makefile', 'makefile']]
 # Request 167: Plaits, every model, read in full before the port (DSP, main loop, CV scaling, UI,
 # settings, user data, desktop test). plaits.cc includes user_data_receiver.h, whose decoder lives in the
 # separate stm_audio_bootloader repository; the rack has no audio upload, so that repository is skipped.

@@ -6,6 +6,27 @@
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
 
+**Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+
+## 0.0.41 — Aether: the Elements synthesis voice
+
+Search the preset browser for **Aether**.
+- **Aether / Bow and mallet** (Keys): play from the keyboard. Each key strikes the body, then bows it while held.
+- **Aether / Bowed resonance** (Texture): press **Play seq** for a slow, wandering bowed line with soft mallet onsets and three slow drifts.
+- Add **Aether** in the Modular view for the whole panel:
+  - exciter mixer and CONTOUR;
+  - FLOW and MALLET, with the exciter light;
+  - three timbres;
+  - COARSE, FINE and FM;
+  - GEOMETRY and BRIGHTNESS, with the resonator light;
+  - DAMPING, POSITION and SPACE;
+  - ten CV amounts above their sockets;
+  - a lit PLAY button.
+- **Hidden functions** holds the resonator choice (Modal, String, Sympathetic strings) and the Ominous voice.
+- Pushing SPACE far past its end with its CV freezes the reverb.
+
+Browsing factory presets no longer compounds their level trims. Bowed resonance followed by Halo into Cumulus had played Halo into Cumulus about 10 dB too loud. [Design, timing and checks](../research/modules/AETHER.md) · [Audition](../../build/auditions/Aether%20-%20Bowed%20resonance.wav)
+
 ## 0.0.40 — Optional gentler Cumulus feedback
 
 In **Drifting repeats** or **Halo into Cumulus**, enable **Gentler feedback** beside Feedback on the synth panel. The switch is also on the Cumulus rack card. Off uses the original Clouds response, including in older saved patches. On brings up the middle repeats and gives more knob travel before regeneration. Both settings reach the original maximum. The switch is saved with the patch.

@@ -286,11 +286,12 @@ public:
                 }
             }
             if(test.hasCustomFace()){
-                // Requests 137 and 151: every Mala and Halo parameter has a knob, switch or lit button, inside the face, none overlapping.
+                // Requests 137, 151 and 165: every Mala, Halo, Cumulus and Aether parameter has a knob, switch or lit button, inside the face, none overlapping.
                 std::vector<juce::Component*> parts;
                 if(test.isTape())parts={&test.freezeButton,&test.seedButton,&test.qualityButton,&test.assignButton};
                 else if(test.isHalo())parts={&test.polyButton,&test.modelButton};
                 else if(test.isWeft())parts={&test.weftLeft,&test.weftRight,&test.weftLadder};   // request 167: two buttons and the ladder set Model
+                else if(test.isAether())parts={&test.playButton};
                 else parts={&test.cloudFreeze,&test.blendButton};
                 for(auto& k:test.knobs)if(k->isVisible())parts.push_back(k.get());
                 require(parts.size()==test.knobs.size()+(test.isWeft()?2:0),"Every custom-face parameter has a control or button");
@@ -569,7 +570,7 @@ public:
             for(const auto& f:factoryPresets()){starters.insert(f.starter);
                 require(std::find(presetCategories().begin(),presetCategories().end(),f.info.category)!=presetCategories().end()&&!f.info.tags.empty()&&!f.info.description.empty(),"Factory metadata complete");
                 for(const auto& t:f.info.tags)require(normaliseTag(t)==t,"Factory tags normalised");}
-            require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42)&&starters.count(47)&&starters.count(48),"Factory catalogue lists every starter once");}
+            require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42)&&starters.count(45)&&starters.count(46)&&starters.count(47)&&starters.count(48),"Factory catalogue lists every starter once");}
         {
             const auto newest=std::max_element(factoryPresets().begin(),factoryPresets().end(),[](const FactoryPreset& a,const FactoryPreset& b){return a.updatedSeconds<b.updatedSeconds;});
             require(browser.visibleEntry(0).starter==newest->starter,"Newest factory revision comes first");
@@ -966,6 +967,71 @@ public:
                 }
                 std::printf("Keyboard factory %d: peak %.4f, tail energy %.5f\n", id, peak, tail);
                 require(energy > .1 && tail > .01 && peak < 1.f, "Recalled keyboard example plays and rings out");
+            }
+            // Request 165: Aether. The keyboard example loads, recalls and plays; the card has its lit PLAY
+            // button; the sequenced example renders an audition.
+            {
+                require(loadFactory(45),"Aether / Bow and mallet loads");drain();
+                require(synthPanel.control("aether","geometry") && synthPanel.control("aether","model") && synthPanel.layoutSound(),
+                        "Aether example controls are visible");
+                capture("aether-bow-and-mallet.png");
+                const auto recalled=readRack(rackJSON(document));
+                require(nodeParameter(recalled.graph,"aether","bow",-1)>.49f && nodeParameter(recalled.graph,"aether","geometry",-1)>.27f,
+                        "Aether settings survive save and recall");
+                Runtime instrument(recalled.graph);
+                std::array<float,240> left{},right{};
+                double energy=0,tail=0;float peak=0;
+                for(int block=0;block<400;++block){
+                    instrument.render(left.data(),right.data(),240,{block<80?57:64,.8f,block<40||(block>=80&&block<120),block==0||block==80});
+                    for(size_t k=0;k<left.size();++k){
+                        const float l=left[k]*recalled.gain,r=right[k]*recalled.gain;
+                        peak=std::max({peak,std::abs(l),std::abs(r)});energy+=l*l+r*r;if(block>=120)tail+=l*l+r*r;
+                    }
+                }
+                std::printf("Aether / Bow and mallet: peak %.4f, energy %.4f, tail energy %.5f\n",peak,energy,tail);
+                require(energy>.1&&tail>.01&&peak<.9f,"Recalled Aether example plays and rings out");
+                setView("modular",false);resized();
+                auto* card=hardware.find("aether");
+                require(card&&card->isAether()&&card->playButton.isShowing()&&card->control("play")&&!card->control("play")->isVisible()
+                        &&card->control("bow_timbre_amt")->label.getText()=="BOW TIM","The Aether card shows its lit PLAY button and labelled attenuverters");
+                card->playButton.setState(Button::buttonDown);
+                require(handles.at("aether")->values[27].load()==1,"Holding PLAY opens the gate");
+                card->playButton.setState(Button::buttonNormal);
+                require(handles.at("aether")->values[27].load()==0,"Releasing PLAY closes the gate");
+                require(card->control("coarse")->slider.getTextFromValue(.5)=="C#3" && card->control("fine")->slider.getTextFromValue(1)=="+2.00 st",
+                        "COARSE reads as a note and FINE in semitones");
+                require(card->control("ominous")->isSwitch,"The ominous voice is a one-click switch");
+                auto image=card->createComponentSnapshot(card->getLocalBounds());
+                FileOutputStream cardStream(directory.getChildFile("aether-card.png"));
+                require(cardStream.openedOk()&&PNGImageFormat().writeImageToStream(image,cardStream),"Aether card capture");
+                capture("aether-rack.png");
+                setView("panel",false);resized();
+
+                require(loadFactory(46),"Aether / Bowed resonance loads");drain();
+                const float trimmed=document.gain;
+                require(loadFactory(46)&&document.gain==trimmed&&loadFactory(42)&&std::abs(document.gain-factoryDocument(42,RackDocument{}.gain).gain)<1e-6f,
+                        "Factory level trims do not compound while browsing");
+                require(loadFactory(46),"Aether / Bowed resonance reloads");drain();
+                require(document.graph.outputs.front().node=="aether" && synthPanel.layoutSound(),"Bowed resonance shows its panel");
+                capture("aether-bowed-resonance.png");
+                auto saved=readRack(rackJSON(document));
+                Runtime sequence(saved.graph);sequence.clock.tempo(saved.tempo);
+                const int playFrames=int(std::lround(32*60*48000/saved.tempo))/quantum*quantum,frames=playFrames+48000*8;
+                AudioBuffer<float> sound(2,frames);
+                for(int i=0;i+quantum<=frames;i+=quantum){
+                    if(i==0)sequence.clock.play(true);
+                    if(i==playFrames)sequence.clock.play(false);
+                    sequence.render(sound.getWritePointer(0,i),sound.getWritePointer(1,i),quantum,{},nullptr,nullptr);
+                }
+                sound.applyGain(saved.gain);
+                const float soundPeak=std::max(sound.getMagnitude(0,0,frames),sound.getMagnitude(1,0,frames));
+                const float rms=std::sqrt(.5f*(sound.getRMSLevel(0,0,playFrames)*sound.getRMSLevel(0,0,playFrames)+sound.getRMSLevel(1,0,playFrames)*sound.getRMSLevel(1,0,playFrames)));
+                std::printf("Aether / Bowed resonance: rms %.4f peak %.4f\n",rms,soundPeak);
+                require(std::isfinite(soundPeak)&&soundPeak<.8f&&rms>.015f&&rms<.08f,"Bowed resonance renders with headroom at the factory loudness");
+                auto wav=directory.getChildFile("Aether - Bowed resonance.wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
+                std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
+                if(writer)stream.release();
+                require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Bowed resonance audition");
             }
             // Request 156: Halo into Cumulus, the Rings and Clouds pairing.
             require(loadFactory(42),"Halo into Cumulus loads");drain();

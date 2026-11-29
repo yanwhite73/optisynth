@@ -6,6 +6,7 @@
 #include "physical_resonator.h"
 #include "texture_clouds.h"
 #include "macro_oscillator.h"
+#include "modal_synth.h"
 #include "clouds/dsp/fx/oliverb.h"
 #include "../core/effects.h"
 #include <cmath>
@@ -604,6 +605,7 @@ std::vector<Panel> analogPanels() {
     p.push_back(physicalResonatorPanel());
     p.push_back(textureCloudsPanel());
     p.push_back(macroOscillatorPanel());   // Weft (request 167)
+    p.push_back(modalSynthPanel());
     return p;
 }
 
@@ -638,6 +640,8 @@ void analogPorts(const std::string& id, ModuleType& type) {
         textureCloudsPorts(type);
     } else if (id == "osc.macro") {
         macroOscillatorPorts(type);
+    } else if (id == "resonator.modal_synth") {
+        modalSynthPorts(type);
     } else if (id == "fx.dual_loop") {
         type.inputs = {{"in",SignalType::Audio,false,2},{"a",SignalType::Audio},{"b",SignalType::Audio},{"ping",SignalType::Control}};
         type.outputs = {{"out",SignalType::Audio,false,2},{"wet_a",SignalType::Audio},{"wet_b",SignalType::Audio}};
@@ -705,6 +709,7 @@ std::unique_ptr<AudioModule> makeAnalog(const NodeSpec& n, const PrepareContext&
     if (id == "resonator.physical") return makePhysicalResonator(n);
     if (id == "fx.granular_texture") return makeTextureClouds(n);
     if (id == "osc.macro") return makeMacroOscillator(n);
+    if (id == "resonator.modal_synth") return makeModalSynth(n);
     if (id == "analog.vco") return std::make_unique<Vco>(n, c);
     if (id == "analog.filter") return std::make_unique<ObFilter>(n);
     if (id == "analog.env") return std::make_unique<AnalogEnv>(n);
