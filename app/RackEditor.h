@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "PatchIO.h"
 #include "VariationPanel.h"
+#include "Icons.h"
 #include "SequenceRoll.h"
 #include "SampleLoader.h"
 #include "ModulationEditor.h"
@@ -36,7 +37,7 @@ public:
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
         for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&addChoice,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,
-            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
+            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&browseButton,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
         addChildComponent(flow);
         addAndMakeVisible(flowButton);flowButton.setClickingTogglesState(true);
         flowButton.setColour(TextButton::buttonOnColourId,teal);
@@ -85,7 +86,21 @@ public:
         seqRollButton.setTooltip("Roll a sequencer pattern, keep its mode or choose a new one");
         seqRollButton.onClick=[this]{showSequenceRoll();};
         variationButton.onClick=[this]{showVariations(selected);};
-        viewMenu.onClick=[this]{showViewMenu();};viewMenu.setTooltip("Which view opens when a patch loads");
+        // Request 184: icons, a Browse button, one settings menu, and a browser that closes when you click away.
+        {
+            using optiui::Icon;using optiui::HeaderLook;
+            for(auto [b,icon]:std::initializer_list<std::pair<TextButton*,Icon>>{{&prevPreset,Icon::prev},{&nextPreset,Icon::next},{&browseButton,Icon::browse},
+                    {&savePreset,Icon::save},{&variationButton,Icon::dice},{&seqRollButton,Icon::dice},{&viewMenu,Icon::gear},{&audio,Icon::speaker},
+                    {&silence,Icon::mute},{&play,Icon::play},{&restart,Icon::restart},{&flowButton,Icon::flow},{&cablesButton,Icon::cables},
+                    {&zoomOut,Icon::minus},{&zoomIn,Icon::plus},{&zoomFit,Icon::fit},{&matrixButton,Icon::matrix}})HeaderLook::set(*b,icon);
+            for(auto* b:{&prevPreset,&nextPreset,&viewMenu,&zoomOut,&zoomIn})b->setButtonText({});
+            browseButton.setClickingTogglesState(false);browseButton.setColour(TextButton::buttonOnColourId,teal);browseButton.setColour(TextButton::textColourOnId,ink);
+            browseButton.setTooltip("Browse presets: collections, categories, tags, favourites and search");
+            browseButton.onClick=[this]{showBrowser(!browser.isVisible());};
+            clickAway.pressed=[this](Component* c){browserClickAway(c);};
+            Desktop::getInstance().addGlobalMouseListener(&clickAway);
+        }
+        viewMenu.onClick=[this]{showSettingsMenu();};viewMenu.setTooltip("Settings: view on load, control size, cables, presets, audio and MIDI devices");
         synthPanel.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::panel,{node,key});};
         synthPanel.movementOffset=[this](const MovementLink& link){return movementOffset(link);};
         editor.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::focus,{node,key});};
@@ -135,7 +150,7 @@ public:
         keyboardHelp.setFont(font(12));keyboardHelp.setColour(Label::textColourId,paper.withAlpha(.8f));
         loadFactory(0);startTimerHz(60);
     }
-    ~RackSynth() override {stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
+    ~RackSynth() override {Desktop::getInstance().removeGlobalMouseListener(&clickAway);stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
     void prepareToPlay(int,double rate) override {converter.prepare(rate);}
     void releaseResources() override {}
     void showSampleDemo(){loadFactory(4);}
@@ -177,16 +192,17 @@ public:
         // Preset bar, view switch, audio.
         const int y1=16;
         audio.setBounds(w-258,y1,145,34);silence.setBounds(w-105,y1,81,34);
-        viewMenu.setBounds(w-258-14-30,y1,30,34);modularViewButton.setBounds(viewMenu.getX()-86,y1,86,34);panelViewButton.setBounds(modularViewButton.getX()-72,y1,72,34);
+        viewMenu.setBounds(w-258-14-36,y1,36,34);modularViewButton.setBounds(viewMenu.getX()-86,y1,86,34);panelViewButton.setBounds(modularViewButton.getX()-72,y1,72,34);
         prevPreset.setBounds(230,y1,30,34);nextPreset.setBounds(262,y1,30,34);favouriteButton.setBounds(298,y1,34,34);
-        savePreset.setBounds(panelViewButton.getX()-14-70,y1,70,34);
-        variationButton.setBounds(savePreset.getX()-88,y1,82,34);
-        presetDisplay.setBounds(340,y1-2,std::max(100,variationButton.getX()-8-340),38);
+        variationButton.setBounds(panelViewButton.getX()-16-118,y1,118,34);
+        savePreset.setBounds(variationButton.getX()-16-82,y1,82,34);
+        browseButton.setBounds(savePreset.getX()-6-98,y1,98,34);
+        presetDisplay.setBounds(340,y1-2,std::max(100,browseButton.getX()-6-340),38);
         // Transport and status.
         const int y2=64;flowButton.setBounds(24,74,120,26);
         cablesButton.setVisible(modular&&!focused);cablesButton.setBounds(150,74,73,26);
-        play.setBounds(230,y2,86,32);restart.setBounds(322,y2,75,32);tempo.setBounds(405,y2+1,206,30);position.setBounds(707,y2,90,32);seqRollButton.setBounds(617,y2,85,32);
-        status.setBounds(797,y2-6,std::max(100,w-797-24),44);
+        play.setBounds(230,y2,102,32);restart.setBounds(338,y2,94,32);tempo.setBounds(440,y2+1,176,30);seqRollButton.setBounds(622,y2,102,32);position.setBounds(730,y2,80,32);
+        status.setBounds(816,y2-6,std::max(100,w-816-24),44);
         // Rack tools (modular view only).
         const int y3=110;
         for(auto* c:std::initializer_list<juce::Component*>{&addChoice,&add,&remove,&output,&matrixButton,&focusMode})c->setVisible(modular);
@@ -194,7 +210,7 @@ public:
         const int zoomY=modular?y3:y2;
         zoomFit.setBounds(w-24-48,zoomY,48,30);zoomIn.setBounds(zoomFit.getX()-6-30,zoomY,30,30);zoomLabel.setBounds(zoomIn.getX()-76,zoomY,76,30);zoomOut.setBounds(zoomLabel.getX()-30,zoomY,30,30);
         for(auto* b:{&zoomOut,&zoomIn,&zoomLabel,&zoomFit})b->setVisible(!tracing);
-        if(!modular&&!tracing)status.setBounds(797,y2-6,std::max(0,zoomOut.getX()-805),44);
+        if(!modular&&!tracing)status.setBounds(816,y2-6,std::max(0,zoomOut.getX()-824),44);
         focusMode.setBounds(zoomOut.getX()-16-124,y3,124,30);matrixButton.setBounds(focusMode.getX()-6-80,y3,80,30);
         // Body.
         rack.setBounds(24,top+5,220,bottom-top-5);editor.setBounds(260,top+5,right-276,bottom-top-5);
@@ -1612,6 +1628,22 @@ public:
          require(upgraded.info.tags==std::vector<std::string>{"legacy"}&&render(upgraded.graph)==render(rackPreset(0)),"Older file upgraded with its sound unchanged");}
         browser.rescan();browser.filter=PresetFilter{};browser.applyFilter();browser.selectKey(presetKey);capture("browser.png");
         setSize(1120,800);resized();capture("browser-minimum.png");setSize(1440,940);resized();showBrowser(false);
+        {   // Request 184: Browse, click-away close, the settings gear and header icons.
+            showBrowser(false);browseButton.onClick();
+            require(browser.isVisible()&&browseButton.getToggleState(),"Browse opens the preset browser");
+            browserClickAway(&browser);require(browser.isVisible(),"A click inside the browser keeps it open");
+            browserClickAway(&play);require(!browser.isVisible()&&!browseButton.getToggleState()&&!presetDisplay.getToggleState(),"A click elsewhere closes the browser");
+            showSaveForm();browserClickAway(&play);require(browser.isVisible(),"A save form in progress stays open");
+            showBrowser(false);
+            require(viewMenu.getButtonText().isEmpty()&&int(viewMenu.getProperties()["icon"])==int(optiui::Icon::gear)&&!viewMenu.getTooltip().isEmpty(),"Settings sits behind a gear");
+            for(auto* b:{&prevPreset,&nextPreset,&browseButton,&savePreset,&variationButton,&play,&restart,&audio,&silence})
+                require(int(b->getProperties()["icon"])!=0&&&b->getLookAndFeel()==&optiui::HeaderLook::instance(),"Header buttons carry icons");
+            const auto policy=prefs.text("viewPolicy","patch");
+            applySetting(3);require(prefs.text("viewPolicy","")=="panel","Settings sets the view on load");
+            applySetting(policy=="panel"?3:policy=="modular"?2:1);
+            const bool cables=hardware.showCables;applySetting(10);require(hardware.showCables!=cables&&cablesButton.getToggleState()==hardware.showCables,"Settings toggles cables");applySetting(10);
+            capture("header-icons.png");
+        }
         // Format: version 6 round trip, version 5 compatibility, strict panel references, pruning.
         {const auto again=readRack(rackJSON(document));
          require(again.info.name==document.info.name&&again.info.tags==document.info.tags&&again.view==document.view&&again.panel.sections.size()==document.panel.sections.size()&&again.panel.style==document.panel.style,"Version 6 round trip");
@@ -1772,10 +1804,52 @@ private:
     // Request 71: presets, views and zoom.
     void showBrowser(bool show){
         if(show){browser.rescan();browser.setCurrent(presetKey);}
-        browser.setVisible(show);presetDisplay.setToggleState(show,dontSendNotification);
+        browser.setVisible(show);presetDisplay.setToggleState(show,dontSendNotification);browseButton.setToggleState(show,dontSendNotification);
         if(show){browser.toFront(false);browser.focusList();}else grabKeyboardFocus();
     }
     void showSaveForm(){showBrowser(true);browser.showSaveForm(document.info,currentView=="panel");}
+    // A press anywhere else in this window closes the browser. Menus, dialogs and file choosers are
+    // separate windows and leave it open, as does a save form with typing in progress.
+    struct ClickAway final : MouseListener { std::function<void(Component*)> pressed; void mouseDown(const MouseEvent& e) override {if(pressed)pressed(e.eventComponent);} } clickAway;
+    TextButton browseButton{"Browse"};
+    void browserClickAway(Component* c){
+        if(!browser.isVisible()||!c||browser.isSaving())return;
+        if(c->getTopLevelComponent()!=getTopLevelComponent())return;
+        for(Component* keep:{static_cast<Component*>(&browser),static_cast<Component*>(&presetDisplay),static_cast<Component*>(&browseButton)})
+            if(c==keep||keep->isParentOf(c))return;
+        showBrowser(false);
+    }
+    void showSettingsMenu(){
+        PopupMenu menu,size;const auto policy=prefs.text("viewPolicy","patch");
+        menu.addSectionHeader("When a patch loads, open");
+        menu.addItem(1,"The view saved with the patch",true,policy=="patch");menu.addItem(2,"Always the modular view",true,policy=="modular");menu.addItem(3,"Always the synth panel",true,policy=="panel");
+        menu.addSectionHeader("Rack");
+        menu.addItem(10,"Show patch cables",true,hardware.showCables);
+        const int knob=currentView=="panel"?synthPanel.knobSize():hardware.knob;
+        for(size_t i=0;i<densityKnobs.size();++i)size.addItem(20+int(i),densityName(densityKnobs[i]),true,knob==densityKnobs[i]);
+        size.addSeparator();size.addItem(29,"Fit to the window");
+        menu.addSubMenu("Control size",size);
+        menu.addSectionHeader("Presets");
+        menu.addItem(30,"Keep the current sequence when loading",true,browser.keepCurrentSequence());
+        menu.addItem(31,"Show the preset library folder");
+        menu.addSectionHeader("Audio");
+        menu.addItem(40,"Audio and MIDI devices...");
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&viewMenu),[safe=SafePointer<RackSynth>(this)](int result){if(safe)safe->applySetting(result);});
+    }
+    void applySetting(int result){
+        if(result>=1&&result<=3){prefs.set("viewPolicy",String(result==1?"patch":result==2?"modular":"panel"));applyViewPolicy();}
+        else if(result==10){hardware.showCables=!hardware.showCables;cablesButton.setToggleState(hardware.showCables,dontSendNotification);prefs.set("showRackCables",int(hardware.showCables));hardware.repaint();}
+        else if(result>=20&&result<20+int(densityKnobs.size()))setDensity(densityKnobs[size_t(result-20)]);
+        else if(result==29)fitDensity();
+        else if(result==30)browser.setKeepSequence(!browser.keepCurrentSequence());
+        else if(result==31)browser.libraryFolder().revealToUser();
+        else if(result==40){
+            DialogWindow::LaunchOptions o;
+            auto* selector=new AudioDeviceSelectorComponent(deviceManager,0,0,1,2,true,false,true,false);selector->setSize(560,440);
+            o.content.setOwned(selector);o.dialogTitle="Audio and MIDI devices";o.dialogBackgroundColour=Colour(0xff1f2427);
+            o.escapeKeyTriggersCloseButton=true;o.useNativeTitleBar=true;o.resizable=false;o.launchAsync();
+        }
+    }
     bool loadFactory(int index){
         try{auto next=chooseStarter(document,index,browser.keepCurrentSequence());
             return commit(std::move(next),index==25?"gate":index==24?"prism":index==21?"gate":index==22||index==23?"delay":index==15||index==16||index==19||index==20?"filter":index>=8?"sequence":"source","factory:"+std::to_string(index));
