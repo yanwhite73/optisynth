@@ -1,5 +1,6 @@
 #pragma once
 #include "PatchVariation.h"
+#include "../src/modular/player.h"
 
 // Request 185: measure what rolls do to real patches. Renders nothing to disk but a CSV and a summary;
 // it opens no audio device and never writes a preset.
@@ -94,7 +95,20 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         auto result=generateChecked(generator,generationSettings,registry);
         if(!result.doc)throw std::runtime_error("Generation seed "+std::to_string(seed)+": "+result.lastReason);
         const auto& doc=*result.doc;
-        const auto l=rollListen(doc);
+        Player playback;OutputConverter converter;
+        converter.prepare(44100);playback.tempo.store(doc.tempo);playback.gain.store(doc.gain);
+        playback.publish(std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral));
+        playback.auditionGenerated(std::any_of(doc.graph.nodes.begin(),doc.graph.nodes.end(),
+            [](const NodeSpec& node){return node.type.rfind("seq.",0)==0;}));
+        std::array<float,441> left{},right{};RollLoudness l;double sum=0;
+        for(int block=0;block<300;++block){
+            converter.render(playback,left.data(),right.data(),441);
+            for(size_t i=0;i<left.size();++i){
+                sum+=double(left[i])*left[i]+double(right[i])*right[i];
+                l.peak=std::max({l.peak,std::abs(left[i]),std::abs(right[i])});
+            }
+        }
+        l.rms=std::sqrt(sum/(2*441*300));l.finite=std::isfinite(l.rms);
         const int count=int(doc.graph.nodes.size());
         if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>=.99f || count<generationSettings.modulesMin || count>generationSettings.modulesMax)
             throw std::runtime_error("Generated rack failed independent playback or module-count check: seed "+std::to_string(seed));

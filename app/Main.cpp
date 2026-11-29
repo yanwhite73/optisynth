@@ -3,10 +3,37 @@
 #include "MovementAudit.h"
 #include "RollAudit.h"
 namespace {
+// Device qualification runs in a separate process with private settings. Use the
+// real output device and callback, meter the result, then silence the test buffer.
+class GenerationOutputCheck final : public RackSynth {
+public:
+    using RackSynth::RackSynth;
+    ~GenerationOutputCheck() override {shutdownAudio();}
+
+    void getNextAudioBlock(const AudioSourceChannelInfo& block) override {
+        RackSynth::getNextAudioBlock(block);
+        if(metering.load(std::memory_order_relaxed)){
+            const float peak=block.buffer->getMagnitude(block.startSample,block.numSamples);
+            highest.store(std::max(highest.load(),peak));
+            callbacks.fetch_add(1);
+        }
+        block.clearActiveBufferRegion();
+    }
+    std::atomic<bool> metering{false};
+    std::atomic<float> highest{0};
+    std::atomic<int> callbacks{0};
+
+    static TextButton* button(Component& root,const String& caption){
+        if(auto* b=dynamic_cast<TextButton*>(&root);b && b->getButtonText()==caption)return b;
+        for(auto* child:root.getChildren())if(auto* found=button(*child,caption))return found;
+        return nullptr;
+    }
+};
+
 class App final : public JUCEApplication {
 public:
     const String getApplicationName() override {return "Optisynth";}
-    const String getApplicationVersion() override {return "0.0.51";}
+    const String getApplicationVersion() override {return "0.0.52";}
     void initialise(const String& args) override {
         // Native checks keep their settings and preset library inside the snapshot folder,
         // starting empty each run; the user's own files are never touched.
@@ -30,6 +57,26 @@ public:
             }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());setApplicationReturnValue(1);}
             MessageManager::callAsync([]{JUCEApplicationBase::quit();});return;
         }
+        if(args.startsWith("--check-generation-output ")){
+            const File folder(args.fromFirstOccurrenceOf("--check-generation-output ",false,false).unquoted());
+            window=std::make_unique<Window>("Optisynth output check",folder.getChildFile("check.settings"),folder.getChildFile("library"),true);
+            auto* check=static_cast<GenerationOutputCheck*>(window->synth);
+            MessageManager::callAsync([this,check]{
+                if(auto* roll=check->button(*check,"Randomise"))roll->onClick();
+                if(auto* generate=check->button(*check,"Generate new patch"))generate->onClick();
+                else {std::fprintf(stderr,"Generate button unavailable\n");setApplicationReturnValue(1);quit();return;}
+                // Exclude device startup, the previous rack and its 5 ms crossfade.
+                Timer::callAfterDelay(200,[check]{check->metering.store(true);});
+                Timer::callAfterDelay(3100,[this,check]{
+                    auto* device=check->deviceManager.getCurrentAudioDevice();
+                    std::printf("Generate from audio off: device %s, %d callbacks, peak %.5f (muted after measurement)\n",
+                        device?device->getName().toRawUTF8():"unavailable",check->callbacks.load(),check->highest.load());
+                    if(!device || !check->callbacks.load() || check->highest.load()<.005f)setApplicationReturnValue(1);
+                    quit();
+                });
+            });
+            return;
+        }
         const bool snapshot=args.startsWith("--snapshot ");
         const File snapshotFolder=snapshot?File(args.fromFirstOccurrenceOf("--snapshot ",false,false).unquoted()):File();
         if(snapshot){snapshotFolder.getChildFile("settings").deleteRecursively();snapshotFolder.getChildFile("library").deleteRecursively();}
@@ -51,8 +98,8 @@ public:
 private:
     struct Window : DocumentWindow {
         RackSynth* synth;
-        Window(String name,const File& settings,const File& library):DocumentWindow(name,Colour(0xff1c282d),DocumentWindow::allButtons) {
-            setUsingNativeTitleBar(true);synth=new RackSynth(settings,library);setContentOwned(synth,true);setResizable(true,false);setResizeLimits(1120,800,2560,1600);centreWithSize(getWidth(),getHeight());setVisible(true);synth->grabKeyboardFocus();
+        Window(String name,const File& settings,const File& library,bool checkOutput=false):DocumentWindow(name,Colour(0xff1c282d),DocumentWindow::allButtons) {
+            setUsingNativeTitleBar(true);synth=checkOutput?new GenerationOutputCheck(settings,library):new RackSynth(settings,library);setContentOwned(synth,true);setResizable(true,false);setResizeLimits(1120,800,2560,1600);centreWithSize(getWidth(),getHeight());setVisible(true);synth->grabKeyboardFocus();
         }
         void closeButtonPressed() override {JUCEApplication::getInstance()->systemRequestedQuit();}
     };

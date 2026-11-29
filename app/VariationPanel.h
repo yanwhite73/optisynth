@@ -23,7 +23,7 @@ public:
         modules.onChange=[this]{refreshModule();};
         showModules(doc,selected);
         for(auto* c:{&generate,&overview,&advanced})addAndMakeVisible(c);
-        generate.setTooltip("Build a playable rack within the module count, using the included families. Undo restores your current patch.");
+        generate.setTooltip("Build and audition a new rack within the module count, using the included families. Undo restores your current patch.");
         generate.setColour(juce::TextButton::buttonColourId,optiui::theme::primary);
         generate.setColour(juce::TextButton::textColourOffId,juce::Colour(0xff151819));
         for(auto* tab:{&overview,&advanced}){

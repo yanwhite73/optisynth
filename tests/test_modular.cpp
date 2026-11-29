@@ -256,6 +256,27 @@ int main(int argc,char** argv){try {
             }
         }
     }
+    {
+        auto patch=instrumentPatch("osc.sine","spectral.adsr","filter.bypass",true,false);
+        for(auto& node:patch.nodes)if(node.id=="envelope")node.parameters={{"attack",.005f},{"sustain",1.f},{"release",.01f}};
+        Player player;
+        std::vector<float> block(48000);
+        auto renderSecond=[&]{player.collect();player.render(block.data(),int(block.size()));return energy(block);};
+        auto install=[&]{player.publish(std::make_unique<Runtime>(patch));};
+        install();
+        check(renderSecond()<1e-8,"Idle keyboard rack is silent before Generate requests its audition");
+        player.auditionGenerated(false);
+        check(renderSecond()>1 && renderSecond()>1 && renderSecond()>1,"A generated keyboard rack auditions all three notes");
+        check(renderSecond()<1e-6 && !player.playing.load(),"Audition releases the voice and leaves transport stopped");
+        install();player.auditionGenerated(false);
+        renderSecond();player.note(72,true);
+        for(int i=0;i<4;++i)renderSecond();
+        check(energy(block)>1,"A held performance note takes over and survives the end of the audition");
+        player.note(72,false);
+        install();player.auditionGenerated(false);install();
+        renderSecond();
+        check(renderSecond()<1e-6,"Replacing a queued generated rack cancels its audition");
+    }
     auto g=instrumentPatch("modal.voice","spectral.ahdsfr","spectral.lowpass",true,true);
     Runtime r(g);check(r.activeModules()==4,"One shared envelope for amplitude and filter");
     auto e=r.controls("envelope");e->values[5]=0;

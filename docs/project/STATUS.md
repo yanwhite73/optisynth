@@ -8,6 +8,12 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.52 — Hear a generated patch immediately
+
+**Generate new patch** opens audio if necessary and auditions the installed rack. A keyboard patch plays three notes. A sequenced patch previews its own pattern for three seconds with the main transport stopped, or follows the existing transport during playback. Use **Play seq** to loop a sequenced patch. Playing a key takes over a keyboard audition, and **Undo last roll** cancels the preview when restoring the previous rack.
+
+Installed at the usual Release location. CoreAudio output was verified at both default and saved roll settings.
+
 ## 0.0.51 — Generate a patch and browse modules
 
 Open **Randomise → Generate new patch** to build a playable rack. The coloured family buttons choose what can join it. **Modules** sets the total size, including sequencing and modulation. The result says whether to play keys or start the sequencer. **Vary whole patch** works on the current sound, and **Undo last roll** restores the previous patch. **Family & LFO ranges** holds the family weights, warp and movement ranges. In Modular view, **Add module** opens a searchable catalogue with family filters and two sort orders.

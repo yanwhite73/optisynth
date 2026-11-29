@@ -12,13 +12,21 @@ class Player {
 public:
     ~Player() { delete active_;delete fading_;delete pending_.load();delete retired_.load(); }
     void publish(std::unique_ptr<Runtime> next,bool movementEdit=false) {
-        if(!movementEdit)++generation_;
+        if(!movementEdit){cancelAudition();++generation_;}
         next->patchGeneration_=generation_;
         delete pending_.exchange(next.release());collect();
     }
     void collect() { delete retired_.exchange(nullptr); }
+    // Bind the preview to the published rack. A previous rack may still be fading
+    // when the UI requests an audition, so its start is timed by the audio consumer.
+    void auditionGenerated(bool sequenced) noexcept {
+        if((sequenced && playing.load()) || (!sequenced && (packed_.load() & 1)))return;
+        auditionRequest_.store((generation_<<1) | uint64_t(sequenced),std::memory_order_release);
+    }
+    void cancelAudition() noexcept {auditionRequest_.store(0,std::memory_order_release);}
     // UI thread only. A packed event prevents torn pitch/gate/sequence reads.
     void note(int midi,bool gate) {
+        cancelAudition();
         packed_.store((++serial_<<8) | (std::clamp(midi,0,127)<<1) | int(gate),std::memory_order_release);
     }
     // Polyphonic key events for voice groups. One producer (UI/message thread),
@@ -73,6 +81,7 @@ public:
             std::fill_n(output,count,0.f);
             std::fill_n(right,count,0.f);
             const auto started=std::chrono::steady_clock::now();
+            applyAudition(note,time,count,bpm);
             if(active_)active_->render(output,right,count,note,time.data(),&keys_);
             if(fading_) {
                 Note oldNote=note;oldNote.trigger=false;oldNote.gate=false;
@@ -104,6 +113,34 @@ public:
         }
     }
 private:
+    void applyAudition(Note& note,std::array<ClockFrame,quantum>& time,int count,float bpm) noexcept {
+        const auto request=auditionRequest_.load(std::memory_order_acquire);
+        if(!request || !active_ || (request>>1)!=active_->patchGeneration_)return;
+        if(request!=lastAudition_){
+            lastAudition_=request;
+            auditionFrame_=0;
+            auditionClock_.tempo(bpm);auditionClock_.seek(0);auditionClock_.play(true);
+        }
+        constexpr int second=48000;
+        if(auditionFrame_>=3*second)return;
+        if(request&1){
+            if(playing.load(std::memory_order_relaxed)){auditionFrame_=3*second;return;}
+            for(int i=0;i<count;++i)time[i]=auditionClock_.next();
+        }else{
+            constexpr int pitches[]={57,60,64};
+            const int step=auditionFrame_/second,within=auditionFrame_%second;
+            // Device callbacks can end partway through a quantum. Trigger on the
+            // first block of each step even when its first sample straddles the beat.
+            note.midi=pitches[step];note.velocity=.8f;note.gate=within<38400;
+            note.trigger=step!=auditionStep_ || auditionFrame_==0;
+            auditionStep_=step;
+        }
+        auditionFrame_+=count;
+    }
+    std::atomic<uint64_t> auditionRequest_{0};
+    uint64_t lastAudition_=0;
+    int auditionFrame_=0,auditionStep_=-1;
+    SampleClock auditionClock_;
     struct Key { uint8_t pitch=0,kind=0; float velocity=0; };
     void pushKey(uint8_t pitch,uint8_t kind,float velocity) noexcept {
         const auto head=keyHead_.load(std::memory_order_relaxed);

@@ -1747,3 +1747,9 @@ Continuation from Yan for requests 186–189:
 ```text
 continue claudes work
 ```
+
+## 190 — Generated patches are silent in the app
+
+```text
+no audio from any generated patch
+```

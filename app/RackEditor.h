@@ -31,7 +31,7 @@ struct PresetDisplay final : Button {
         g.setColour(paper.withAlpha(.7f));g.fillPath(arrow);
     }
 };
-class RackSynth final : public AudioAppComponent, private Timer,
+class RackSynth : public AudioAppComponent, private Timer,
                         private MidiKeyboardState::Listener, private ListBoxModel, private MidiInputCallback {
 public:
     RackSynth(const File& settingsFile,const File& libraryFolder) : prefs(settingsFile), browser(prefs,libraryFolder),
@@ -140,7 +140,7 @@ public:
         };
         matrixButton.onClick=[this]{showMatrix();};
         audio.onClick=[this]{toggleAudio();};silence.onClick=[this]{stopAudio();};
-        play.onClick=[this]{player.playing.store(!player.playing.load());updateTransport();};
+        play.onClick=[this]{if(!running)toggleAudio();if(running){player.cancelAudition();player.playing.store(!player.playing.load());updateTransport();}};
         restart.onClick=[this]{player.restart();};restart.setTooltip("Return all sequencers to beat zero; keep current play/stop state");
         tempo.setScrollWheelEnabled(false);tempo.setSliderStyle(Slider::LinearHorizontal);tempo.setRange(20,300,.1);tempo.setValue(120);
         tempo.setTextBoxStyle(Slider::TextBoxRight,false,82,24);tempo.setTextValueSuffix(" BPM");
@@ -416,10 +416,18 @@ public:
             button("Generate new patch").onClick();
             require(!rollUndo && JSON::toString(rackJSON(document))==original,"Incompatible family selection leaves the sounding patch intact");
             button("Resonators").setToggleState(true,sendNotificationSync);
+            ScopedValueSetter<bool> simulatedOutput(running,true);
+            prepareToPlay(480,48000);
             button("Generate new patch").onClick();drain();
             require(rollUndo && presetKey.empty() && document.info.tags==std::vector<std::string>{"generated"},"Generate installs an unsaved patch");
             require(std::none_of(document.graph.nodes.begin(),document.graph.nodes.end(),[](const NodeSpec& n){return rollFamily(n.type)==kEffects;}),"Generation respects excluded family");
-            const auto sound=probe(document);require(sound.rms>.005 && sound.peak<.99,"Generated patch sounds at a usable level");
+            AudioBuffer<float> outputBlock(2,480);
+            double sum=0;
+            for(int i=0;i<300;++i){
+                player.collect();getNextAudioBlock({&outputBlock,0,480});
+                if(i>=2)for(int ch=0;ch<2;++ch){const double rms=outputBlock.getRMSLevel(ch,0,480);sum+=rms*rms;}
+            }
+            require(std::sqrt(sum/596)>.005,"Generate button produces stereo output without a supplied note or running transport");
             button("Undo last roll").onClick();drain();
             require(presetKey==key.toStdString()&&JSON::toString(rackJSON(document))==original,"Undo restores preset identity and contents");
             if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
@@ -1586,6 +1594,7 @@ public:
                 require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write device audition");
             }
             if(starter>=24) {
+                ScopedValueSetter<bool> simulatedOutput(running,true);
                 auto live=handles.at("sequence")->performance;
                 require(!player.playing.load() && player.tempo.load()==restored.tempo,"Preset recalls its transport tempo");
                 restart.onClick();
@@ -2048,13 +2057,16 @@ private:
         try{
             // Level check (request 185): up to ten draws, easing a bold Amount after five refusals.
             const bool generating=mode==Roll::newPatch;
+            bool sequenced=false;
             RollOutcome outcome;
             if(generating){
                 auto fresh=generateChecked(variation,settings,registry);
                 if(!fresh.doc)return "Could not generate a playable patch: "+String(fresh.lastReason);
-                const bool sequenced=std::any_of(fresh.doc->graph.nodes.begin(),fresh.doc->graph.nodes.end(),
+                sequenced=std::any_of(fresh.doc->graph.nodes.begin(),fresh.doc->graph.nodes.end(),
                     [](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
-                outcome.result=std::string(sequenced?"Play seq: ":"Play keys: ")+fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
+                if(!running)toggleAudio();
+                if(!running)return "Could not open audio output. Choose an output in Settings > Audio and MIDI devices.";
+                outcome.result=std::string(sequenced?(player.playing.load()?"Sequence playing: ":"Sequence preview / Play seq to loop: "):"Keyboard patch / play keys: ")+fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
                 outcome.doc=std::move(fresh.doc);
             }else outcome=rollChecked(variation,document,mode,id,settings,registry);
             if(!outcome.doc){
@@ -2071,8 +2083,8 @@ private:
             if(structural){
                 if(!commit(std::move(next),generating?"voice":selected,{},!generating))return status.getText();
             }else applyRollValues(next);
-            auto finish=[this,before=std::move(before),structural,dirty,result,generating,previousKey]() mutable {
-                if(generating){presetKey.clear();updatePresetDisplay();}
+            auto finish=[this,before=std::move(before),structural,dirty,result,generating,sequenced,previousKey]() mutable {
+                if(generating){player.auditionGenerated(sequenced);presetKey.clear();updatePresetDisplay();}
                 rollUndo=RollUndo{std::move(before),document,structural,dirty,previousKey,generating};
                 if(variations){variations->setUndoEnabled(true);if(structural)variations->showModules(document,selected);}
                 message(result);
@@ -2543,7 +2555,7 @@ private:
     }
     void bindSequencePanel(ModulePanel& panel){
         if(panel.current=="seq.chord_arp")panel.saveArp.onClick=[this,id=panel.instance]{saveArpTake(id);};
-        const auto playAction=[this]{if(!running)toggleAudio();if(running){player.playing.store(!player.playing.load());updateTransport();}};
+        const auto playAction=[this]{if(!running)toggleAudio();if(running){player.cancelAudition();player.playing.store(!player.playing.load());updateTransport();}};
         if(panel.referenceSequence){auto* view=panel.referenceSequence.get();view->getTempo=[this]{return double(document.tempo);};view->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;}
         if(panel.sequence){panel.sequence->getTempo=[this]{return double(document.tempo);};panel.sequence->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};panel.sequence->onPlay=playAction;panel.sequence->onRestart=[this]{player.restart();};}
         if(panel.performance){const auto id=panel.instance;auto* view=panel.performance.get();
@@ -2785,7 +2797,9 @@ private:
     }
     void toggleAudio() {
         if(running){stopAudio();return;}
-        setAudioChannels(0,2);running=deviceManager.getCurrentAudioDevice()!=nullptr;
+        setAudioChannels(0,2);const auto* outputDevice=deviceManager.getCurrentAudioDevice();
+        running=outputDevice && !outputDevice->getActiveOutputChannels().isZero();
+        if(!running){shutdownAudio();message("No audio output available. Check Audio and MIDI devices in Settings.",true);return;}
         // Hardware MIDI opens only with audio: every available input, notes merged to channel 1.
         for(const auto& device:MidiInput::getAvailableDevices())deviceManager.setMidiInputDeviceEnabled(device.identifier,true);
         deviceManager.removeMidiInputDeviceCallback({},this);deviceManager.addMidiInputDeviceCallback({},this);
