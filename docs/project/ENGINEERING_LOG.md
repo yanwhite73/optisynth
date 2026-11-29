@@ -1760,3 +1760,5 @@ Yan found the interface clunky and asked for a proper Browse control, settings i
 **Click-away.** A global mouse listener closes the browser on any press in the main window outside it. Popup menus, file choosers and dialogs are separate windows, so they leave it open. So does a save form in progress.
 
 New native checks cover Browse, the click-away rules, the gear and its settings, and the icons on the header buttons. Development builds ran in `../optisynth-interface`; review captures are in `build/reviews/interface-184/`.
+
+Delivered as 0.0.49 from the main checkout (executable SHA-256 `0962ab0603f5…`) after 649 optimised modular checks and the native suite passed there. Captures are in `build/reviews/interface-0.0.49/`.
