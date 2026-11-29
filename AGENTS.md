@@ -82,3 +82,7 @@ can still be active. Benchmark actual paths before calling them real-time ready.
 Inherited plugin files and comparison utilities describe Optispectral. They are
 historical starting material, not proof that the new modular engine is integrated
 or qualified as a plugin. Establish distinct plugin identity before any new build.
+
+For routine builds use the existing approved workload launcher directly. Check its
+status separately and group dependent qualification and delivery steps where practical
+so Yan can let the build run without repeated confirmation (request 181).

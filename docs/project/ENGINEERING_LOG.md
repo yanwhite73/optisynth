@@ -1714,3 +1714,7 @@ Claude reviewed the modules, patches and randomisation delivered through 0.0.44 
 - Locks per module and per control.
 - Safe caps (feedback and resonance) and a post-roll level check.
 - The sequencer roll (176) should share the same controls.
+
+### 29 November — Build approvals (181)
+
+Yan had to acknowledge too many routine commands during the paired-module build. I submitted a separate elevated shell wrapper for several checks even though the workload launcher has a standing approval. Use the approved launcher command directly, check its status separately, and group dependent build, test and delivery steps within a single managed job when practical.

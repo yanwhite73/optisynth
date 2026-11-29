@@ -1666,3 +1666,9 @@ ok codex is building memory-loom, review and contonue with this list
 ```
 
 Claude takes "this list" as the range controls set out in request 179. Claude builds them on branch `ranges` in `../optisynth-ranges`, while Codex delivers Memory loom.
+
+## 181 — Build with fewer approval prompts
+
+```text
+youre asking for too many approvals. Just build
+```
