@@ -1673,6 +1673,30 @@ Claude takes "this list" as the range controls set out in request 179. Claude bu
 youre asking for too many approvals. Just build
 ```
 
+## 182 — Distortion across presets
+
+```text
+Im hearing a bit of distortion in man y of these presets
+```
+
+```text
+Passing thread is a bit nasty
+```
+
+```text
+the answering room is worse
+```
+
+```text
+notice that I am saving better versions of presets with lfo and favourite
+```
+
+## 183 — Personal default LFO speed
+
+```text
+in settings there could be a default lfo speed as mine is slower
+```
+
 ## 184 — A proper interface: preset browsing, settings icons, click-away close
 
 ```text

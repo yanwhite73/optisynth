@@ -1,7 +1,7 @@
 {
   "format": "optisynth.rack",
   "version": 6,
-  "gain": 0.69,
+  "gain": 0.87,
   "tempo": 83,
   "info": {
     "name": "The Answering Room",
@@ -2511,15 +2511,16 @@
       "type": "resonator.modal_synth",
       "parameters": {
         "model": 0,
-        "bow": 0.5,
-        "blow": 0.27,
+        "bow": 0.065,
+        "blow": 0.14,
         "flow": 0.28,
         "blow_timbre": 0.28,
-        "strike": 0.34,
-        "mallet": 0.24,
+        "strike": 0.22,
+        "strike_timbre": 0.32,
+        "mallet": 0.56,
         "contour": 0.85,
-        "geometry": 0.275,
-        "brightness": 0.61,
+        "geometry": 0.23,
+        "brightness": 0.36,
         "damping": 0.48,
         "position": 0.21,
         "space": 0.46
@@ -2541,8 +2542,8 @@
       "id": "mix",
       "type": "utility.stereo_mix",
       "parameters": {
-        "gain_a": 0.97,
-        "gain_b": 0.62
+        "gain_a": 1.93,
+        "gain_b": 1.24
       }
     },
     {

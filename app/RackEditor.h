@@ -85,7 +85,7 @@ public:
         seqRollButton.setTooltip("Roll a sequencer pattern, keep its mode or choose a new one");
         seqRollButton.onClick=[this]{showSequenceRoll();};
         variationButton.onClick=[this]{showVariations(selected);};
-        viewMenu.onClick=[this]{showViewMenu();};viewMenu.setTooltip("Which view opens when a patch loads");
+        viewMenu.onClick=[this]{showViewMenu();};viewMenu.setTooltip("Settings for patch loading and new LFOs");
         synthPanel.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::panel,{node,key});};
         synthPanel.movementOffset=[this](const MovementLink& link){return movementOffset(link);};
         editor.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::focus,{node,key});};
@@ -177,7 +177,7 @@ public:
         // Preset bar, view switch, audio.
         const int y1=16;
         audio.setBounds(w-258,y1,145,34);silence.setBounds(w-105,y1,81,34);
-        viewMenu.setBounds(w-258-14-30,y1,30,34);modularViewButton.setBounds(viewMenu.getX()-86,y1,86,34);panelViewButton.setBounds(modularViewButton.getX()-72,y1,72,34);
+        viewMenu.setBounds(w-258-14-60,y1,60,34);modularViewButton.setBounds(viewMenu.getX()-86,y1,86,34);panelViewButton.setBounds(modularViewButton.getX()-72,y1,72,34);
         prevPreset.setBounds(230,y1,30,34);nextPreset.setBounds(262,y1,30,34);favouriteButton.setBounds(298,y1,34,34);
         savePreset.setBounds(panelViewButton.getX()-14-70,y1,70,34);
         variationButton.setBounds(savePreset.getX()-88,y1,82,34);
@@ -1032,12 +1032,26 @@ public:
                 initial->launch(0,1);baseline->launch(0,1);
                 synthPanel.control("blend","gain_b")->movement.onClick();closeMovement();compare(7);
                 synthPanel.control("body","fm_depth")->movement.onClick();closeMovement();drain();
-                auto added=synthPanel.control("body","fm_depth")->links.front();setMovementDepth(added,0);compare(29);
+                auto added=synthPanel.control("body","fm_depth")->links.front();
+                require(nodeParameter(document.graph,added.source,"rate",-1)==defaultLfoHz(),"New movement uses the personal rate");
+                auto& setting=editDefaultLfoRate();
+                setting.setValue(setting.getValueFromText("32 s"),sendNotificationSync);
+                require(setting.getValue()==.03125 && !setting.isScrollWheelEnabled(),"Settings accepts a cycle duration");
+                if(auto* content=setting.getParentComponent()){
+                    FileOutputStream stream(directory.getChildFile("default-lfo-rate.png"));stream.setPosition(0);stream.truncate();
+                    require(stream.openedOk()&&PNGImageFormat().writeImageToStream(content->createComponentSnapshot(content->getLocalBounds()),stream),"Default rate panel snapshot");
+                }
+                if(auto* popup=setting.findParentComponentOfClass<CallOutBox>())popup->dismiss();
+                require(Preferences(prefs.file()).number("defaultLfoHz",0)==.03125 &&
+                    nodeParameter(document.graph,added.source,"rate",-1)==.0625f,"Changing the saved preference leaves existing movement alone");
+                setMovementDepth(added,0);compare(29);
                 removeMovement(MovementView::panel,{"body","fm_depth"},added);closeMovement();compare(37);
                 // Rapid consecutive edits may coalesce before the audio thread sees either plan.
                 for(auto dest:{Endpoint{"body","fm_depth"},Endpoint{"strike","structure"}}){
                     synthPanel.control(dest.node,dest.port)->movement.onClick();closeMovement();
-                    setMovementDepth(synthPanel.control(dest.node,dest.port)->links.front(),0);
+                    auto link=synthPanel.control(dest.node,dest.port)->links.front();
+                    require(nodeParameter(document.graph,link.source,"rate",-1)==.03125f,"Subsequent movements use the edited rate");
+                    setMovementDepth(link,0);
                 }
                 compare(275);
                 require(handles.at("sequence")->performance==initial && peak>.001f,"Sequencer retained its playing instance");
@@ -1758,7 +1772,7 @@ private:
     TextButton add{"Add module"},remove{"Remove"},audio{"Start audio"},silence{"Silence"};
     PresetDisplay presetDisplay;
     TextButton prevPreset{String::fromUTF8("\xe2\x80\xb9")},nextPreset{String::fromUTF8("\xe2\x80\xba")},favouriteButton{starOff},savePreset{"Save"};
-    TextButton panelViewButton{"Panel"},modularViewButton{"Modular"},viewMenu{String::fromUTF8("\xe2\x96\xbe")};
+    TextButton panelViewButton{"Panel"},modularViewButton{"Modular"},viewMenu{"Settings"};
     TextButton zoomOut{String::fromUTF8("\xe2\x88\x92")},zoomLabel{"Normal"},zoomIn{"+"},zoomFit{"Fit"};
     std::string currentView="modular",presetKey,pendingPreset;bool pendingMovement=false;bool presetDirty=false;
     Slider gain;TextEditor routes;Label status,keyboardHelp;
@@ -1998,11 +2012,44 @@ private:
         variations=popup.get();
         CallOutBox::launchAsynchronously(std::move(popup),variationButton.getBounds(),this);
     }
+    float defaultLfoHz() const {
+        const auto value=prefs.number("defaultLfoHz",.0625);
+        return std::isfinite(value)?float(std::clamp(value,.01,30.)):.0625f;
+    }
+    struct LfoRateSetting : Component {
+        Label title;
+        Slider rate;
+        LfoRateSetting(){
+            setSize(340,74);
+            addAndMakeVisible(title);title.setText("Default LFO rate",dontSendNotification);
+            title.setBounds(6,2,320,24);
+            addAndMakeVisible(rate);rate.setBounds(4,28,330,40);
+            rate.setName("Default LFO rate");
+            rate.setTooltip("Enter Hz or seconds per cycle for new LFOs");
+            rate.setSliderStyle(Slider::LinearHorizontal);rate.setScrollWheelEnabled(false);
+            rate.setTextBoxStyle(Slider::TextBoxRight,false,160,26);
+            rate.setRange(.01,30.);rate.setSkewFactorFromMidPoint(.25);
+            rate.setDoubleClickReturnValue(true,.0625);
+            configureLfoRateText(rate);
+        }
+    };
+    Slider& editDefaultLfoRate(){
+        auto content=std::make_unique<LfoRateSetting>();
+        auto* slider=&content->rate;
+        slider->setValue(defaultLfoHz(),dontSendNotification);
+        slider->onValueChange=[safe=SafePointer<RackSynth>(this),slider]{
+            if(safe)safe->prefs.set("defaultLfoHz",slider->getValue());
+        };
+        CallOutBox::launchAsynchronously(std::move(content),viewMenu.getBounds(),this);
+        return *slider;
+    }
     void showViewMenu(){
         PopupMenu menu;const auto policy=prefs.text("viewPolicy","patch");menu.addSectionHeader("When a patch loads, open");
         menu.addItem(1,"The view saved with the patch",true,policy=="patch");menu.addItem(2,"Always the modular view",true,policy=="modular");menu.addItem(3,"Always the synth panel",true,policy=="panel");
+        menu.addSeparator();menu.addSectionHeader("New modulation sources");
+        menu.addItem(4,"Default LFO rate   "+lfoRateText(defaultLfoHz()));
         menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&viewMenu),[safe=SafePointer<RackSynth>(this)](int result){
-            if(!safe||result==0)return;safe->prefs.set("viewPolicy",String(result==1?"patch":result==2?"modular":"panel"));safe->applyViewPolicy();});
+            if(!safe||result==0)return;if(result==4){safe->editDefaultLfoRate();return;}safe->prefs.set("viewPolicy",String(result==1?"patch":result==2?"modular":"panel"));safe->applyViewPolicy();});
     }
     void updatePresetDisplay(){
         presetDisplay.title=document.info.name.empty()?"Untitled patch":String(document.info.name);presetDisplay.modified=presetDirty;
@@ -2241,7 +2288,7 @@ private:
         if(source.empty()){
             source=newMovementId(dest);
             // A free-running sine at unit amplitude: the route's Depth is the only depth (design study).
-            next.graph.nodes.push_back({source,"mod.lfo",{{"rate",.25f},{"depth",1.f},{"wave",0.f},{"retrigger",0.f}}});
+            next.graph.nodes.push_back({source,"mod.lfo",{{"rate",defaultLfoHz()},{"depth",1.f},{"wave",0.f},{"retrigger",0.f}}});
         }
         float amount=defaultMovementAmount(dest.port);
         if(const auto* p=findParameter(modelOf(dest.node),dest.port)){
@@ -2418,7 +2465,7 @@ private:
         hardware.wireJacks(document.graph);
     }
     bool replaceModule(const std::string& id,const std::string& nextType) {
-        auto next=document;for(auto& n:next.graph.nodes)if(n.id==id){n.type=nextType;n.parameters.clear();if(nextType!="seq.performance")n.performance.reset();}return commit(std::move(next),id);
+        auto next=document;for(auto& n:next.graph.nodes)if(n.id==id){n.type=nextType;n.parameters.clear();if(nextType=="mod.lfo")n.parameters.emplace_back("rate",defaultLfoHz());if(nextType!="seq.performance")n.performance.reset();}return commit(std::move(next),id);
     }
     void applySocketChoice(const std::string& node,const Port& port,bool isOutput,int result,const std::vector<Endpoint>& endpoints) {
         if(result==0)return;auto next=document;
@@ -2532,7 +2579,9 @@ private:
     void addModule(const std::string& moduleType) {
         auto next=document;int count=1;std::string id;
         do{id="module"+std::to_string(count++);}while(std::any_of(next.graph.nodes.begin(),next.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id;}));
-        next.graph.nodes.push_back({id,moduleType,{}});commit(std::move(next),id);
+        NodeSpec added{id,moduleType,{}};
+        if(moduleType=="mod.lfo")added.parameters.emplace_back("rate",defaultLfoHz());
+        next.graph.nodes.push_back(std::move(added));commit(std::move(next),id);
     }
     void removeSelected() {
         if(selected.empty())return;auto next=document;const auto id=selected;

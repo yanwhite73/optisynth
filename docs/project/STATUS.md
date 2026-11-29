@@ -8,6 +8,12 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.48 — Slower movement and two softer performances
+
+**Settings → Default LFO rate** sets the starting speed for new LFOs. Enter Hz or seconds per cycle. The initial setting is **0.0625 Hz / 16 s**.
+
+**The Answering Room** uses a softer Aether mallet and less breath and bow, with the two-bar phrase and filtered stereo answers intact. **Memory loom / Passing thread** keeps its eight-step pattern and evolving pitches with a lighter strike and a less bright string. [The Answering Room](../../build/auditions/The%20Answering%20Room.wav) · [Passing thread](../../build/auditions/Passing%20thread.wav)
+
 ## 0.0.47 — Randomise with range controls
 
 Click **Randomise**. The controls follow Optimystery's:
