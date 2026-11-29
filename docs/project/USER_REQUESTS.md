@@ -1586,3 +1586,9 @@ Can I use optisynth in ableton yet?
 Elements is done and installed as Aether in Optisynth 0.0.41. by claude
 review it and see if presets exist
 ```
+
+## 170 — Finish Claude’s pending Aether fix
+
+```text
+can you pick up on claude's nearly finished work?
+```

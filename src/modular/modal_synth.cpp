@@ -74,13 +74,13 @@ public:
 
     void process(const AudioBlock& b) noexcept override {
         // A notes cable, or the rack keyboard when neither V/OCT nor GATE is patched, plays the role of a
-        // MIDI-to-CV interface on V/OCT and GATE. A new note while one is held retriggers the gate.
+        // MIDI-to-CV interface on V/OCT and GATE. A new note while one is held retriggers the gate. When
+        // the newest note ends and an older one is still held, the rack sends that one without a trigger:
+        // the pitch returns to it legato, with no new strike (request 169).
         const bool notesDrive = wired[Notes] || (!wired[VOct] && !wired[Gate]);
         if (notesDrive) {
-            if (b.note.trigger) {
-                if (noteGate) retrigger = true;
-                noteValue = float(b.note.midi - kNoteOffset);
-            }
+            if (b.note.trigger && noteGate) retrigger = true;
+            if (b.note.trigger || b.note.gate) noteValue = float(b.note.midi - kNoteOffset);
             noteGate = b.note.gate;
             noteBend = b.note.bend;
         } else noteGate = false;

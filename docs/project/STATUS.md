@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.43 — Aether returns to the held note
+
+When two sequencer tracks feed Aether, releasing the newer note returns the resonator to the pitch of the note still held. The bow continues through the change and the mallet strikes only on a new attack. Verified with a two-track render from the installed standalone. The factory browser contains **Aether / Bow and mallet** for keyboard and **Aether / Bowed resonance** for the sequencer.
+
 ## 0.0.42 — Weft, the complete Plaits voice
 
 Open the preset browser and search for **Weft**:

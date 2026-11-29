@@ -110,3 +110,7 @@ The signed Release executable matched its delivery receipt. Its native check loa
 **Fidelity evidence.** Of the 24 files under `third_party/mutable/elements`, 23 matched the Git blobs at the pinned revision. The remaining file is the documented Ominous oscillator adaptation. The upstream comparison measures short-window RMS on the right output of one reference patch, excluding the first 40 ms after each strike. The reported −0.01 dB median supports agreement in level for that setup. A hardware comparison, including attack timbre, remains open. [Upstream Elements source](https://github.com/pichenettes/eurorack/tree/f4cfa7697095a28d292bff758beb51deb49b5a86/elements)
 
 Local receipts are in `build/reviews/aether-169`, `build/logs/aether-review-169-native.log` and `build/studies/aether-review-169/results.txt`.
+
+### Overlapping notes fixed in 0.0.43
+
+Aether now follows the rack’s selected pitch while the gate is high. The regression measured 331.5 Hz on the upper E4, then 220.6 Hz on the held A3 after releasing E4. In the two-track reproduction above, 0.0.42 still rendered the two release times identically. The installed 0.0.43 renders first differed at sample 14,432 (0.3007 s at 48 kHz), immediately after the earlier release. The pitch change preserves the existing gate and exciter attack.

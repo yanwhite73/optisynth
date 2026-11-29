@@ -186,6 +186,18 @@ static void modalSynthChecks() {
     std::printf("Aether legato second strike: before %.5f, after %.5f\n", rms(slice(legato.r, .5, .6)), rms(slice(legato.r, .62, .72)));
     check(rms(slice(legato.r, .62, .72)) > 3 * rms(slice(legato.r, .5, .6)), "A new note while one is held strikes again");
 
+    // Request 169: when the newest of two overlapping notes ends, the pitch returns to the one still
+    // held, legato, without another strike.
+    {
+        const Settings bowedString = {{"model", 1}, {"geometry", 0}, {"bow", .6f}, {"strike", .4f}, {"contour", .9f}, {"space", 0}};
+        const auto overlap = render(bowedString, notesIn, 1.5, {{.05, 1.45, 57}, {.4, .7, 64}});
+        const double back = pitch(slice(overlap.r, 1.0, 1.4)), top = pitch(slice(overlap.r, .5, .68));
+        const double before = rms(slice(overlap.r, .62, .7)), after = rms(slice(overlap.r, .7, .78));
+        std::printf("Aether overlapping notes: E4 %.1f Hz, then back to %.1f Hz; level %.4f -> %.4f\n", top, back, before, after);
+        check(std::abs(top / 329.63 - 1) < .01 && std::abs(back / a3 - 1) < .01 && after < 2 * before,
+              "Releasing the newest of two held notes returns legato to the other");
+    }
+
     // Upstream behaviour: elements_test.cc TestPart's patch and note sequence run on Part directly at
     // 32 kHz, against the same patch played through the host's V/OCT, GATE and STRENGTH sockets.
     // TestPart strikes in its first block, while Part::Init's strength and position still ramp, and

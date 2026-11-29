@@ -1656,3 +1656,9 @@ Three findings shaped the host:
 **CV scaling.** The firmware's calibration scales and the published input ranges give the CV scales. Only V/OCT is confirmed by a source comment. FM measured 7.48 semitones per volt with the attenuverter fully up. [Design, checks and open items](../research/modules/WEFT.md)
 
 The Plaits agent finished at 12:49. It did not deliver: main held another session's uncommitted request-169 entry, and that session was reviewing the installed 0.0.41. Claude delivered once that session had been idle for 20 minutes. It fast-forwarded main to `plaits`, leaving the uncommitted entry untouched. It then delivered 0.0.42 from the main checkout (executable SHA-256 `08450dd07786…`) after the optimised (614), ASan/UBSan (600) and native checks passed there. Review captures are in `build/reviews/weft-0.0.42/`. The auditions are `build/auditions/Weft - Struck FM.wav` and `build/auditions/Weft - Model walk.wav`. Lesson: the parallel jobs shared one workload owner ID, so a cleanup by one could stop the other's run. Give a delegated agent its own owner suffix.
+
+## 29 November 2026 — Aether overlapping notes (request 170)
+
+Claude left the pitch fix and a regression check in the main checkout. The ordinary suite passed before handoff. Finished qualification and delivered 0.0.43 to the usual standalone location. The installed executable matched the qualified candidate on both variants of the two-track Performance sequencer reproduction. The older build ignored the change in release time. The new build responds within 32 samples of the earlier release at 48 kHz.
+
+Passed 615 optimised modular checks, 601 ASan/UBSan modular checks, the core, graph, timing, importer and renderer suites, and native factory-preset checks. Logs are in `build/logs/aether-043-qualification.log` and `build/logs/aether-043-native.log`. Keep both a sustained-pitch measurement and a two-track playback check when changing how the rack selects a held note.
