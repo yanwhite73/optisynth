@@ -6,7 +6,9 @@
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
 
-## VERSION — Aether: the Elements synthesis voice
+**Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+
+## 0.0.41 — Aether: the Elements synthesis voice
 
 Search the preset browser for **Aether**.
 - **Aether / Bow and mallet** (Keys): play from the keyboard. Each key strikes the body, then bows it while held.
