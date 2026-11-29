@@ -114,3 +114,15 @@ Local receipts are in `build/reviews/aether-169`, `build/logs/aether-review-169-
 ### Overlapping notes fixed in 0.0.43
 
 Aether now follows the rack’s selected pitch while the gate is high. The regression measured 331.5 Hz on the upper E4, then 220.6 Hz on the held A3 after releasing E4. In the two-track reproduction above, 0.0.42 still rendered the two release times identically. The installed 0.0.43 renders first differed at sample 14,432 (0.3007 s at 48 kHz), immediately after the earlier release. The pitch change preserves the existing gate and exciter attack.
+
+## Musical patches (request 171)
+
+Each patch contains four two-bar patterns in a playing chain. Open the preset browser and choose **User library**, search **Aether**, then press **Play seq**. The [saved patches](../../../patches/aether) also carry the settings used for the following stereo renders.
+
+| Patch | What to listen for and change | Full cycle |
+|---|---|---|
+| Latchwire | A single struck string picks out D minor over D, B-flat, C and D. Step CV drives STRENGTH. A separate quarter-note gate clocks Mala. Bring Echo mix down to hear where the player leaves rests, then bring the repeats back. | [104 BPM audition](../../../build/auditions/Aether%20-%20Latchwire.wav) |
+| Estuary Choir | The lower player blows sympathetic strings tuned around fifths. An independently bowed upper voice rises to C and resolves to F. Only the upper player feeds the grains. The Balance section solos either part by turning the other down. | [58 BPM audition](../../../build/auditions/Aether%20-%20Estuary%20Choir.wav) |
+| Last Light | A single Ominous FM voice plays a four-phrase melody. The pitch-bend output feeds calibrated FM, so ties can slide without another attack. The accent CV opens the filter on the peaks. Adjust FM index and Accent sweep independently. | [78 BPM audition](../../../build/auditions/Aether%20-%20Last%20Light.wav) |
+
+Rendered directly from the saved files with the installed 0.0.43. Peaks were −6.9, −7.0 and −9.6 dBFS respectively. Bypassing the tape mix, muting the lower strings and removing the lead’s accent sweep each produced a measurable change. The WAVs use the saved output levels.

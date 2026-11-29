@@ -1592,3 +1592,25 @@ review it and see if presets exist
 ```text
 can you pick up on claude's nearly finished work?
 ```
+
+## 171 — Musical patches for Aether
+
+```text
+No usable musical patches sadly. Try and show more of the depth and possibilities with different and/or more complex patches
+```
+
+## 172 — Randomise modules, patches and routing
+
+```text
+also, lets build in a randomness feature per module, per patch and also with an option to add random routing and module chains
+```
+
+```text
+you could include a range for number of modules too
+```
+
+## 173 — Independent musical roadmap review
+
+```text
+spawn another agent to review my stated goals for this synth and suggest next modules, patch building, sequencer styles etc
+```

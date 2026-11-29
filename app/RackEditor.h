@@ -1,6 +1,7 @@
 #pragma once
 #include "Panel.h"
 #include "PatchIO.h"
+#include "VariationPanel.h"
 #include "SampleLoader.h"
 #include "ModulationEditor.h"
 #include "SynthPanel.h"
@@ -34,7 +35,7 @@ public:
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
         for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&addChoice,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,
-            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
+            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
         addChildComponent(flow);
         addAndMakeVisible(flowButton);flowButton.setClickingTogglesState(true);
         flowButton.setColour(TextButton::buttonOnColourId,teal);
@@ -79,6 +80,8 @@ public:
             b->setColour(TextButton::buttonOnColourId,teal);b->setColour(TextButton::textColourOnId,ink);}
         panelViewButton.onClick=[this]{setView("panel",true);};modularViewButton.onClick=[this]{setView("modular",true);};
         panelViewButton.setTooltip("Synth panel: the patch's playing controls on one front panel");modularViewButton.setTooltip("Modular rack: every module, socket and route");
+        variationButton.setTooltip("Vary a module, a patch, or its connections");
+        variationButton.onClick=[this]{showVariations(selected);};
         viewMenu.onClick=[this]{showViewMenu();};viewMenu.setTooltip("Which view opens when a patch loads");
         synthPanel.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::panel,{node,key});};
         synthPanel.movementOffset=[this](const MovementLink& link){return movementOffset(link);};
@@ -174,7 +177,8 @@ public:
         viewMenu.setBounds(w-258-14-30,y1,30,34);modularViewButton.setBounds(viewMenu.getX()-86,y1,86,34);panelViewButton.setBounds(modularViewButton.getX()-72,y1,72,34);
         prevPreset.setBounds(230,y1,30,34);nextPreset.setBounds(262,y1,30,34);favouriteButton.setBounds(298,y1,34,34);
         savePreset.setBounds(panelViewButton.getX()-14-70,y1,70,34);
-        presetDisplay.setBounds(340,y1-2,std::max(160,savePreset.getX()-8-340),38);
+        variationButton.setBounds(savePreset.getX()-88,y1,82,34);
+        presetDisplay.setBounds(340,y1-2,std::max(100,variationButton.getX()-8-340),38);
         // Transport and status.
         const int y2=64;flowButton.setBounds(24,74,120,26);
         cablesButton.setVisible(modular&&!focused);cablesButton.setBounds(150,74,73,26);
@@ -221,6 +225,63 @@ public:
     void snapshots(const File& directory) {
         stopTimer();directory.createDirectory();
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+        {
+            require(loadFactory(46),"Open Aether variation fixture");
+            const auto original=JSON::toString(rackJSON(document),true);
+            const auto sequenceHandle=handles.at("sequence");
+            showVariations("aether");
+            TextButton *vary=nullptr,*back=nullptr;
+            for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(child)){
+                if(b->getButtonText()=="Vary module")vary=b;
+                if(b->getButtonText()=="Undo last roll")back=b;
+            }
+            require(vary && back && !back->isEnabled(),"Variation controls and initial undo state");
+            vary->onClick();require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
+            {
+                FileOutputStream stream(directory.getChildFile("variation-panel.png"));
+                stream.setPosition(0);stream.truncate();
+                require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Variation panel capture");
+            }
+            back->onClick();require(!rollUndo && JSON::toString(rackJSON(document),true)==original,"Panel restores the sound");
+            if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
+
+            for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::modulation,Roll::chain}){
+                const auto count=document.graph.nodes.size();
+                rollPatch(mode,"aether",2,2);
+                require(rollUndo.has_value(),"Variation accepted");
+                require(handles.at("sequence")==sequenceHandle,"Variation retained the playing sequencer");
+                require(JSON::toString(rackJSON(document),true)!=original,"Roll changed saved sound");
+                require(readRack(rackJSON(document)).graph.nodes.size()==document.graph.nodes.size(),"Variation recalls as a patch");
+                if(mode==Roll::chain)require(document.graph.nodes.size()==count+2,"Fixed chain count");
+                if(mode==Roll::module){
+                    const auto& n=*std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[](const auto& v){return v.id=="aether";});
+                    const auto& specs=panel(n.type).parameters;
+                    for(const auto& p:n.parameters){
+                        const auto idx=std::find_if(specs.begin(),specs.end(),[&](const auto& v){return v.id==p.first;})-specs.begin();
+                        require(handles.at(n.id)->values[size_t(idx)].load()==p.second,"Module roll reached live DSP");
+                    }
+                }
+                undoRoll();require(!rollUndo && JSON::toString(rackJSON(document),true)==original,"Restore exact patch after roll");
+            }
+            auto cableFixture=starterDocument(45,.25f);
+            cableFixture.graph.nodes.push_back({"sum","utility.stereo_mix",{}});
+            cableFixture.graph.connections.push_back({{"aether","out"},{"sum","a"}});
+            cableFixture.graph.outputs={{"sum","out"}};
+            require(commit(std::move(cableFixture),"sum"),"Open audio cable fixture");
+            rollPatch(Roll::cable,"",1,1);
+            require(rollUndo && document.graph.connections.size()==rollUndo->before.graph.connections.size()+1,"Compatible audio cable added");
+            undoRoll();
+            // Exercise both mono and stereo inserts and the entire offered count range.
+            for(int length=1;length<=8;++length)for(int preset:{0,45}){
+                auto trial=starterDocument(preset,.25f);const auto count=trial.graph.nodes.size();
+                PatchVariation generator(uint32_t(length*31+preset));
+                generator.apply(trial,Roll::chain,"",length,length,registry);
+                validateRack(trial.graph);require(trial.graph.nodes.size()==count+size_t(length),"Chain obeys count");
+                Runtime playback(trial.graph);float l[256],r[256];playback.render(l,r,256,{57,.8f,true,true});
+                for(int i=0;i<256;++i)require(std::isfinite(l[i]) && std::isfinite(r[i]),"Finite chain render");
+            }
+            require(directory.getChildFile("variation-check.txt").replaceWithText("PASS: module, patch, range, modulation, audio cable, mono/stereo chains 1 through 8, live controls, sequencer continuity, recall and undo.\n"),"Write variation receipt");
+        }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
             require(optiui::handlesPlayingKey(KeyPress(c),true,this),"Performance note or octave key fell through to macOS");
@@ -459,6 +520,13 @@ public:
             const auto links=movementLinks(document.graph,"mod.lfo",rate.node,rate.port);
             require(links.size()==1 && handles.at("lfo")==oscillator,"Worker completes just one movement edit on the existing patch");
             removeMovement(MovementView::rack,rate,links.front());drain();closeMovement();
+        }
+        {
+            const auto exact=JSON::toString(rackJSON(document),true);
+            rollPatch(Roll::modulation,"",1,1);require(loading,"Spectral routing roll uses its worker");
+            drain();require(rollUndo && document.graph.modulations.size()==2,"Background roll installed with undo");
+            undoRoll();require(loading,"Spectral roll undo uses its worker");drain();
+            require(!rollUndo && JSON::toString(rackJSON(document),true)==exact,"Background undo restores the exact embedded patch");
         }
         require(document.spectral.at("spectral")->tables[0]&&activeCount==2,"Whole Spectral and external LFO active");
         auto* spectralPanel=hardware.find("spectral");require(spectralPanel&&spectralPanel->jacks.size()==19&&spectralPanel->presetName.getText().contains("Spectral"),"Contextual full-engine panel");
@@ -1491,6 +1559,7 @@ private:
         const auto file=presetFileFor(browser.userFolder(),info.name);
         if(file.exists()&&!overwrite)return "exists";
         try{auto saved=document;saved.info=info;saved.view=panelView?"panel":"modular";writePresetFile(file,rackJSON(saved));
+            rollUndo.reset();
             document.info=info;document.view=saved.view;presetKey="user:"+file.getFullPathName().toStdString();presetDirty=false;
             browser.rescan();synthPanel.build(document);refreshVcoActivity();updatePresetDisplay();
             message("Saved "+file.getFileName()+" to the preset library"+(document.samples.empty()?"":" - WAV files remain external"));return {};
@@ -1508,6 +1577,74 @@ private:
     void applyViewPolicy(){
         const auto policy=prefs.text("viewPolicy","patch");
         setView(policy=="panel"||policy=="modular"?policy.toStdString():document.view,false);
+    }
+    TextButton variationButton{"Randomise"};
+    Component::SafePointer<VariationPanel> variations;
+    struct RollUndo {RackDocument before,after; bool structural,dirty;};
+    std::optional<RollUndo> rollUndo;
+    std::function<void()> pendingRollComplete;
+    PatchVariation variation{uint32_t(Random::getSystemRandom().nextInt())};
+
+    // A settings roll uses the same live controls as a knob drag. Restore sparse
+    // parameter lists as well, so undo recovers the exact saved document.
+    void applyRollValues(const RackDocument& target){
+        for(size_t i=0;i<target.graph.nodes.size();++i){
+            const auto& desired=target.graph.nodes[i];
+            auto& current=document.graph.nodes[i];
+            if(current.parameters==desired.parameters)continue;
+            for(const auto& p:panel(desired.type).parameters){
+                auto value=[&](const NodeSpec& n){for(const auto& item:n.parameters)if(item.first==p.id)return item.second;return p.initial;};
+                const auto next=value(desired);
+                if(value(current)!=next)setParameter(desired.id,p.id,next);
+            }
+            current.parameters=desired.parameters;
+        }
+    }
+    String rollPatch(Roll mode,const std::string& id,int lo,int hi){
+        if(loading)return "Wait for the patch to finish loading";
+        try{
+            auto next=document;
+            const auto result=variation.apply(next,mode,id,lo,hi,registry);
+            const bool structural=mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable;
+            auto before=document;const bool dirty=presetDirty;
+            if(structural){
+                if(!commit(std::move(next),selected,{},true))return status.getText();
+            }else applyRollValues(next);
+            auto finish=[this,before=std::move(before),structural,dirty,result]() mutable {
+                rollUndo=RollUndo{std::move(before),document,structural,dirty};
+                if(variations){variations->setUndoEnabled(true);if(structural)variations->showModules(document,selected);}
+                message(result);
+            };
+            if(loading){pendingRollComplete=std::move(finish);return "Preparing the new routing…";}
+            finish();return result;
+        }catch(const std::exception& e){message(e.what(),true);return e.what();}
+    }
+    String undoRoll(){
+        if(!rollUndo || loading)return "No roll to undo";
+        if(JSON::toString(rackJSON(document),true)!=JSON::toString(rackJSON(rollUndo->after),true)){
+            return "The patch has other edits. Undo is unavailable for this roll.";
+        }
+        auto saved=*rollUndo;
+        if(saved.structural){
+            if(!commit(std::move(saved.before),selected,{},true))return status.getText();
+        }else applyRollValues(saved.before);
+        auto finish=[this,dirty=saved.dirty]{
+            presetDirty=dirty;updatePresetDisplay();rollUndo.reset();
+            if(variations){variations->setUndoEnabled(false);variations->showModules(document,selected);}
+            message("Restored the patch before the last roll");
+        };
+        if(loading){pendingRollComplete=std::move(finish);return "Restoring the previous routing…";}
+        finish();return status.getText();
+    }
+    void showVariations(const std::string& id){
+        const int lo=std::clamp(int(prefs.number("rollMin",1)),1,8);
+        const int hi=std::clamp(int(prefs.number("rollMax",3)),lo,8);
+        auto popup=std::make_unique<VariationPanel>(document,id,lo,hi,
+            [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node,int a,int b)->String{return safe?safe->rollPatch(mode,node,a,b):String();},
+            [safe=SafePointer<RackSynth>(this)]()->String{return safe?safe->undoRoll():String();},bool(rollUndo),
+            [safe=SafePointer<RackSynth>(this)](int a,int b){if(safe){safe->prefs.set("rollMin",a);safe->prefs.set("rollMax",b);}});
+        variations=popup.get();
+        CallOutBox::launchAsynchronously(std::move(popup),variationButton.getBounds(),this);
     }
     void showViewMenu(){
         PopupMenu menu;const auto policy=prefs.text("viewPolicy","patch");menu.addSectionHeader("When a patch loads, open");
@@ -1580,11 +1717,12 @@ private:
         if(!found)return;
         PopupMenu menu;menu.addSectionHeader(String(id)+"  /  rack rows");
         if(handdrum::isHandDrum(modelOf(id))){menu.addItem(6,"Stroke map…");menu.addSeparator();}
+        menu.addItem(7,"Randomise this module…");menu.addSeparator();
         menu.addItem(1,"Start a new row with this module",c>0);
         menu.addItem(2,"Join the row above",c==0&&r>0);
         menu.addItem(3,"Move left",c>0);menu.addItem(4,"Move right",c+1<rows[r].size());
         menu.addSeparator();menu.addItem(5,"Automatic rows (wrap to the window)",true,document.rows.empty());
-        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(safe&&result>0)safe->editRows(id,result);});
+        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==7)safe->showVariations(id);else if(result>0)safe->editRows(id,result);});
     }
     void editRows(const std::string& id,int action){
         auto rows=document.rows.empty()?hardware.shownRows():document.rows;
@@ -1924,6 +2062,8 @@ private:
         } catch(const std::exception& e){refresh(selected);message(String("Route unchanged: ")+e.what(),true);return false;}
     }
     void install(RackDocument next,std::unique_ptr<Runtime> runtime,const std::string& target,const std::string& presetLoad={},bool movementEdit=false) {
+        rollUndo.reset();
+        if(variations)variations->setUndoEnabled(false);
         if(movementEdit){
             auto continuing=handles;
             // A stroke-bank edit preserves the transport and other processors.
@@ -1948,12 +2088,14 @@ private:
         if(matrixWindow)matrixWindow->editor->refresh(document);
         message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");updatePresetDisplay();
     }
-    void cancelLoading(){if(loading){pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
+    void cancelLoading(){if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
     void collectSamples(){if(auto r=sampleLoader.take()){
+        auto completedRoll=std::exchange(pendingRollComplete,{});
         loading=false;if(!r->error.empty())message(String("Patch unchanged: ")+r->error,true);
         else{
             auto reopen=std::exchange(pendingMovementEditor,{});
             install(std::move(r->document),std::move(r->runtime),r->preferred,pendingPreset,pendingMovement);
+            if(completedRoll)completedRoll();
             if(reopen)reopenMovement(reopen->first,reopen->second);
         }
         pendingMovementEditor.reset();pendingMovement=false;pendingPreset.clear();

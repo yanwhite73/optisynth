@@ -1662,3 +1662,15 @@ The Plaits agent finished at 12:49. It did not deliver: main held another sessio
 Claude left the pitch fix and a regression check in the main checkout. The ordinary suite passed before handoff. Finished qualification and delivered 0.0.43 to the usual standalone location. The installed executable matched the qualified candidate on both variants of the two-track Performance sequencer reproduction. The older build ignored the change in release time. The new build responds within 32 samples of the earlier release at 48 kHz.
 
 Passed 615 optimised modular checks, 601 ASan/UBSan modular checks, the core, graph, timing, importer and renderer suites, and native factory-preset checks. Logs are in `build/logs/aether-043-qualification.log` and `build/logs/aether-043-native.log`. Keep both a sustained-pitch measurement and a two-track playback check when changing how the rack selects a held note.
+
+## 29 November 2026 — Musical Aether patches (request 171)
+
+The first two examples repeated a modal bow-and-mallet setup. Yan found neither musically usable. The three new library patches each have a different performance role, a composed eight-bar chain and a front panel for that role. A first render exposed a 16 dB difference in average level between the pad and lead. Adjusted the gains, gave the pad separate layer faders and checked the renders again. For future examples, check the actual pitch-bend cable on tied notes, the balance of layered parts, and the effect of removing each defining route. The [patch notes and WAVs](../research/modules/AETHER.md#musical-patches-request-171) accompany the files in the user's preset library.
+
+## 29 November 2026 — Module, patch and routing variations (request 172)
+
+The Randomise panel shares its inclusive Min/Max count between a subset of existing modules and the length of an inserted chain. Individual controls move relative to their saved settings. Whole-patch rolls visit active sound modules and modulators. Curated controls take priority, and Spectral destinations use the engine's active-parameter check. Per-module rolls are also available from the card menu.
+
+Settings rolls use the same live controls as knob edits. Structural rolls use the movement-edit graph swap to carry sequencer state and sounding processors forward. The Spectral loader finishes asynchronously, so undo history is recorded after it publishes the new graph. The native checks cover the panel actions, exact document recall, mono and stereo chains at each offered length, and the asynchronous Spectral roll and restore.
+
+The installed 0.0.44 executable matched the signed candidate. Re-rendering each of the three user-library patches produced the same stereo samples as its linked audition. The release passed 615 ordinary and 601 ASan/UBSan modular checks and the native app checks. The [independent musical roadmap review](MUSICAL_ROADMAP_20261129.md) records request 173 and its proposed listening tests.

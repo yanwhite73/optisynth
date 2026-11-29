@@ -8,6 +8,14 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.44 — Randomise
+
+**Randomise** beside **Save** opens the controls in both Panel and Modular views. Choose a module, vary the whole patch, or vary a subset of its active modules. **Min** and **Max** set the number of modules for a selection and the length of a new chain, from one to eight. Set the same value in both fields for an exact count.
+
+The routing buttons add a modulation assignment, connect a spare audio input, or insert processors into a sounding audio path. Stereo paths get stereo effects. Mono paths get filters or a modal resonator. Each roll reports what changed. **Undo last roll** restores the previous settings and wiring while the roll is still the latest edit. **Save** keeps a variation as a regular editable preset. Whole-patch and subset rolls preserve the sequencer patterns and tempo.
+
+Search **Aether** in the user library for three eight-bar arrangements. **Latchwire** is a plucked tape ostinato, **Estuary Choir** a two-part pad, and **Last Light** an Ominous FM lead. Each opens with its own sequence and front panel. [Patches and audition notes](../research/modules/AETHER.md#musical-patches-request-171)
+
 ## 0.0.43 — Aether returns to the held note
 
 When two sequencer tracks feed Aether, releasing the newer note returns the resonator to the pitch of the note still held. The bow continues through the change and the mallet strikes only on a new attack. Verified with a two-track render from the installed standalone. The factory browser contains **Aether / Bow and mallet** for keyboard and **Aether / Bowed resonance** for the sequencer.
