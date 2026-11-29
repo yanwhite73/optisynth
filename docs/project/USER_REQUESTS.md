@@ -1704,3 +1704,11 @@ also lets have proper UI with a browse presets, settings icons and auto close pr
 ```
 
 Sent to Claude during request 180. Claude delivered 0.0.47 first, then started on the header and browser.
+
+## 185 — Rolls leave the patch silent
+
+```text
+random isnt working. I roll and get no sound.
+```
+
+Reported on 0.0.49. Yan's saved roll settings: Amount 83%, Controls 12–16, Modules 3–8, Model change 46%. Claude first measures roll outcomes with these settings, then fixes the cause.
