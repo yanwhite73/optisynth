@@ -17,7 +17,7 @@ WORKSPACE = Path(__file__).resolve().parents[2]
 DIRECTORIES = (
     'optisynth/src', 'optisynth/tests', 'optisynth/tools', 'optisynth/docs',
     'optisynth/plugin/Source', 'optisynth/reference', 'optisynth/third_party/mutable',
-    'optisynth/patches',
+    'optisynth/patches', 'optisynth/third_party/4ms',
 )
 FILES = (
     'optisynth/README.md', 'optisynth/Makefile', 'optisynth/.gitignore', 'optisynth/AGENTS.md', 'optisynth/design-qa.md',
@@ -25,9 +25,9 @@ FILES = (
     'optisynth/plugin/Tests/StressTest.cpp', 'optisynth/plugin/Tests/PresetExport.h',
     'optisynth/app/Artwork/Optisynth.icns', 'optisynth/tools/render_app_icon.swift',
     'optisynth/app/Main.cpp', 'optisynth/app/OptisynthApp.jucer',
-    'optisynth/third_party/mutable/LICENSE-stmlib',
+    'optisynth/third_party/mutable/LICENSE-stmlib', 'optisynth/third_party/4ms/dld/LICENSE',
 )
-SUFFIXES = {'.h', '.cpp', '.cc', '.py', '.sh', '.md', '.json', '.optisynth', '.png'}
+SUFFIXES = {'.h', '.cpp', '.cc', '.py', '.sh', '.md', '.json', '.optisynth', '.png', '.inc'}
 
 
 def digest(data):

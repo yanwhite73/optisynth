@@ -8,6 +8,12 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.46 — Memory loom and Twin loops
+
+**Memory loom / Passing thread** plays an eight-step plucked figure. Press **Play seq**, listen for a pitch change as the loop turns and use **Catch pitch** to keep the pass you like. **Change one** revises one decision in either lane. **Roll seq → Keep mode** draws a different take within the current scale and length. **Total random** also changes the seed, division, scale and length. Memory loom is an original design inspired by the independent timing and pitch memories in Marbles. [Playing and capture guide](../architecture/MEMORY_LOOM.md)
+
+**Twin loops / Shuttle glass** feeds a glassy plucked line into two clocked delays. Leave A answering the live phrase while you hold and reverse B. The module runs the 4ms DLD v5 looping engine in software. Presets recall its settings; recorded loop audio lives in the running instance. The earlier Dual looping delay remains available in patches made with it. [Firmware coverage and playing guide](../research/modules/TWIN_LOOPS.md)
+
 ## 0.0.45 — Sequencer rolls, chord arp and mixer meters
 
 **Roll seq** sits beside the transport in Panel and Modular views. In a patch with multiple sequencers, choose the one you want to change. **Keep mode** varies the played material within its current settings. Pattern and Performance draw from the pitches already in the phrase. **Total random** also draws a new clock division and model-specific choices such as traversal, scale or arp order. Both keep the module and its cables, respect protected steps and leave transport running. Performance rolls its populated banks, including later sections of a chain. **Undo last roll** restores the previous score, and **Save** keeps a roll as a regular patch.
