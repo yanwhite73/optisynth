@@ -1674,3 +1674,17 @@ The Randomise panel shares its inclusive Min/Max count between a subset of exist
 Settings rolls use the same live controls as knob edits. Structural rolls use the movement-edit graph swap to carry sequencer state and sounding processors forward. The Spectral loader finishes asynchronously, so undo history is recorded after it publishes the new graph. The native checks cover the panel actions, exact document recall, mono and stereo chains at each offered length, and the asynchronous Spectral roll and restore.
 
 The installed 0.0.44 executable matched the signed candidate. Re-rendering each of the three user-library patches produced the same stereo samples as its linked audition. The release passed 615 ordinary and 601 ASan/UBSan modular checks and the native app checks. The [independent musical roadmap review](MUSICAL_ROADMAP_20261129.md) records request 173 and its proposed listening tests.
+
+### 29 November — Clock studies, chord capture, sequencer rolls and metering (174–177)
+
+The arp reads the timed note event stream, including source and note identities. A scalar last-note input loses the chord. The audio thread retains the last sixteen completed clock decisions and their gate durations. Capture copies them into an independent Performance preset. Sequence rolls edit the existing runtime controls or publish immutable Performance banks. The score, its cabling and transport can therefore be tested independently. Each mixer's audio callback measures the maximum absolute sample per output channel. The UI reads those peaks once for both the rack and focus displays; full-scale flags survive a quiet block.
+
+Offline 48 kHz stereo comparisons from the saved files, in linear full-scale units:
+
+| Study | Peak | RMS | RMS difference when changing one control |
+|---|---:|---:|---:|
+| Seven over Eight | .4414 | .0705 | .0199 with echo return muted |
+| The Answering Room | .5572 | .0707 | .0288 with echo return muted |
+| Turning Chords | .2592 | .0298 | .0353 changing arp advance from every step to on hit |
+
+The native Fit regression exposed the vertical cost of a separate meter row on a small rack. Place the strip beside the two gains and exercise the original six-module fixture. The direct meter test must prepare modules at their supported 48 kHz, 24-frame quantum. The arp traversal test must keep the simulated transport revision steady until a real seek. These checks distinguish render, display and test-fixture errors.

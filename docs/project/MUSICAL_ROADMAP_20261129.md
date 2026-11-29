@@ -32,3 +32,8 @@ Performance already handles arranged pattern banks, Probability offers weighted 
 Concentrate the next drum work on frame drum and pakhawaj. For stopped frame strokes the model’s soft and hard peaks measured 95 and 88 Hz against recorded peaks of 135 and 139 Hz. The medium pakhawaj bass decayed about 50 ms early. Compare open, stopped, rim, bass and ghost strokes across force and contact position using held-out recordings. Audition synthesis alone and the hybrid with a locally mapped contact sample at matched level. [Measurements and remaining discrepancies](../research/modules/HAND_DRUM_ACOUSTICS.md)
 
 For agent-assisted composition in Ableton, the platform milestone is a modular Optisynth VST3 with stable macro identities and a way for Opti to discover useful destinations in the saved patch. Test automation recall across preset changes and measure callback load with released voices, delay tails and live modulation still sounding. Publish the active graph, voice count and buffer size alongside the measurements. [Current host status](STATUS.md) · [Active graph architecture](../architecture/ARCHITECTURE.md)
+
+
+## Build progress, 29 November
+
+0.0.45 adds the two listening studies above, the chord arp and its capture, and **Turning Chords** to exercise the note input from a Performance score. The metered mixers and transport's dedicated sequencer roll are part of this milestone. The firmware delay and memory sequencer have separate implementation branches. [Controls and preset guide](STATUS.md)

@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "PatchIO.h"
 #include "VariationPanel.h"
+#include "SequenceRoll.h"
 #include "SampleLoader.h"
 #include "ModulationEditor.h"
 #include "SynthPanel.h"
@@ -35,7 +36,7 @@ public:
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
         for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&addChoice,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,
-            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
+            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
         addChildComponent(flow);
         addAndMakeVisible(flowButton);flowButton.setClickingTogglesState(true);
         flowButton.setColour(TextButton::buttonOnColourId,teal);
@@ -81,6 +82,8 @@ public:
         panelViewButton.onClick=[this]{setView("panel",true);};modularViewButton.onClick=[this]{setView("modular",true);};
         panelViewButton.setTooltip("Synth panel: the patch's playing controls on one front panel");modularViewButton.setTooltip("Modular rack: every module, socket and route");
         variationButton.setTooltip("Vary a module, a patch, or its connections");
+        seqRollButton.setTooltip("Roll a sequencer pattern, keep its mode or choose a new one");
+        seqRollButton.onClick=[this]{showSequenceRoll();};
         variationButton.onClick=[this]{showVariations(selected);};
         viewMenu.onClick=[this]{showViewMenu();};viewMenu.setTooltip("Which view opens when a patch loads");
         synthPanel.openMovement=[this](const std::string& node,const std::string& key){showMovement(MovementView::panel,{node,key});};
@@ -182,7 +185,7 @@ public:
         // Transport and status.
         const int y2=64;flowButton.setBounds(24,74,120,26);
         cablesButton.setVisible(modular&&!focused);cablesButton.setBounds(150,74,73,26);
-        play.setBounds(230,y2,86,32);restart.setBounds(322,y2,75,32);tempo.setBounds(405,y2+1,206,30);position.setBounds(619,y2,170,32);
+        play.setBounds(230,y2,86,32);restart.setBounds(322,y2,75,32);tempo.setBounds(405,y2+1,206,30);position.setBounds(707,y2,90,32);seqRollButton.setBounds(617,y2,85,32);
         status.setBounds(797,y2-6,std::max(100,w-797-24),44);
         // Rack tools (modular view only).
         const int y3=110;
@@ -1352,7 +1355,7 @@ public:
         require(parseTags(" Warm, Berlin School ,poly_mod,warm,, ")==std::vector<std::string>{"warm","berlin-school","poly-mod"},"Tag normalisation and de-duplication");
         auto filterCount=[&](PresetFilter f){browser.filter=std::move(f);browser.applyFilter();return browser.visibleCount();};
         {PresetFilter f;f.category="Pad";require(filterCount(f)==5,"Pad category");}
-        {PresetFilter f;f.category="Ostinato";require(filterCount(f)==1&&browser.visibleEntry(0).starter==24,"Ostinato category");}
+        {PresetFilter f;f.category="Ostinato";require(filterCount(f)==2&&((browser.visibleEntry(0).starter==24&&browser.visibleEntry(1).starter==49)||(browser.visibleEntry(0).starter==49&&browser.visibleEntry(1).starter==24)),"Ostinato category");}
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
         {PresetFilter f;f.tags={"analog","ambient"};require(filterCount(f)==2,"Tags combine with AND");}
         {PresetFilter f;f.search="prophet";require(filterCount(f)==1&&browser.visibleEntry(0).starter==16,"Search by name");}
@@ -1454,6 +1457,7 @@ public:
         // Fit: the largest density that shows everything; when nothing does (12 modules, readable text), the most compact.
         fitDensity();require(hardware.knob==32,"Fit falls back to Compact when the whole rack cannot be shown");
         {const auto saved=document;require(commit(RackDocument{rackPreset(3),.25f,{}},"source"),"Six-module rack for Fit");fitDensity();
+         std::fprintf(stderr,"Rack fit: width %d/%d, height %d/%d, knob %d\n",hardware.getWidth(),rackView.getWidth(),hardware.getHeight(),rackView.getHeight()-rackView.getScrollBarThickness(),hardware.knob);
          require(hardware.getWidth()<=rackView.getWidth()&&hardware.getHeight()<=rackView.getHeight()-rackView.getScrollBarThickness()&&hardware.knob>32,"Fit shows a six-module rack whole at a roomier density");
          capture("rack-fit.png");require(commit(saved,"filter"),"Back to the OB rack");}
         setDensity(60);capture("rack-large.png");
@@ -1501,6 +1505,58 @@ public:
         require(synthPanel.launcherCount()==1,"The kept sequencer appears on the curated panel");
         browser.setKeepSequence(false);
         require(directory.getChildFile("panel-browser-check.txt").replaceWithText("PASS: "+String(int(factoryPresets().size()))+"-entry factory catalogue with categories/tags; curated pad panels resolve; category, tag (AND), word search and favourites filters; favourites persist; previous/next wrap through the filtered list; pad presets open in their saved panel view; panel <-> rack card <-> DSP handle synchronisation; automatic panel and sequencer launcher; view preference overrides; save to library, overwrite guard, in-place metadata edit with identical audio, version 5 listing/upgrade, unreadable files skipped; version 6 round trip, version 5 compatibility, strict panel references, pruning on module replacement; density (fixed text, equal row heights, compact/fit/large), hand-made rows saved and pruned, scroll-into-view, pinch steps, saved density; header arrows, arrow keys, browser down/Return, arrows outside the filter; Presets/User listed; keyboard plays a sequencer-driven pad; native captures. Settings and library inside the snapshot folder. No audio device opened.\n"),"Write panel/browser receipt");
+        {
+            require(loadFactory(49),"Held wire keyboard arp loads");
+            setView("modular",true);focusMode.setToggleState(false,dontSendNotification);
+            auto* card=hardware.find("arp");require(card && card->saveArp.isVisible(),"Arp capture control on playing card");
+            setSize(1120,800);resized();capture("chord-arp-minimum.png");
+            setSize(1440,940);resized();capture("chord-arp.png");
+            player.restart();player.tempo=120;player.playing=true;
+            for(int pitch:{57,60,64})player.noteEvent(pitch,.75f,true);
+            float peak=0;
+            for(int at=0;at<108000;at+=120){
+                float l[120],r[120];player.render(l,r,120);
+                for(float x:l)peak=std::max(peak,std::abs(x));
+            }
+            require(peak>.005f,"Live keyboard chord sounds through standalone arp");
+            const auto file=saveArpTake("arp");require(file.existsAsFile(),"Captured performance written to user library");
+            require(document.graph.nodes.front().type=="seq.chord_arp" && player.playing,"Capture leaves original playing");
+            player.releaseAll();player.playing=false;
+            require(loadUserFile(file),"Captured arp preset reopens");
+            auto saved=document.graph.nodes.front().performance;
+            require(saved && saved->tracks[0].patterns[0].last==15,"Recalled Performance pattern holds sixteen steps");
+            std::set<int> pitches;int rests=0;
+            for(int i=0;i<16;++i){const auto& s=saved->tracks[0].patterns[0].steps[size_t(i)];if(s.on)pitches.insert(s.pitch);else ++rests;}
+            require(pitches.size()>2 && rests>0,"Export uses polyphonic keyboard input and preserves rests");
+            require(directory.getChildFile("chord-arp-check.txt").replaceWithText("PASS: playable keyboard chord, capture, stored rests and pitches, recall in Performance, normal and minimum layouts.\n"),"Arp receipt");
+        }
+        {
+            Random fixed(2007);
+            for(auto model:{"seq.pattern","seq.euclidean","seq.stage","seq.performance","seq.orbit","seq.probability","seq.chord_arp"}){
+                NodeSpec initial{"seq",model,{}};
+                auto kept=rollSequence(initial,false,fixed),total=rollSequence(initial,true,fixed);
+                require(kept.type==initial.type && total.type==initial.type,"Roll keeps typed output ports");
+                require(kept.performance||!kept.parameters.empty(),"Keep mode generates sequence");
+                require(total.performance||!total.parameters.empty(),"Total generates sequence");
+            }
+            auto d=starterDocument(13,.35f);require(commit(d,"sequence"),"Performance roll preset");drain();
+            auto h=handles.at("sequence");auto dataBefore=document.graph.nodes.front().performance;
+            auto base=dataBefore?*dataBefore:defaultPerformance();
+            player.playing=true;rollCurrentSequence("sequence",false);
+            const auto rolled=document.graph.nodes.front().performance;
+            require(rolled && !(*rolled==base) && rolled->tracks[0].patterns[0].traversal==base.tracks[0].patterns[0].traversal,"Playing Performance keep mode edits its score");
+            require(h==handles.at("sequence")&&player.playing,"Sequencer roll retains the playing instance");
+            undoRoll();require(document.graph.nodes.front().performance==dataBefore,"Undo restores stored score");player.playing=false;
+            d=starterDocument(49,.35f);d.graph.nodes.emplace_back("meter","utility.stereo_mix",std::vector<std::pair<std::string,float>>{});
+            d.graph.connections.push_back({d.graph.outputs.front(),{"meter","a"}});d.graph.outputs={{"meter","out"}};
+            require(commit(d,"meter"),"Metered output");drain();auto* card=hardware.find("meter");
+            auto& m=handles.at("meter")->meters;m[0]=1.25f;m[1]=.4f;m[2]=1;
+            tickMixerMeters();require(card->mixMeter.clear.isEnabled()&&editor.mixMeter.clear.isEnabled(),"Clip visible in rack and focus");
+            auto png=directory.getChildFile("mixer-clip.png").createOutputStream();
+            require(png && PNGImageFormat().writeImageToStream(card->mixMeter.createComponentSnapshot(card->mixMeter.getLocalBounds()),*png),"Mixer meter snapshot");
+            card->mixMeter.clear.onClick();tickMixerMeters();require(!editor.mixMeter.clear.isEnabled(),"Clip reset synchronized");
+            require(directory.getChildFile("roll-meter-check.txt").replaceWithText("PASS: seven sequencer models, live Performance score and undo, rack and focus meters and clear.\n"),"Roll/meter receipt");
+        }
         require(directory.getChildFile("ui-check.txt").replaceWithText("PASS: independent controls; rack/focus synchronization; JSON/audio recall; invalid-edit preservation; dormant add/remove; typed routing and cycle rejection; contextual replacement; 26 panel layouts; legacy rack import; background sample and Spectral loading/recall/cancellation; contextual sequencer editing and transport. No audio device opened.\n"),"Write UI receipt");
     }
 private:
@@ -1578,6 +1634,39 @@ private:
         const auto policy=prefs.text("viewPolicy","patch");
         setView(policy=="panel"||policy=="modular"?policy.toStdString():document.view,false);
     }
+    TextButton seqRollButton{"Roll seq"};
+    void showSequenceRoll(){
+        PopupMenu menu;
+        std::vector<std::string> ids;
+        for(const auto& n:document.graph.nodes)if(n.type.rfind("seq.",0)==0)ids.push_back(n.id);
+        if(ids.empty())menu.addItem(1,"This patch has no sequencer",false);
+        for(int i=0;i<int(ids.size());++i){
+            PopupMenu sub;
+            auto& m=ids.size()==1?menu:sub;
+            m.addItem(2*i+1,"Keep mode");m.addItem(2*i+2,"Total random");
+            if(ids.size()>1)menu.addSubMenu(String(ids[i])+" / "+panel(modelOf(ids[i])).name,sub);
+        }
+        menu.addSeparator();menu.addItem(2*int(ids.size())+3,"Undo last roll",bool(rollUndo));
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&seqRollButton),[safe=SafePointer<RackSynth>(this),ids](int action){
+            if(!safe||!action)return;
+            if(action==2*int(ids.size())+3){safe->undoRoll();return;}
+            if(size_t((action-1)/2)<ids.size())safe->rollCurrentSequence(ids[(action-1)/2],action%2==0);
+        });
+    }
+    void rollCurrentSequence(const std::string& id,bool total){
+        if(loading){message("Wait for the preset to finish loading");return;}
+        auto next=document;
+        try{
+            for(auto& n:next.graph.nodes)if(n.id==id){
+                n=rollSequence(n,total,Random::getSystemRandom());
+                auto before=document;const bool dirty=presetDirty;
+                applyRollValues(next);
+                rollUndo=RollUndo{std::move(before),document,false,dirty};
+                if(variations)variations->setUndoEnabled(true);
+                message(String(id)+(total?" / Total random":" / Keep mode"));return;
+            }
+        }catch(const std::exception& e){message(e.what(),true);}
+    }
     TextButton variationButton{"Randomise"};
     Component::SafePointer<VariationPanel> variations;
     struct RollUndo {RackDocument before,after; bool structural,dirty;};
@@ -1591,7 +1680,23 @@ private:
         for(size_t i=0;i<target.graph.nodes.size();++i){
             const auto& desired=target.graph.nodes[i];
             auto& current=document.graph.nodes[i];
+            if(current.performance!=desired.performance){
+                current.performance=desired.performance;
+                const auto& data=current.performance?*current.performance:defaultPerformance();
+                auto h=handles.find(current.id);
+                if(h!=handles.end()&&h->second&&h->second->performance)h->second->performance->publish(data);
+                if(auto* card=hardware.find(current.id);card&&card->performance)card->performance->setData(data);
+                if(editor.instance==current.id&&editor.performance)editor.performance->setData(data);
+                presetDirty=true;updatePresetDisplay();
+            }
             if(current.parameters==desired.parameters)continue;
+            auto h=handles.find(current.id);
+            const auto batch=current.type.rfind("seq.",0)==0 && h!=handles.end()?h->second:nullptr;
+            struct Batch {
+                std::shared_ptr<Controls> h;
+                explicit Batch(std::shared_ptr<Controls> c):h(std::move(c)){if(h)h->editRevision.fetch_add(1);}
+                ~Batch(){if(h)h->editRevision.fetch_add(1);}
+            } edit(batch);
             for(const auto& p:panel(desired.type).parameters){
                 auto value=[&](const NodeSpec& n){for(const auto& item:n.parameters)if(item.first==p.id)return item.second;return p.initial;};
                 const auto next=value(desired);
@@ -1996,7 +2101,42 @@ private:
             safe->chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[safe,id](const FileChooser& c){if(safe&&c.getResult()!=File())safe->loadSpectral(id,c.getResult());});
         };
     }
+    File saveArpTake(const std::string& id){
+        try{
+            const auto it=handles.find(id);ArpTake take;
+            if(it==handles.end()||!it->second||!it->second->arp||!it->second->arp->read(take)){
+                message("Play seq and hold a chord for at least one full step");return {};
+            }
+            auto next=document;
+            auto banks=std::make_shared<PerformanceData>();
+            for(auto& track:banks->tracks)for(auto& pattern:track.patterns)for(auto& step:pattern.steps)step.on=false;
+            banks->tracks[0].name="Captured arp";
+            auto& pattern=banks->tracks[0].patterns[0];
+            pattern.last=take.length-1;pattern.division=take.division;pattern.scale=0;
+            for(int i=0;i<take.length;++i){auto& step=pattern.steps[size_t(i)];const auto& note=take.steps[size_t(i)];
+                step.on=note.velocity>0;step.pitch=note.pitch;step.velocity=std::max(.01f,note.velocity);step.gate=note.gate;}
+            for(auto& n:next.graph.nodes)if(n.id==id)n=NodeSpec{id,"seq.performance",{},banks};
+            auto& wires=next.graph.connections;
+            wires.erase(std::remove_if(wires.begin(),wires.end(),[&](const auto& c){return c.destination.node==id;}),wires.end());
+            for(auto& c:wires)if(c.source.node==id)c.source.port="t1_notes";
+            auto& mods=next.graph.modulations;
+            mods.erase(std::remove_if(mods.begin(),mods.end(),[&](const auto& m){return m.destination.node==id;}),mods.end());
+            // Controls of the old arp and similarly named controls of Performance have different meanings.
+            for(auto& section:next.panel.sections){auto& controls=section.controls;
+                controls.erase(std::remove_if(controls.begin(),controls.end(),[&](const auto& c){return c.node==id;}),controls.end());}
+            prunePanel(next);
+            next.info.name=(document.info.name.empty()?std::string("Chord arp"):document.info.name)+" - take";
+            next.info.description="Captured chord arpeggio. Press Play seq and edit track one in the Performance sequencer.";
+            next.view="modular";
+            const auto file=presetFileFor(browser.userFolder(),next.info.name).getNonexistentSibling();
+            next.info.name=file.getFileNameWithoutExtension().toStdString();
+            const auto json=rackJSON(next);
+            if(JSON::toString(json).getNumBytesAsUTF8()>2*1024*1024)throw std::runtime_error("Captured patch exceeds the preset browser size limit");
+            writePresetFile(file,json);browser.rescan();message("Saved "+file.getFileNameWithoutExtension()+" in User library");return file;
+        }catch(const std::exception& e){message(e.what(),true);return {};}
+    }
     void bindSequencePanel(ModulePanel& panel){
+        if(panel.current=="seq.chord_arp")panel.saveArp.onClick=[this,id=panel.instance]{saveArpTake(id);};
         const auto playAction=[this]{if(!running)toggleAudio();if(running){player.playing.store(!player.playing.load());updateTransport();}};
         if(panel.referenceSequence){auto* view=panel.referenceSequence.get();view->getTempo=[this]{return double(document.tempo);};view->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;}
         if(panel.sequence){panel.sequence->getTempo=[this]{return double(document.tempo);};panel.sequence->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};panel.sequence->onPlay=playAction;panel.sequence->onRestart=[this]{player.restart();};}
@@ -2271,9 +2411,24 @@ private:
         else if(m.isSustainPedalOff()){sustain=false;for(int k:sustained)keys.noteOff(1,k,0);sustained.clear();}
         else {sustained.clear();keys.allNotesOff(1);}
     }
+    double lastMeterMs=0;
+    void tickMixerMeters(){
+        const double now=Time::getMillisecondCounterHiRes();
+        const float fall=float(std::exp(-.002303*(now-lastMeterMs))); // 20 dB/s
+        lastMeterMs=now;
+        for(auto& card:hardware.modules){
+            if(!card->isMeteredMix())continue;
+            auto it=handles.find(card->instance);if(it==handles.end()||!it->second)continue;
+            auto& m=it->second->meters;
+            const float l=m[0].exchange(0,std::memory_order_relaxed),r=m[1].exchange(0,std::memory_order_relaxed);
+            const bool clipL=m[2].load()>0,clipR=m[3].load()>0;
+            card->mixMeter.display(l,r,clipL,clipR,fall);
+            if(editor.instance==card->instance)editor.mixMeter.display(l,r,clipL,clipR,fall);
+        }
+    }
     void timerCallback() override {
         player.collect();collectSamples();
-        if((++movementFrame&1)==0)tickMovement();
+        if((++movementFrame&1)==0){tickMovement();tickMixerMeters();}
         if(openReferenceWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->referenceSequence){card->referenceSequence->openEditor();openReferenceWhenReady=false;}}
         if(openPatternWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->sequence){card->sequence->openPerformanceEditor();openPatternWhenReady=false;}}
         if(openPerformanceWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->performance){card->performance->openEditor();openPerformanceWhenReady=false;}}

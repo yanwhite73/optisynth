@@ -92,6 +92,7 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {21,1795378702,{"Reed squelch","Bass","Two struck optical gates blend a resonant saw and a short sub. Play short notes with varying velocity.",{"low-pass-gate","squelch","pluck"}},"panel"},
         {22,1795378702,{"Glass loops","Percussion","Struck modal glass into independent clocked echoes. Hold one side and play over it.",{"modal","looping-delay","glass"}},"panel"},
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"low-pass-gate","polyphonic","swell"}},"panel"},
+        {49,1795965000,{"Chord arp / Held wire","Ostinato","Press Play seq, then hold a chord. Latch keeps it sounding until the next chord. Save played steps on the arp card captures the phrase as an editable preset.",{"arpeggiator","held-chord","string","capture"}},"modular"},
         {48,1795953141,{"Weft / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"macro-oscillator","sequence","generative","low-pass-gate"}},"panel"},
         {47,1795953140,{"Weft / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"macro-oscillator","fm","low-pass-gate","generative"}},"panel"},
         {46,1795953629,{"Aether / Bowed resonance","Texture","A slow, wandering line bowed on a modal body, with a soft mallet at each onset and the module's own reverb. Bow, Geometry and Position drift slowly; try Contour, Space and the Resonator choice.",{"elements","modal","bowed","sequence","generative"}},"panel"},
@@ -433,6 +434,13 @@ inline RackDocument aetherBowedResonance(float gain) {
     return d;
 }
 inline RackDocument starterDocument(int which,float gain) {
+    if(which==49){
+        RackDocument d;d.gain=.84f;d.tempo=98;
+        d.graph.nodes={{"arp","seq.chord_arp",{{"length",7},{"hits",5},{"octaves",2},{"gate",.48f},{"latch",1}}},
+            aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.73f},{"mallet",.27f},{"brightness",.57f},{"damping",.53f},{"space",.64f}})};
+        d.graph.connections={{{"arp","notes"},{"aether","notes"}}};d.graph.outputs={{"aether","out"}};
+        return d;
+    }
     if(which==45)return aetherBowAndMallet(gain);
     if(which==46)return aetherBowedResonance(gain);
     if(which==47)return weftStruckFm(gain);

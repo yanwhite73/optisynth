@@ -10,6 +10,7 @@
 #include <map>
 
 namespace optisynth {
+class ArpCapture;
 class PerformanceExchange;
 struct ReferenceSequenceState;
 class VoiceMixer;
@@ -45,6 +46,7 @@ struct Controls {
     std::atomic<bool> stepFired{false};
     // UI batches publish an even revision; audio retains the last complete edit.
     std::atomic<uint64_t> editRevision{0};
+    std::shared_ptr<ArpCapture> arp;
     std::shared_ptr<PerformanceExchange> performance;
     std::shared_ptr<ReferenceSequenceState> referenceSequence;
 };
@@ -62,6 +64,7 @@ struct AudioBlock {
     const ClockFrame* clock = nullptr;
     NoteEventBlock* events = nullptr;
     NoteEventBlock* const* eventOutputs = nullptr; // indexed by resolved output port
+    const NoteEventBlock* incomingNotes=nullptr;
 };
 class AudioModule : public PreparedModule {
 public:
@@ -123,6 +126,7 @@ private:
         std::vector<NoteEventBlock> additionalEvents;
         std::vector<NoteEventBlock*> eventOutputs;
         const NoteEventBlock* noteInput=nullptr;
+        bool receivesChord=false;
         HeldNotes held;
         Note routedNote;
         std::vector<const float*> sliceIn,sliceRight;
@@ -133,7 +137,7 @@ private:
     void prepareBuffers(NodeBuffers&, AudioModule*, const ModuleType&, const std::string& type);
     NodeBuffers& instance(int node,int voice) noexcept { return voice==0?nodes_[size_t(node)]:voiceCopies_[size_t(node)][size_t(voice-1)]; }
     void computeParameters(NodeBuffers&, int sampleOffset = 0) noexcept;
-    void processNode(NodeBuffers&,int frames,const ClockFrame*,const Note&) noexcept;
+    void processNode(NodeBuffers&,int frames,const ClockFrame*,const Note&,const NoteEventBlock*) noexcept;
     void processVoice(NodeBuffers&,int frames,const ClockFrame*,int voice) noexcept;
     // keyboard: live keys merged with a sequencer-driven note input (voice mixer "Keyboard: Plays too").
     void allocate(const NoteEventBlock*,const NoteEventBlock* keyboard,int frames,int voices,const Note& performance) noexcept;

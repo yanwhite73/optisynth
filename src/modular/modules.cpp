@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "hand_drum.h"
 #include "sequencer.h"
+#include "chord_arp.h"
 #include "analog.h"
 #include "performance.h"
 #include "reference_sequencers.h"
@@ -101,6 +102,7 @@ const std::vector<Panel>& panels() {
             hand.parameters.push_back({"skin","Recorded skin","",0,1,.78f});
             p.push_back(std::move(hand));
         }
+        p.push_back(chordArpPanel());
         for(auto& sequencer:sequencerPanels())p.push_back(std::move(sequencer));
         for(auto& analog:analogPanels())p.push_back(std::move(analog));
         return p;
@@ -394,6 +396,17 @@ private:
     std::unique_ptr<partials::Effect> fx;
     std::array<float,quantum> right{};
 };
+// Keep the largest absolute sample between UI polls, including a single clipped transient.
+void meterMix(Controls& c,const float* left,const float* right,int frames) noexcept {
+    for(int ch=0;ch<(right?2:1);++ch){
+        const auto* signal=ch?right:left;float peak=0;
+        for(int i=0;i<frames;++i)peak=std::max(peak,std::abs(signal[i]));
+        if(peak>=1.f)c.meters[size_t(ch+2)].store(1,std::memory_order_relaxed);
+        auto& value=c.meters[size_t(ch)];
+        float prev=value.load(std::memory_order_relaxed);
+        while(peak>prev&&!value.compare_exchange_weak(prev,peak,std::memory_order_relaxed)){}
+    }
+}
 class Utility final : public Module {
 public:
     Utility(const NodeSpec& n,int kind):Module(n),kind_(kind){}
@@ -401,6 +414,7 @@ public:
         update(b);
         for (int i=0;i<b.frames;++i) b.outputs[0][i]=kind_==0?b.inputs[0][i]:
             kind_==1?b.inputs[0][i]*b.inputs[1][i]:b.inputs[0][i]*values[0]+b.inputs[1][i]*values[1];
+        if(kind_==2)meterMix(*controls,b.outputs[0],nullptr,b.frames);
     }
 private: int kind_;
 };
@@ -414,6 +428,7 @@ public:
             else if(kind_==1){b.outputs[0][i]=b.inputs[0][i];b.outputsRight[0][i]=b.inputs[1][i];}
             else{b.outputs[0][i]=values[0]*b.inputs[0][i]+values[1]*b.inputs[1][i];b.outputsRight[0][i]=values[0]*b.inputsRight[0][i]+values[1]*b.inputsRight[1][i];}
         }
+        if(kind_==2)meterMix(*controls,b.outputs[0],b.outputsRight[0],b.frames);
     }
 private:int kind_;
 };
@@ -464,6 +479,7 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
         if(isAnalog(id))analogPorts(id,type);
         if(id=="osc.variable"||id=="osc.sine")type.inputs.push_back({"bend",SignalType::Control,false});
         if(p.family=="source"||p.family=="envelope"||p.family=="engine"||p.family=="resonator"||id=="mod.lfo")type.inputs.push_back({"notes",SignalType::Event,false});
+        if(id=="seq.chord_arp"){type.inputs={{"chord",SignalType::Event}};type.outputs={{"notes",SignalType::Event}};}
         if(isSequencer(id))type.outputs={{"notes",SignalType::Event}};
         if(id=="seq.pattern"){type.outputs.push_back({"cv1",SignalType::Control});type.outputs.push_back({"cv2",SignalType::Control});}
         if(id=="seq.performance"){type.outputs.clear();for(int t=1;t<=4;++t){const auto prefix="t"+std::to_string(t)+"_";type.outputs.push_back({prefix+"notes",SignalType::Event});for(const char* name:{"gate","bend","cv"})type.outputs.push_back({prefix+name,SignalType::Control});}type.outputs.push_back({"all_notes",SignalType::Event});}
@@ -471,6 +487,7 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
         type.create=[id,assets=(id=="sample.player"||handdrum::isHandDrum(id))?samples:SampleBank{},engines=id=="spectral.engine"?spectral:SpectralBank{}](const NodeSpec& n,const PrepareContext& c)->std::unique_ptr<PreparedModule> {
             if(c.sampleRate!=48000 || c.maximumBlock>quantum) throw std::invalid_argument("Module requires 48 kHz / <=24 frame blocks");
             if(isAnalog(id))return makeAnalog(n,c);
+            if(id=="seq.chord_arp")return std::make_unique<ChordArp>(n);
             if(isSequencer(id))return makeSequencer(n);
             if(isReferenceSequencer(id))return makeReferenceSequencer(n);
             if(id=="seq.performance")return makePerformance(n);

@@ -1,5 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
+#include "../src/modular/chord_arp.h"
+#include "MixerReadout.h"
 #include "../src/modular/player.h"
 #include "../src/modular/granular_tape.h"
 #include "../src/modular/physical_resonator.h"
@@ -551,6 +553,7 @@ inline std::vector<std::vector<std::string>> controlRows(const std::string& type
         {"analog.filter",{{"cutoff_hz","resonance","env_octaves","key_track"},{"mode","drive","fm_depth","quality"},{"band","poles","pole_mix"}}},
         {"analog.env",{{"attack","decay","sustain"},{"release","velocity"}}},
         {"voice.mix",{{"voices","unison","detune"},{"glide","spread","level"},{"tuning","root","steal","keyboard"}}},
+        {"seq.chord_arp",{{"order","octaves","latch"},{"division","gate","advance"},{"length","hits","rotation"}}},
         {"spectral.adsr",{{"attack","decay"},{"sustain","release"}}},
         {"spectral.ahdsfr",{{"attack","hold","decay"},{"sustain","release","fade"},{"attack_curve","decay_curve","release_curve"}}},
                                 {"mod.lfo",{{"rate","depth"},{"wave","retrigger"}}},
@@ -568,6 +571,9 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     std::unique_ptr<optiui::SequencerEditor> sequence;
     std::unique_ptr<optiui::PerformanceLauncher> performance;
     std::unique_ptr<optiui::ReferenceSequenceLauncher> referenceSequence;
+    MixerReadout mixMeter;
+    bool isMeteredMix() const {return current=="utility.mix"||current=="utility.stereo_mix";}
+    TextButton saveArp{"Save played steps as preset"};
     ComboBox choice;KnobLook look;std::vector<std::unique_ptr<Control>> knobs;
     ComboBox section;TextButton presetButton{"Load Spectral patch..."},more{"More"};Label presetName;int subpage=0;
     std::function<void()> choosePreset;std::vector<std::vector<int>> pages;
@@ -602,6 +608,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         choice.setColour(ComboBox::outlineColourId,Colours::transparentBlack);
         for(const auto& p:panels())if(family=="all"||p.family==family){types.push_back(p.type);choice.addItem(p.name,int(types.size()));}
         addAndMakeVisible(choice);choice.onChange=[this]{if(selectionChanged)selectionChanged();};addMouseListener(this,true);
+        addChildComponent(mixMeter);
+        addChildComponent(saveArp);saveArp.setTooltip("Save the last 16 completed steps in a separate preset with an editable Performance pattern");
         addChildComponent(menuButton);menuButton.setTooltip("Rows: start a new row here, move this module left or right");menuButton.onClick=[this]{if(rowMenu)rowMenu();};
         addChildComponent(sampleButton);addChildComponent(sampleName);addChildComponent(strokeRole);strokeRole.setFont(font(text::label));strokeRole.setColour(Label::textColourId,ink);sampleButton.onClick=[this]{if(chooseSample)chooseSample();};
         sampleName.setFont(font(text::label));sampleName.setColour(Label::textColourId,ink);
@@ -968,6 +976,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         weftLadder.setVisible(type=="osc.macro");weftControls=type=="osc.macro"?controls:nullptr;weftRange=-1;
         playButton.setVisible(type=="resonator.modal_synth");playButton.legendColour=panelInk(type);
         aetherControls=type=="resonator.modal_synth"?controls:nullptr;playDown=false;exciterLight=resonatorLight=-1;
+        mixMeter.setVisible(isMeteredMix());mixMeter.bind(isMeteredMix()?controls:nullptr,type=="utility.stereo_mix");
+        saveArp.setVisible(type=="seq.chord_arp");
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
         const auto& d=panel(type);
         for(size_t i=0;i<d.parameters.size();++i){auto p=d.parameters[i];auto& saved=state[type];if(!saved.count(p.id))saved[p.id]=p.initial;
@@ -1118,7 +1128,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(current=="sample.player")return {0,0,std::max(total(columnWidths(gridRows())),3*cw+2*gap),26+gap+36+gap+44+gap+2*ch+gap};
         if(knobs.empty())return {0,0,150,48};
         const auto rows=gridRows();
-        return {0,0,total(columnWidths(rows)),int(rows.size())*ch+int(rows.size()-1)*gap};
+        if(isMeteredMix())return {0,0,total(columnWidths(rows))+gap+176,std::max(80,int(rows.size())*ch+int(rows.size()-1)*gap)};
+        return {0,0,total(columnWidths(rows)),int(rows.size())*ch+int(rows.size()-1)*gap+(current=="seq.chord_arp"?32:0)};
     }
     int innerWidth() const {return std::max({contentSize().getWidth(),156,std::min(int(jacks.size()),current=="spectral.engine"?10:8)*Jack::size});}
     struct JackBank { int inputs, inputColumns, outputColumns, rows; };
@@ -1238,7 +1249,10 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             grid(gridRows(),area);
             return;
         }
-        grid(gridRows(),content);
+        auto area=content;
+        if(isMeteredMix()){mixMeter.setBounds(area.removeFromRight(176).withSizeKeepingCentre(176,current=="utility.mix"?62:80));area.removeFromRight(gap);}
+        if(current=="seq.chord_arp"){saveArp.setBounds(area.removeFromBottom(28));area.removeFromBottom(gap);}
+        grid(gridRows(),area);
     }
 };
 // Request 72: the rack is a JUCE FlexBox. Cards keep their natural size (knob density plus

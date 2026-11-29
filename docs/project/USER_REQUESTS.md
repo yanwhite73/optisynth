@@ -1614,3 +1614,31 @@ you could include a range for number of modules too
 ```text
 spawn another agent to review my stated goals for this synth and suggest next modules, patch building, sequencer styles etc
 ```
+
+## 174 — Build the next musical milestone
+
+```text
+ok go ahead and build
+```
+
+## 175 — Mixer output metering
+
+```text
+there should be a mixer module with a level meter showing clipping
+```
+
+## 176 — Sequencer roll
+
+```text
+sequencer needs a random roll as well, keep mode / total random
+```
+
+## 177 — Parallel module build
+
+```text
+spawn another agent to build the next module
+```
+
+```text
+wasnt that agent already doing that? I meant a second one
+```

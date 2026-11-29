@@ -38,6 +38,8 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "sequencer_checks.h"
 #include "analog_checks.h"
 #include "gate_delay_checks.h"
+#include "chord_arp_checks.h"
+#include "mixer_meter_checks.h"
 #include "prism_checks.h"
 #include "granular_tape_checks.h"
 #include "physical_resonator_checks.h"
@@ -124,6 +126,8 @@ int main(int argc,char** argv){try {
     macroOscillatorChecks();
     modalSynthChecks();
     gateDelayChecks();
+    mixerMeterChecks();
+    chordArpChecks();
     if(argc==2 && std::string(argv[1])=="--gate-delay"){std::printf("%d device checks passed\n",checks);return 0;}
     analogChecks();
     sequencerChecks();patternChecks();performanceChecks();referenceSequencerChecks();

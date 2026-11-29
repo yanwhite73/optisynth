@@ -24,6 +24,7 @@ void Runtime::prepareBuffers(NodeBuffers& n,AudioModule* module,const ModuleType
     for(auto& output:n.outputs)n.out.push_back(output.data());
     for(auto& output:n.right)n.outRight.push_back(output.data());
     for(const auto& p:r.outputs)n.channels.push_back(p.channels);
+    n.receivesChord=type=="seq.chord_arp";
     n.parameters=panel(type).parameters;
     if(n.parameters.size()>maxParameters)throw std::invalid_argument("Too many module parameters");
     for(size_t k=0;k<n.parameters.size();++k)n.base[k]=n.module->controls->values[k].load();
@@ -228,13 +229,13 @@ void Runtime::computeParameters(NodeBuffers& node,int sampleOffset) noexcept {
     }
 }
 
-void Runtime::processNode(NodeBuffers& node,int n,const ClockFrame* time,const Note& note) noexcept {
+void Runtime::processNode(NodeBuffers& node,int n,const ClockFrame* time,const Note& note,const NoteEventBlock* keys) noexcept {
     node.events.begin(uint32_t(n));
     for(auto& bus:node.additionalEvents)bus.begin(uint32_t(n));
     for (auto* p : node.out) std::fill_n(p, n, 0.f);
     for (auto* p : node.outRight) std::fill_n(p,n,0.f);
     computeParameters(node);
-    if(!node.noteInput)node.module->process({n,note,node.in.data(),node.out.data(),node.inRight.data(),node.outRight.data(),node.effective.data(),time,&node.events,node.eventOutputs.data()});
+    if(node.receivesChord||!node.noteInput)node.module->process({n,note,node.in.data(),node.out.data(),node.inRight.data(),node.outRight.data(),node.effective.data(),time,&node.events,node.eventOutputs.data(),node.noteInput?node.noteInput:keys});
     else {
         const auto& bus=*node.noteInput;node.held.beginBlock(bus);
         if(bus.failed()){node.routedNote.gate=false;node.routedNote.trigger=false;}
@@ -445,7 +446,7 @@ void Runtime::render(float* out,float* right,int frames,Note note,const ClockFra
                 }
                 continue;
             }
-            processNode(node,n,time,note);
+            processNode(node,n,time,note,first?keys:nullptr);
         }
         std::fill_n(out, n, 0.f);
         std::fill_n(right,n,0.f);

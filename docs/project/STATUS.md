@@ -8,6 +8,22 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.45 — Sequencer rolls, chord arp and mixer meters
+
+**Roll seq** sits beside the transport in Panel and Modular views. In a patch with multiple sequencers, choose the one you want to change. **Keep mode** varies the played material within its current settings. Pattern and Performance draw from the pitches already in the phrase. **Total random** also draws a new clock division and model-specific choices such as traversal, scale or arp order. Both keep the module and its cables, respect protected steps and leave transport running. Performance rolls its populated banks, including later sections of a chain. **Undo last roll** restores the previous score, and **Save** keeps a roll as a regular patch.
+
+The existing **Mixer** and **Stereo mixer** show output sample peaks in dBFS after the two input gains. Stereo shows L and R separately. Reaching full scale lights **CLIP** for that channel until **Clear clip**. This measures the output of that module, before any downstream effects or master gain.
+
+Search **Chord arp / Held wire** in the factory browser. Press **Play seq**, then hold a chord. Try **Order**, **Advance** and **Latch**. **Save played steps as preset** on the Modular arp card writes the most recent 16 completed steps, including rests, to a new editable Performance preset. A note cable to **Chord** lets another module supply the held notes.
+
+Search **clock-study** in the browser for three presets, each with its own score:
+
+| Preset | What to try |
+|---|---|
+| Seven over Eight | An upper plucked line repeats after seven sixteenths against an eight-step bass. Turn down **Echo return**, then **Bass level**, to isolate each part. |
+| The Answering Room | A late pickup and held accent leave gaps in a two-bar phrase. Mute **Echo return** to hear the phrasing, then raise it to bring the filtered answers back. |
+| Turning Chords | Three Performance lanes change the held chord under a five-in-seven arp. Switch **Advance** to hear how the skipped triggers affect the melody. |
+
 ## 0.0.44 — Randomise
 
 **Randomise** beside **Save** opens the controls in both Panel and Modular views. Choose a module, vary the whole patch, or vary a subset of its active modules. **Min** and **Max** set the number of modules for a selection and the length of a new chain, from one to eight. Set the same value in both fields for an exact count.
