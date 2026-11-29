@@ -31,6 +31,7 @@ Colour panelColour(const std::string& id) {
     if(id=="fx.granular_texture")return Colour(0xffcfd2cc);   // Cumulus: warm light grey
     if(id=="osc.macro")return Colour(0xffdfe0dc);   // Weft: pale satin grey
     if(id=="resonator.modal_synth")return Colour(0xffe3e0d8);   // Aether: off-white
+    if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
     if(id=="modal.voice")return Colour(0xffdac9bd);
@@ -528,6 +529,10 @@ inline const Faceplate* faceplate(const std::string& type) {
     static const std::map<std::string,Faceplate> plates{
         {"analog.dual_lpg",{{"Gate opening",145,{"a_control","b_control"}},{"Damping",95,{"a_damp","b_damp"}},
                              {"Key strike",70,{"a_keys","b_keys"}}}},
+        {"fx.twin_loops",{{"Loop clocks",140,{"a_time","b_time"}},{"Range",80,{"a_range","b_range"}},
+                          {"Record",95,{"a_feed","a_feedback","b_feedback","b_feed"}},
+                          {"Output",100,{"a_mix","b_mix"}},{"Transport A",70,{"a_hold","a_reverse","a_lock"}},
+                          {"Transport B",70,{"b_hold","b_reverse","b_lock"}},{"Window",80,{"a_window","b_window"}}}},
         {"fx.dual_loop",{{"Channel clocks",145,{"a_time","b_time"}},
                          {"Loop A",85,{"a_feed","a_feedback","a_mix"}},{"Loop B",85,{"b_feed","b_feedback","b_mix"}},
                          {"Playback",70,{"a_hold","a_reverse","b_hold","b_reverse"}}}},
