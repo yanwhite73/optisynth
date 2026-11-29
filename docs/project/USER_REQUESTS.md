@@ -1518,3 +1518,21 @@ Yes
 ```text
 in halo what is creeating the tremelo effect?
 ```
+
+## 161 — Cumulus feedback range
+
+```text
+cumulus feedback doesnt seem to have much effect until it goes into full oscillation
+```
+
+## 162 — The feedback observation was a question
+
+```text
+Im not saying its wrong anyway, just curious
+```
+
+## 163 — Musical response to the patch under discussion
+
+```text
+also, this patch is very nice and musical
+```

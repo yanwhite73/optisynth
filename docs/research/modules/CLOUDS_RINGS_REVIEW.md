@@ -31,3 +31,11 @@ Factory presets 42–44 cover the sequenced pairing and two direct keyboard inst
 ### The pulse in Halo / Open strings
 
 Factory 43 contains one Halo in four-voice sympathetic-string mode. Each note excites a primary string that feeds a second string. The Rings code slowly moves the virtual pickup on the sympathetic string. Combining the pickup signals changes which harmonics reinforce or cancel during the decay. Position sets the amount of this internal movement, reaching zero at either end and its maximum halfway. To isolate it, play one note and compare the decay at the saved Position (0.27) with Position at 1. Structure changes the second string’s tuning. On repeated strikes, four-voice mode also sends alternating voices to the two stereo channels. The paired sequenced preset adds granular processing, so its wet output can pulse independently. See [the string voice](../../../third_party/mutable/rings/dsp/part.cc) and [the factory patch](../../../app/PatchIO.h).
+
+### Feedback in Cumulus
+
+Yan described the patch as “very nice and musical” and clarified that the transition into oscillation was a point of curiosity. The measurement used factory 44, Cumulus / Drifting repeats, on 0.0.39. The conversation did not explicitly identify the preset by name. Treat the feedback observation as a question about the sound.
+
+The Clouds processor uses Feedback twice in its return path. At low levels with Freeze off, the multiplier before the rest of the loop is approximately 1.4 times Feedback squared. The filters, delay and soft clipping also affect the result. In the upper range, a band of frequencies can build over successive passes and then settle into a sustained tone. The knob position at which that happens depends on the patch. [Return path](../../../third_party/mutable/clouds/dsp/granular_processor.cc#L188)
+
+In the offline test, a single A3 sounded for 150 ms with the factory settings, the same seed and no more notes. The stereo RMS in the window 18–19 seconds after the strike was below the −150 dBFS measurement floor at Feedback 0.50, −95 dBFS at 0.80 and −37 dBFS at 0.86. At 0.86 the window 9–10 seconds after the strike was −48 dBFS, showing the tail growing. The underlying sweep is in `build/studies/cumulus-feedback/original.csv`. The experiment left the factory patch and installed 0.0.39 executable intact.
