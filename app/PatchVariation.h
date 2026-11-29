@@ -1,95 +1,311 @@
 #pragma once
 #include "PatchIO.h"
+#include "SequenceRoll.h"
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <limits>
 #include <random>
 
 namespace optisynth {
-enum class Roll { module, patch, subset, modulation, cable, chain };
+enum class Roll { module, patch, subset, modulation, cable, chain, reroll };
+
+// Requests 172, 179, 180: Optimystery-style range controls. See docs/architecture/ROLL_RANGES.md.
+enum RollFamily { kSources, kResonators, kFilters, kEnvelopes, kModulation, kEffects, kSequencers, kRollFamilies };
+inline const char* rollFamilyName(int f) {
+    static const char* names[kRollFamilies]={"Sources","Resonators","Filters","Envelopes","Modulation","Effects","Sequencers"};
+    return names[std::clamp(f,0,kRollFamilies-1)];
+}
+// Utilities (mixers, VCAs, the voice mixer) set levels and are never rolled: -1.
+inline int rollFamily(const std::string& type) {
+    if(type.rfind("seq.",0)==0)return kSequencers;
+    const auto& family=panel(type).family;
+    if(family=="source"||family=="engine")return kSources;
+    if(family=="resonator")return kResonators;
+    if(family=="filter")return kFilters;
+    if(family=="envelope")return kEnvelopes;
+    if(family=="modulator")return kModulation;
+    if(family=="effect")return kEffects;
+    if(family=="sequencer")return kSequencers;
+    return -1;
+}
+
+struct RollSettings {
+    struct Family { int chance=100, warp=35; };
+    int amount=35;                       // % of each control's range around its saved value
+    bool perFamily=false;                // use each family's Warp instead of Amount
+    int controlsMin=2, controlsMax=6;    // controls changed per rolled module, 1..16
+    int modulesMin=1, modulesMax=3;      // selection size and chain length, 1..8
+    int modelChance=0;                   // % chance a rolled module also switches model, mode or shape
+    std::array<Family,kRollFamilies> families{};
+    int routesMin=1, routesMax=3;        // modulation routes per routing roll, 1..16
+    int soundShare=60;                   // % of routes on sound modules rather than effects
+    float rateMin=.03f, rateMax=.5f;     // Hz, for new movements
+    int depthMin=5, depthMax=20;         // % of the target's range
+    RollSettings(){families[kSequencers].chance=0;}
+
+    void validate() const {
+        auto in=[](int v,int lo,int hi){return v>=lo&&v<=hi;};
+        bool ok=in(amount,0,100)&&in(controlsMin,1,16)&&in(controlsMax,controlsMin,16)&&in(modulesMin,1,8)&&in(modulesMax,modulesMin,8)
+            &&in(modelChance,0,100)&&in(routesMin,1,16)&&in(routesMax,routesMin,16)&&in(soundShare,0,100)
+            &&std::isfinite(rateMin)&&std::isfinite(rateMax)&&rateMin>=.01f&&rateMax<=10.f&&rateMin<=rateMax
+            &&in(depthMin,1,100)&&in(depthMax,depthMin,100);
+        for(const auto& f:families)ok=ok&&in(f.chance,0,100)&&in(f.warp,0,100);
+        if(!ok)throw std::invalid_argument("Roll settings out of range");
+    }
+    juce::var toVar() const {
+        auto* o=new juce::DynamicObject;
+        o->setProperty("amount",amount);o->setProperty("perFamily",perFamily);
+        o->setProperty("controlsMin",controlsMin);o->setProperty("controlsMax",controlsMax);
+        o->setProperty("modulesMin",modulesMin);o->setProperty("modulesMax",modulesMax);
+        o->setProperty("modelChance",modelChance);o->setProperty("routesMin",routesMin);o->setProperty("routesMax",routesMax);
+        o->setProperty("soundShare",soundShare);o->setProperty("rateMin",rateMin);o->setProperty("rateMax",rateMax);
+        o->setProperty("depthMin",depthMin);o->setProperty("depthMax",depthMax);
+        juce::Array<juce::var> fam;
+        for(const auto& f:families){auto* e=new juce::DynamicObject;e->setProperty("chance",f.chance);e->setProperty("warp",f.warp);fam.add(juce::var(e));}
+        o->setProperty("families",fam);
+        return juce::var(o);
+    }
+    // Unknown or invalid stored settings fall back to the defaults rather than blocking the panel.
+    static RollSettings fromVar(const juce::var& v) {
+        RollSettings s;if(!v.isObject())return s;
+        auto num=[&](const char* k,int fallback){return v.hasProperty(k)?int(v[k]):fallback;};
+        try{
+            RollSettings r;
+            r.amount=num("amount",s.amount);r.perFamily=bool(v["perFamily"]);
+            r.controlsMin=num("controlsMin",s.controlsMin);r.controlsMax=num("controlsMax",s.controlsMax);
+            r.modulesMin=num("modulesMin",s.modulesMin);r.modulesMax=num("modulesMax",s.modulesMax);
+            r.modelChance=num("modelChance",s.modelChance);r.routesMin=num("routesMin",s.routesMin);r.routesMax=num("routesMax",s.routesMax);
+            r.soundShare=num("soundShare",s.soundShare);
+            r.rateMin=v.hasProperty("rateMin")?float(double(v["rateMin"])):s.rateMin;r.rateMax=v.hasProperty("rateMax")?float(double(v["rateMax"])):s.rateMax;
+            r.depthMin=num("depthMin",s.depthMin);r.depthMax=num("depthMax",s.depthMax);
+            if(auto* fam=v["families"].getArray();fam&&fam->size()==kRollFamilies)
+                for(int i=0;i<kRollFamilies;++i){r.families[size_t(i)].chance=int((*fam)[i]["chance"]);r.families[size_t(i)].warp=int((*fam)[i]["warp"]);}
+            r.validate();return r;
+        }catch(...){return s;}
+    }
+};
 
 class PatchVariation {
 public:
     explicit PatchVariation(uint32_t seed) : rng(seed) {}
 
-    std::string apply(RackDocument& d, Roll mode, const std::string& focus, int minimum, int maximum,
-                      const Registry& registry) {
-        if(minimum<1 || maximum<minimum || maximum>8) throw std::invalid_argument("Choose a range between 1 and 8");
+    std::string apply(RackDocument& d, Roll mode, const std::string& focus, const RollSettings& s, const Registry& registry) {
+        s.validate();
         const auto active=compileGraph(d.graph,registry).nodes;
-        if(mode==Roll::chain) return chain(d.graph,active,registry,integer(minimum,maximum));
+        if(mode==Roll::chain) return chain(d,active,registry,s);
         if(mode==Roll::cable) return cable(d.graph,active,registry);
+        if(mode==Roll::reroll) return reroll(d,s);
+        if(mode==Roll::modulation) return modulation(d,active,registry,s);
         std::vector<int> modules;
         for(int i=0;i<int(d.graph.nodes.size());++i){
             const auto& n=d.graph.nodes[size_t(i)];
+            if(locked(d,n.id)) continue;
+            const int family=rollFamily(n.type);
             if(mode==Roll::module){
                 if(n.id!=focus) continue;
-            }else if(std::find(active.begin(),active.end(),i)==active.end() || n.type.rfind("seq.",0)==0) continue;
-            if(!parameters(d,n).empty()) modules.push_back(i);
+            }else{
+                if(family<0 || std::find(active.begin(),active.end(),i)==active.end()) continue;
+                if(s.families[size_t(family)].chance==0) continue;
+            }
+            if(n.type.rfind("seq.",0)==0 || !controls(d,n).empty() || !choices(d,n).empty()) modules.push_back(i);
         }
-        if(modules.empty()) throw std::invalid_argument("No variable controls in this selection");
-        if(mode==Roll::modulation) return modulation(d,modules,active);
-        if(mode==Roll::subset){
-            if(int(modules.size())<minimum) throw std::invalid_argument("Fewer eligible modules than the minimum");
-            std::shuffle(modules.begin(),modules.end(),rng);
-            modules.resize(size_t(integer(minimum,std::min(maximum,int(modules.size())))));
+        if(modules.empty()) throw std::invalid_argument(mode==Roll::module&&locked(d,focus)?"This module is locked":"No variable controls in this selection");
+        if(mode==Roll::patch){
+            // Each module joins with its family's Chance; at least one always does.
+            std::vector<int> joined;
+            for(int i:modules)if(chance(s.families[size_t(rollFamily(d.graph.nodes[size_t(i)].type))].chance))joined.push_back(i);
+            if(joined.empty())joined.push_back(weighted(d,modules,s));
+            modules=std::move(joined);
+        }else if(mode==Roll::subset){
+            if(int(modules.size())<s.modulesMin) throw std::invalid_argument("Fewer eligible modules than the minimum");
+            const int count=integer(s.modulesMin,std::min(s.modulesMax,int(modules.size())));
+            std::vector<int> chosen;
+            while(int(chosen.size())<count){const int i=weighted(d,modules,s);chosen.push_back(i);modules.erase(std::find(modules.begin(),modules.end(),i));}
+            modules=std::move(chosen);
         }
-        int edits=0;
+        int edits=0,models=0,sequences=0;
         for(int i:modules){
             auto& n=d.graph.nodes[size_t(i)];
-            auto targets=parameters(d,n);
-            std::shuffle(targets.begin(),targets.end(),rng);
-            targets.resize(std::min(targets.size(),size_t(integer(2,5))));
-            for(const auto* p:targets){
-                auto it=std::find_if(n.parameters.begin(),n.parameters.end(),[&](const auto& e){return e.first==p->id;});
-                const float old=it==n.parameters.end()?p->initial:it->second;
-                float amount=real(.045f,.19f)*(integer(0,1)?1.f:-1.f);
-                // Seconds-based envelopes often include zero in a logarithmic range.
-                auto vary=[&](float offset){
-                    if(p->logarithmic && p->minimum==0)
-                        return std::clamp((old+.003f)*std::exp(offset*std::log1p(p->maximum/.003f))-.003f,0.f,p->maximum);
-                    return movementValue(*p,old,offset);
-                };
-                auto snapped=[&](float x){const double step=p->step;return step>0
-                    ? std::clamp(float(p->minimum+std::round((x-p->minimum)/step)*step),p->minimum,p->maximum):x;};
-                float v=snapped(vary(amount));
-                if(v==old) v=snapped(vary(-amount));
-                if(v==old) continue;
-                if(it==n.parameters.end()) n.parameters.emplace_back(p->id,v); else it->second=v;
-                ++edits;
+            if(n.type.rfind("seq.",0)==0){
+                // Roll seq's Keep mode: the phrase keeps its pitch set and rhythmic identity.
+                juce::Random random(juce::int64(integer(0,std::numeric_limits<int>::max())));
+                const auto before=n.parameters;const auto data=n.performance;
+                try{n=rollSequence(n,false,random);}catch(const std::exception&){continue;}
+                if(n.parameters!=before||n.performance!=data)++sequences;
+                continue;
             }
+            edits+=vary(d,n,depth(s,rollFamily(n.type)),s);
+            if(chance(s.modelChance))models+=switchModel(d,n);
         }
-        if(!edits) throw std::invalid_argument("No controls changed");
-        return "Varied "+std::to_string(edits)+" controls across "+std::to_string(modules.size())+" module(s)";
+        if(!edits&&!models&&!sequences) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
+        std::string out="Varied "+std::to_string(edits)+" controls across "+std::to_string(modules.size())+" module(s)";
+        if(models)out+=", switched "+std::to_string(models)+" model or mode setting(s)";
+        if(sequences)out+=", re-rolled "+std::to_string(sequences)+" sequence(s)";
+        return out;
+    }
+
+    // Normalised position of a value in a parameter's range (logarithmic controls in log space).
+    static float normalise(const Parameter& p,float v){
+        if(p.maximum<=p.minimum)return 0;
+        if(p.logarithmic&&p.minimum>0)return std::clamp(float(std::log(v/p.minimum)/std::log(p.maximum/p.minimum)),0.f,1.f);
+        if(p.logarithmic&&p.minimum==0)return std::clamp(float(std::log1p(std::max(0.f,v)/.003f)/std::log1p(p.maximum/.003f)),0.f,1.f);
+        return std::clamp((v-p.minimum)/(p.maximum-p.minimum),0.f,1.f);
+    }
+    static float denormalise(const Parameter& p,float n){
+        n=std::clamp(n,0.f,1.f);float v;
+        if(p.logarithmic&&p.minimum>0)v=p.minimum*std::exp(n*std::log(p.maximum/p.minimum));
+        else if(p.logarithmic&&p.minimum==0)v=.003f*std::expm1(n*std::log1p(p.maximum/.003f));
+        else v=p.minimum+n*(p.maximum-p.minimum);
+        if(p.step>=1)v=float(p.minimum+std::round((v-p.minimum)/p.step)*p.step);
+        return std::clamp(v,p.minimum,p.maximum);
+    }
+    // Feedback and resonance stop at 85% of their range, as Optimystery's LFO targets do.
+    static bool capped(const std::string& id){return id.find("feedback")!=std::string::npos||id.find("resonance")!=std::string::npos||id=="regen";}
+    static constexpr float kCap=.85f;
+    static bool locked(const RackDocument& d,const std::string& node,const std::string& parameter={}){
+        return d.rollLocks.count(node)||(!parameter.empty()&&d.rollLocks.count(node+"."+parameter));
+    }
+    // Tuning, output level and gain stay with the player.
+    static bool tuning(const std::string& k){
+        return k=="transpose"||k=="coarse"||k=="fine"||k=="pitch"||k=="frequency"||k.find("tune")!=std::string::npos||k.find("octave")!=std::string::npos||k=="detune";
+    }
+    static bool level(const std::string& k){
+        return k=="main_volume"||k=="level"||k=="volume"||k=="output"||k.find("gain")!=std::string::npos;
+    }
+    // Continuous controls a roll may move, panel controls first.
+    static std::vector<const Parameter*> controls(const RackDocument& d,const NodeSpec& n){
+        std::vector<const Parameter*> visible,other;
+        if(n.type.rfind("seq.",0)==0)return visible;
+        const auto& specs=panel(n.type).parameters;
+        auto spectral=n.type=="spectral.engine"?effectiveSpectral(d,n.id):SpectralPtr{};
+        for(const auto& p:specs){
+            const auto& k=p.id;
+            if(locked(d,n.id,k))continue;
+            if(spectral){
+                const int index=int(&p-specs.data());
+                if(index>=partials::kLiveControls || !spectralParameterActive(spectral->patch,index))continue;
+            }
+            if((p.step>=1 && p.maximum-p.minimum<=128) || !p.choices.empty() || tuning(k) || level(k)) continue;
+            if(n.type=="sample.player" && (k=="start" || k=="end" || k.find("loop")!=std::string::npos)) continue;
+            if(k.rfind("step",0)==0) continue;
+            // Loaded Spectral presets can carry controls absent from the sparse node overrides.
+            // Only vary an explicitly stored control so its saved starting value is known.
+            if(n.type=="spectral.engine" && std::none_of(n.parameters.begin(),n.parameters.end(),[&](const auto& e){return e.first==k;})) continue;
+            (shown(d,n.id,k)?visible:other).push_back(&p);
+        }
+        visible.insert(visible.end(),other.begin(),other.end());
+        return visible;
+    }
+    // Model, mode, shape and quality selectors. Momentary and state switches never roll.
+    static std::vector<const Parameter*> choices(const RackDocument& d,const NodeSpec& n){
+        std::vector<const Parameter*> out;
+        if(n.type.rfind("seq.",0)==0)return out;
+        for(const auto& p:panel(n.type).parameters){
+            const auto& k=p.id;
+            const bool stepped=!p.choices.empty()||(p.step>=1&&p.maximum-p.minimum<=128);
+            if(!stepped||p.maximum<=p.minimum||locked(d,n.id,k))continue;
+            const bool model=k.find("model")!=std::string::npos||k=="mode"||k.find("_mode")!=std::string::npos||k=="wave"||k=="shape"
+                ||k=="quality"||k=="poles"||k=="ominous"||k=="string_synth"||k=="polyphony"||k.find("type")!=std::string::npos;
+            static const char* never[]={"run_mode","blend_target","assign","play","seed","freeze","hold","lock","notes","range","root",
+                                        "octave","tuning","keyboard","division","scale","traversal","steal","voices","unison","retrigger","buttons"};
+            if(!model||std::any_of(std::begin(never),std::end(never),[&](const char* w){return k.find(w)!=std::string::npos;}))continue;
+            out.push_back(&p);
+        }
+        return out;
+    }
+    static bool shown(const RackDocument& d,const std::string& node,const std::string& k){
+        for(const auto& section:d.panel.sections)for(const auto& c:section.controls)if(c.node==node&&c.parameter==k)return true;
+        return false;
+    }
+    // Movements made by a roll carry this prefix, so Reroll movements can find them.
+    static bool rollMovement(const std::string& id){return id.rfind("movement_",0)==0;}
+    // Modules that run once per voice: everything feeding the voice mixer, up to a once-per-rack module
+    // (the runtime's own rule). Such a module cannot feed or modulate anything after the mixer.
+    static std::set<std::string> voiceNodes(const GraphSpec& g,const Registry& registry){
+        std::set<std::string> voice;std::string mixer;
+        for(const auto& n:g.nodes)if(n.type=="voice.mix")mixer=n.id;
+        if(mixer.empty())return voice;
+        auto typeOf=[&](const std::string& id)->std::string{for(const auto& n:g.nodes)if(n.id==id)return n.type;return {};};
+        auto event=[&](const Endpoint& e){
+            for(const auto& t:registry)if(t.id==typeOf(e.node))for(const auto& p:t.inputs)if(p.id==e.port)return p.type==SignalType::Event;
+            return false;};
+        std::vector<std::string> stack;
+        for(const auto& c:g.connections)if(c.destination.node==mixer&&!event(c.destination))stack.push_back(c.source.node);
+        while(!stack.empty()){
+            const auto id=stack.back();stack.pop_back();
+            if(voice.count(id)||isGlobalOnly(typeOf(id)))continue;
+            voice.insert(id);
+            for(const auto& c:g.connections)if(c.destination.node==id&&!event(c.destination))stack.push_back(c.source.node);
+        }
+        return voice;
     }
 
 private:
     std::mt19937 rng;
     int integer(int lo,int hi){return std::uniform_int_distribution<int>(lo,hi)(rng);}
-    float real(float lo,float hi){return std::uniform_real_distribution<float>(lo,hi)(rng);}
+    float real(float lo,float hi){return lo>=hi?lo:std::uniform_real_distribution<float>(lo,hi)(rng);}
+    bool chance(int percent){return percent>=100||(percent>0&&integer(1,100)<=percent);}
     template<class T> const T& pick(const std::vector<T>& list){return list[size_t(integer(0,int(list.size())-1))];}
 
-    static std::vector<const Parameter*> parameters(const RackDocument& d,const NodeSpec& n){
-        std::vector<const Parameter*> visible,other;
-        const auto& specs=panel(n.type).parameters;
-        auto spectral=n.type=="spectral.engine"?effectiveSpectral(d,n.id):SpectralPtr{};
-        for(const auto& p:specs){
-            const auto& k=p.id;
-            if(spectral){
-                const int index=int(&p-specs.data());
-                if(index>=partials::kLiveControls || !spectralParameterActive(spectral->patch,index))continue;
-            }
-            if((p.step>=1 && p.maximum-p.minimum<=128) || !p.choices.empty() || k=="transpose" || k=="coarse" || k=="fine" ||
-               k=="pitch" || k=="main_volume" || k=="feedback" || k=="input_gain" || k.find("feedback")!=std::string::npos) continue;
-            if(n.type=="sample.player" && (k=="start" || k=="end" || k.find("loop")!=std::string::npos)) continue;
-            if(n.type.rfind("seq.",0)==0 && k!="swing" && k!="gate" && k.find("velocity")==std::string::npos) continue;
-            if(k.rfind("step",0)==0) continue;
-            bool shown=false;
-            for(const auto& section:d.panel.sections)for(const auto& c:section.controls)
-                if(c.node==n.id && c.parameter==k) shown=true;
-            // Loaded Spectral presets can carry controls absent from the sparse node overrides.
-            // Only vary an explicitly stored control so its saved starting value is known.
-            if(n.type=="spectral.engine" && std::none_of(n.parameters.begin(),n.parameters.end(),[&](const auto& e){return e.first==k;})) continue;
-            (shown?visible:other).push_back(&p);
-        }
-        return visible.empty()?other:visible;
+    static float saved(const NodeSpec& n,const Parameter& p){
+        for(const auto& e:n.parameters)if(e.first==p.id)return e.second;
+        return p.initial;
     }
+    static void store(NodeSpec& n,const Parameter& p,float v){
+        for(auto& e:n.parameters)if(e.first==p.id){e.second=v;return;}
+        n.parameters.emplace_back(p.id,v);
+    }
+    static float depth(const RollSettings& s,int family){
+        return float(s.perFamily&&family>=0?s.families[size_t(family)].warp:s.amount)/100.f;
+    }
+    int weighted(const RackDocument& d,const std::vector<int>& modules,const RollSettings& s){
+        std::vector<int> weights;int total=0;
+        for(int i:modules){const int f=rollFamily(d.graph.nodes[size_t(i)].type);const int w=f<0?0:s.families[size_t(f)].chance;weights.push_back(w);total+=w;}
+        if(total==0)return pick(modules);
+        int r=integer(1,total);
+        for(size_t k=0;k<modules.size();++k){r-=weights[k];if(r<=0)return modules[k];}
+        return modules.back();
+    }
+
+    // Each chosen control lands uniformly inside +-spread of its range around the saved value.
+    int vary(const RackDocument& d,NodeSpec& n,float spread,const RollSettings& s){
+        if(spread<=0)return 0;
+        auto targets=controls(d,n);
+        if(targets.empty())return 0;
+        size_t visible=0;for(const auto* p:targets)if(shown(d,n.id,p->id))++visible;
+        std::shuffle(targets.begin(),targets.begin()+long(visible),rng);
+        std::shuffle(targets.begin()+long(visible),targets.end(),rng);
+        const int want=integer(s.controlsMin,s.controlsMax);
+        // Mostly panel controls, sometimes a deeper one.
+        if(int(visible)>want)for(int k=0;k<want;++k)if(visible+size_t(k)<targets.size()&&chance(20))std::swap(targets[size_t(k)],targets[visible+size_t(k)]);
+        targets.resize(std::min(targets.size(),size_t(want)));
+        int edits=0;
+        for(const auto* p:targets){
+            const float old=saved(n,*p),n0=normalise(*p,old);
+            float hi=std::min(1.f,n0+spread);const float lo=std::max(0.f,n0-spread);
+            if(capped(p->id))hi=std::max(lo,std::min(hi,std::max(kCap,n0)));
+            float v=old;
+            for(int attempt=0;attempt<6&&v==old;++attempt)v=denormalise(*p,real(lo,hi));
+            if(v==old)continue;
+            store(n,*p,v);++edits;
+        }
+        return edits;
+    }
+    int switchModel(const RackDocument& d,NodeSpec& n){
+        auto list=choices(d,n);
+        if(list.empty())return 0;
+        const auto* p=pick(list);
+        const double step=std::max(1.0,p->step);
+        const int count=int(std::lround((p->maximum-p->minimum)/step))+1;
+        if(count<2)return 0;
+        const int current=std::clamp(int(std::lround((saved(n,*p)-p->minimum)/step)),0,count-1);
+        int index=integer(0,count-2);
+        if(index>=current)++index;
+        store(n,*p,float(p->minimum+index*step));
+        return 1;
+    }
+
     static std::string newId(const GraphSpec& g,const std::string& stem){
         for(int i=1;;++i){
             auto id=stem+"_"+std::to_string(i);
@@ -97,48 +313,88 @@ private:
         }
     }
     static bool same(const Endpoint& a,const Endpoint& b){return a.node==b.node && a.port==b.port;}
-    static const ModuleType& definition(const Registry& registry,const NodeSpec& n){
-        return *std::find_if(registry.begin(),registry.end(),[&](const auto& t){return t.id==n.type;});
+    static const ModuleType& definition(const Registry& registry,const std::string& type){
+        auto it=std::find_if(registry.begin(),registry.end(),[&](const auto& t){return t.id==type;});
+        if(it==registry.end())throw std::invalid_argument("Unknown module "+type);
+        return *it;
     }
-    std::string modulation(RackDocument& d,const std::vector<int>& modules,const std::vector<int>& order){
+    float logRate(const RollSettings& s){return std::exp(real(std::log(s.rateMin),std::log(s.rateMax)));}
+    int shape(){const int r=integer(1,10);return r<=4?0:r<=7?1:r<=9?2:3;}   // mostly sine and triangle, some ramp, a little pulse
+
+    std::string modulation(RackDocument& d,const std::vector<int>& order,const Registry& registry,const RollSettings& s){
         auto& g=d.graph;
-        std::vector<Endpoint> targets;
-        for(int i:modules){
-            const auto& n=g.nodes[size_t(i)];
-            if(n.type=="mod.lfo")continue;
-            for(const auto* p:parameters(d,n))targets.push_back({n.id,p->id});
+        struct Target { Endpoint destination; int position; };
+        std::vector<Target> sound,effects;
+        for(size_t k=0;k<order.size();++k){
+            const auto& n=g.nodes[size_t(order[k])];
+            const int f=rollFamily(n.type);
+            if(f<0||f==kModulation||f==kSequencers||locked(d,n.id)||s.families[size_t(f)].chance==0)continue;
+            for(const auto* p:controls(d,n))(f==kEffects?effects:sound).push_back({{n.id,p->id},int(k)});
         }
-        if(targets.empty())throw std::invalid_argument("No modulation destination in this patch");
-        const auto dest=pick(targets);
-        // Upstream sources can fan out without creating a cycle. Avoid doubling an existing assignment.
-        std::vector<Endpoint> existing;
-        for(int i:order){
-            const auto& n=g.nodes[size_t(i)];
-            if(n.id==dest.node)break;
-            if(n.type!="mod.lfo" && panel(n.type).family!="envelope")continue;
-            Endpoint source{n.id,"out"};
-            if(std::none_of(g.modulations.begin(),g.modulations.end(),[&](const auto& m){return same(m.source,source) && same(m.destination,dest);}))
-                existing.push_back(source);
+        if(sound.empty()&&effects.empty())throw std::invalid_argument("No modulation destination in this patch");
+        const int count=integer(s.routesMin,s.routesMax);
+        int toSound=int(std::lround(count*s.soundShare/100.0));
+        if(sound.empty())toSound=0;else if(effects.empty())toSound=count;
+        const auto voice=voiceNodes(g,registry);
+        std::vector<std::string> added;
+        for(int r=0;r<count;++r){
+            const auto& side=r<toSound?sound:effects;
+            if(side.empty())break;
+            const auto target=pick(side);
+            // Upstream LFOs, envelopes and sequencer CV lanes can fan out without a cycle; otherwise a new movement.
+            std::vector<Endpoint> sources;
+            for(int k=0;k<target.position;++k){
+                const auto& n=g.nodes[size_t(order[size_t(k)])];
+                const bool sequencer=n.type.rfind("seq.",0)==0;
+                if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
+                if(voice.count(n.id)&&!voice.count(target.destination.node))continue;   // a voice cannot reach past the mixer
+                for(const auto& out:definition(registry,n.type).outputs){
+                    if(out.type!=SignalType::Control)continue;
+                    if(sequencer&&out.id.find("cv")==std::string::npos)continue;
+                    Endpoint e{n.id,out.id};
+                    if(std::none_of(g.modulations.begin(),g.modulations.end(),[&](const auto& m){return same(m.source,e)&&same(m.destination,target.destination);}))sources.push_back(e);
+                }
+            }
+            Endpoint source;
+            if(!sources.empty()&&chance(35))source=pick(sources);
+            else{
+                source={newId(g,"movement"),"out"};
+                g.nodes.push_back({source.node,"mod.lfo",{{"rate",logRate(s)},{"wave",float(shape())},{"depth",1},{"retrigger",0}}});
+            }
+            const float amount=real(float(s.depthMin),float(s.depthMax))/100.f*(chance(50)?1.f:-1.f);
+            g.modulations.push_back({source,target.destination,amount});
+            added.push_back(source.node+" moves "+target.destination.node+" / "+target.destination.port);
         }
-        Endpoint source;
-        if(!existing.empty() && integer(0,2)!=0) source=pick(existing);
-        else{
-            source={newId(g,"movement"),"out"};
-            g.nodes.push_back({source.node,"mod.lfo",{{"rate",real(.035f,.42f)},{"wave",float(integer(0,1))},{"depth",1},{"retrigger",0}}});
+        if(added.empty())throw std::invalid_argument("No modulation destination on either side");
+        return added.size()==1?added.front():"Added "+std::to_string(added.size())+" movements, first "+added.front();
+    }
+    std::string reroll(RackDocument& d,const RollSettings& s){
+        int lfos=0,routes=0;
+        for(auto& n:d.graph.nodes)if(rollMovement(n.id)&&n.type=="mod.lfo"&&!locked(d,n.id)){
+            bool rate=false,wave=false;
+            for(auto& e:n.parameters){if(e.first=="rate"){e.second=logRate(s);rate=true;}if(e.first=="wave"){e.second=float(shape());wave=true;}}
+            if(!rate)n.parameters.emplace_back("rate",logRate(s));
+            if(!wave)n.parameters.emplace_back("wave",float(shape()));
+            ++lfos;
         }
-        g.modulations.push_back({source,dest,real(.045f,.16f)});
-        return source.node+" moves "+dest.node+" / "+dest.port;
+        for(auto& m:d.graph.modulations)if(rollMovement(m.source.node)&&!locked(d,m.destination.node,m.destination.port)){
+            m.amount=real(float(s.depthMin),float(s.depthMax))/100.f*(m.amount<0?-1.f:1.f);++routes;
+        }
+        if(!lfos&&!routes)throw std::invalid_argument("No movements from earlier rolls to reroll");
+        return "Rerolled "+std::to_string(lfos)+" movement(s) and "+std::to_string(routes)+" route depth(s)";
     }
     std::string cable(GraphSpec& g,const std::vector<int>& active,const Registry& registry){
         std::vector<Connection> options;
+        const auto voice=voiceNodes(g,registry);
         for(size_t to=1;to<active.size();++to){
             const auto& dest=g.nodes[size_t(active[to])];
-            for(const auto& in:definition(registry,dest).inputs){
+            for(const auto& in:definition(registry,dest.type).inputs){
                 Endpoint e{dest.id,in.id};
                 if(in.type!=SignalType::Audio || std::any_of(g.connections.begin(),g.connections.end(),[&](const auto& c){return same(c.destination,e);}))continue;
                 for(size_t from=0;from<to;++from){
                     const auto& src=g.nodes[size_t(active[from])];
-                    for(const auto& out:definition(registry,src).outputs)
+                    if(voice.count(src.id)&&!voice.count(dest.id))continue;   // only the voice mixer reads individual voices
+                    for(const auto& out:definition(registry,src.type).outputs)
                         if(out.type==SignalType::Audio && out.channels==in.channels)options.push_back({{src.id,out.id},e});
                 }
             }
@@ -147,12 +403,14 @@ private:
         const auto c=pick(options);g.connections.push_back(c);
         return c.source.node+" / "+c.source.port+" to "+c.destination.node+" / "+c.destination.port;
     }
-    std::string chain(GraphSpec& g,const std::vector<int>& active,const Registry& registry,int length){
+    // Any processor whose audio input and output match the link, weighted by family Chance.
+    std::string chain(RackDocument& d,const std::vector<int>& active,const Registry& registry,const RollSettings& s){
+        auto& g=d.graph;
         struct Link { Endpoint source; int channels,index; bool output; };
         std::vector<Link> links;
         for(int i:active){
             const auto& n=g.nodes[size_t(i)];
-            for(const auto& p:definition(registry,n).outputs){
+            for(const auto& p:definition(registry,n.type).outputs){
                 if(p.type!=SignalType::Audio)continue;
                 Endpoint e{n.id,p.id};
                 for(size_t j=0;j<g.outputs.size();++j)if(same(g.outputs[j],e))links.push_back({e,p.channels,int(j),true});
@@ -163,27 +421,45 @@ private:
                 }
             }
         }
+        if(links.empty())throw std::invalid_argument("No audio path to extend");
         const auto link=pick(links);
-        auto previous=link.source;
-        std::string label="Added "+std::to_string(length)+" after "+previous.node+": ";
-        for(int i=0;i<length;++i){
-            std::vector<NodeSpec> choices;
-            if(link.channels==2){
-                choices={{"chorus","fx.chorus",{{"mix",real(.10f,.31f)},{"rate_hz",real(.12f,.8f)}}},
-                         {"echo","fx.delay",{{"mix",real(.12f,.29f)},{"feedback",real(.17f,.4f)},{"time_l_ms",real(145,365)},{"time_r_ms",real(260,525)}}},
-                         {"room","fx.reverb",{{"mix",real(.08f,.23f)},{"time_s",real(1.5f,5.5f)}}},
-                         {"grains","fx.granular_texture",{{"dry_wet",real(.14f,.3f)},{"feedback",real(.08f,.25f)},{"reverb",.18f}}}};
-            }else{
-                choices={{"lowpass","mutable.lowpass",{{"cutoff_hz",real(1400,7200)},{"resonance",real(.65f,1.15f)}}},
-                         {"notch","spectral.notch",{{"cutoff_hz",real(450,2700)},{"resonance",.32f}}},
-                         {"body","modal.resonator",{{"structure",real(.16f,.68f)},{"brightness",real(.35f,.7f)},{"decay",real(.24f,.50f)},{"input_gain",.42f}}}};
-            }
-            auto n=pick(choices);n.id=newId(g,n.id);g.nodes.push_back(n);
-            g.connections.push_back({previous,{n.id,"in"}});previous={n.id,"out"};
-            label+=(i?", ":"")+n.id;
+        const bool inVoice=voiceNodes(g,registry).count(link.source.node)>0;
+        struct Candidate { std::string type,input,output; int weight; };
+        std::vector<Candidate> candidates;
+        for(const auto& t:registry){
+            const int f=rollFamily(t.id);
+            if(f!=kEffects&&f!=kFilters&&f!=kResonators)continue;
+            const int weight=s.families[size_t(f)].chance;
+            if(weight==0||t.id=="filter.bypass"||(inVoice&&isGlobalOnly(t.id)))continue;
+            const Port* in=nullptr;const Port* out=nullptr;
+            for(const auto& p:t.inputs)if(p.type==SignalType::Audio&&p.channels==link.channels){in=&p;break;}
+            for(const auto& p:t.outputs)if(p.type==SignalType::Audio&&p.channels==link.channels){out=&p;break;}
+            if(in&&out)candidates.push_back({t.id,in->id,out->id,weight});
         }
-        if(link.output)g.outputs[size_t(link.index)]=previous;else g.connections[size_t(link.index)].source=previous;
-        return label;
+        if(candidates.empty())throw std::invalid_argument("No module family is enabled for chains");
+        const int length=integer(s.modulesMin,s.modulesMax);
+        for(int attempt=0;attempt<8;++attempt){
+            auto trial=d;auto& tg=trial.graph;
+            auto previous=link.source;
+            std::string label="Added "+std::to_string(length)+" after "+previous.node+": ";
+            for(int i=0;i<length;++i){
+                int total=0;for(const auto& c:candidates)total+=c.weight;
+                int r=integer(1,total);const Candidate* choice=&candidates.back();
+                for(const auto& c:candidates){r-=c.weight;if(r<=0){choice=&c;break;}}
+                std::string stem=panel(choice->type).name;
+                std::transform(stem.begin(),stem.end(),stem.begin(),[](unsigned char c){return std::isalnum(c)?char(std::tolower(c)):'_';});
+                NodeSpec n{newId(tg,stem),choice->type,{}};
+                vary(trial,n,depth(s,rollFamily(choice->type)),s);
+                tg.nodes.push_back(n);
+                tg.connections.push_back({previous,{n.id,choice->input}});previous={n.id,choice->output};
+                label+=(i?", ":"")+n.id;
+            }
+            if(link.output)tg.outputs[size_t(link.index)]=previous;else tg.connections[size_t(link.index)].source=previous;
+            try{compileGraph(tg,registry);}catch(const std::exception&){continue;}
+            d=std::move(trial);
+            return label;
+        }
+        throw std::invalid_argument("No valid chain found for this link");
     }
 };
 }

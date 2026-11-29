@@ -224,6 +224,158 @@ public:
         if(code=='0'){setDensity(44);return true;}
         return false;
     }
+    // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
+    void rollRangeChecks(const File& directory){
+        auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
+        auto node=[](const RackDocument& d,const std::string& id)->const NodeSpec&{
+            auto it=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id;});
+            if(it==d.graph.nodes.end())throw std::runtime_error("Missing node "+id);return *it;};
+        auto value=[&](const RackDocument& d,const std::string& id,const Parameter& p){
+            for(const auto& e:node(d,id).parameters)if(e.first==p.id)return e.second;return p.initial;};
+        auto spec=[](const std::string& type,const std::string& id)->const Parameter&{
+            const auto& ps=panel(type).parameters;auto it=std::find_if(ps.begin(),ps.end(),[&](const Parameter& p){return p.id==id;});
+            if(it==ps.end())throw std::runtime_error("Missing parameter "+id);return *it;};
+        // Largest normalised move of any parameter of one module, and how many moved.
+        auto moved=[&](const RackDocument& a,const RackDocument& b,const std::string& id,float* largest=nullptr){
+            int count=0;float most=0;const auto& type=node(a,id).type;
+            for(const auto& p:panel(type).parameters){
+                const float x=value(a,id,p),y=value(b,id,p);
+                if(x==y)continue;++count;
+                most=std::max(most,std::abs(PatchVariation::normalise(p,y)-PatchVariation::normalise(p,x)));
+            }
+            if(largest)*largest=most;return count;};
+        auto attempt=[&](PatchVariation& g,RackDocument& d,Roll mode,const std::string& focus,const RollSettings& s){
+            try{g.apply(d,mode,focus,s,registry);return true;}catch(const std::exception&){return false;}};
+        const auto aether=starterDocument(45,.25f),pairing=starterDocument(42,.25f);
+
+        // 1. Amount: 0 changes nothing; 20 stays within 20% of the range; 100 reaches most of it.
+        {
+            RollSettings zero;zero.amount=0;auto d=aether;PatchVariation g(7);
+            require(!attempt(g,d,Roll::module,"aether",zero)&&JSON::toString(rackJSON(d))==JSON::toString(rackJSON(aether)),"Amount 0 changes nothing");
+            RollSettings small;small.amount=20;small.controlsMin=small.controlsMax=16;
+            for(int i=0;i<40;++i){auto t=aether;float most=0;require(attempt(g,t,Roll::module,"aether",small),"Amount 20 rolls");moved(aether,t,"aether",&most);
+                require(most<=.2f+1e-3f,"Amount 20 keeps every change within 20% of the range");}
+            RollSettings full;full.amount=100;full.controlsMin=full.controlsMax=16;
+            std::set<int> bins;const auto& damping=spec("resonator.modal_synth","damping");
+            for(int i=0;i<400;++i){auto t=aether;if(attempt(g,t,Roll::module,"aether",full))bins.insert(std::min(9,int(PatchVariation::normalise(damping,value(t,"aether",damping))*10)));}
+            require(bins.size()>=8,"Amount 100 reaches most of a control's range");
+        }
+        // 2. Controls min-max bounds the number of changed controls.
+        {
+            PatchVariation g(11);
+            for(int k:{1,3}){RollSettings s;s.controlsMin=s.controlsMax=k;s.amount=50;
+                for(int i=0;i<20;++i){auto t=aether;require(attempt(g,t,Roll::module,"aether",s),"Counted roll");const int n=moved(aether,t,"aether");
+                    require(n>=1&&n<=k,"Controls min-max bounds a module roll");}}
+        }
+        // 3. Family Chance 0 excludes a family; per-family Warp sets each family's depth.
+        {
+            PatchVariation g(13);RollSettings s;s.families[kResonators].chance=0;s.controlsMin=s.controlsMax=6;
+            for(int i=0;i<20;++i){auto t=pairing;attempt(g,t,Roll::patch,"",s);require(moved(pairing,t,"halo")==0,"Chance 0 keeps a family out of patch rolls");}
+            RollSettings w;w.perFamily=true;w.families[kResonators].warp=10;w.families[kEffects].warp=60;w.controlsMin=w.controlsMax=8;
+            for(int i=0;i<20;++i){auto t=pairing;require(attempt(g,t,Roll::patch,"",w),"Warp roll");float h=0,c=0;moved(pairing,t,"halo",&h);moved(pairing,t,"cumulus",&c);
+                require(h<=.1f+1e-3f&&c<=.6f+1e-3f,"Each family stays within its own Warp");}
+        }
+        // 4. Model change switches models and modes; momentary switches never change.
+        {
+            PatchVariation g(17);auto weft=starterDocument(47,.25f);std::string id;
+            for(const auto& n:weft.graph.nodes)if(n.type=="osc.macro")id=n.id;
+            require(!id.empty(),"Weft example has a Weft module");
+            const auto& model=spec("osc.macro","model");
+            RollSettings on;on.modelChance=100;RollSettings off;off.modelChance=0;
+            bool switched=false;
+            for(int i=0;i<30;++i){auto t=weft;attempt(g,t,Roll::module,id,on);switched|=value(t,id,model)!=value(weft,id,model);}
+            require(switched,"Model change at 100% switches Weft's model");
+            for(int i=0;i<30;++i){auto t=weft;attempt(g,t,Roll::module,id,off);require(value(t,id,model)==value(weft,id,model),"Model change at 0% keeps the model");}
+            bool resonator=false;const auto& play=spec("resonator.modal_synth","play");const auto& kind=spec("resonator.modal_synth","model");
+            for(int i=0;i<40;++i){auto t=aether;attempt(g,t,Roll::module,"aether",on);resonator|=value(t,"aether",kind)!=value(aether,"aether",kind);
+                require(value(t,"aether",play)==0,"PLAY never rolls");}
+            require(resonator,"Model change reaches Aether's resonator");
+        }
+        // 5. Routes: count, side split, rate and depth ranges, and Reroll movements.
+        {
+            PatchVariation g(19);
+            for(int share:{0,100}){
+                RollSettings s;s.routesMin=3;s.routesMax=5;s.soundShare=share;s.rateMin=.05f;s.rateMax=.2f;s.depthMin=10;s.depthMax=20;
+                for(int i=0;i<10;++i){
+                    auto t=pairing;require(attempt(g,t,Roll::modulation,"",s),"Routing roll");
+                    const size_t added=t.graph.modulations.size()-pairing.graph.modulations.size();
+                    require(added>=3&&added<=5,"Routes min-max bounds a routing roll");
+                    for(size_t k=pairing.graph.modulations.size();k<t.graph.modulations.size();++k){
+                        const auto& m=t.graph.modulations[k];
+                        require((rollFamily(node(t,m.destination.node).type)==kEffects)==(share==0),"Sound share puts routes on the chosen side");
+                        require(std::abs(m.amount)>=.1f-1e-5f&&std::abs(m.amount)<=.2f+1e-5f,"Route depth inside its range");
+                        if(PatchVariation::rollMovement(m.source.node)){const auto rate=value(t,m.source.node,spec("mod.lfo","rate"));require(rate>=.05f-1e-5f&&rate<=.2f+1e-4f,"New movement rate inside its range");}
+                    }
+                    RollSettings r=s;r.rateMin=.3f;r.rateMax=.4f;r.depthMin=40;r.depthMax=50;
+                    auto again=t;if(!attempt(g,again,Roll::reroll,"",r))continue;
+                    require(again.graph.modulations.size()==t.graph.modulations.size(),"Reroll keeps the routes");
+                    for(const auto& m:again.graph.modulations)if(PatchVariation::rollMovement(m.source.node)){
+                        require(std::abs(m.amount)>=.4f-1e-5f&&std::abs(m.amount)<=.5f+1e-5f,"Reroll redraws depth inside the new range");
+                        const auto rate=value(again,m.source.node,spec("mod.lfo","rate"));require(rate>=.3f-1e-5f&&rate<=.4f+1e-4f,"Reroll redraws rate inside the new range");}
+                }
+            }
+        }
+        // 6. Chains reach the whole module catalogue and respect family Chance.
+        {
+            PatchVariation g(23);const std::set<std::string> old{"fx.chorus","fx.delay","fx.reverb","fx.granular_texture","mutable.lowpass","spectral.notch","modal.resonator"};
+            std::set<std::string> seen;RollSettings s;s.modulesMin=1;s.modulesMax=2;
+            for(int preset:{0,45})for(int i=0;i<25;++i){auto t=starterDocument(preset,.25f);const auto before=t.graph.nodes.size();
+                if(!attempt(g,t,Roll::chain,"",s))continue;validateRack(t.graph);for(size_t k=before;k<t.graph.nodes.size();++k)seen.insert(t.graph.nodes[k].type);}
+            require(std::any_of(seen.begin(),seen.end(),[&](const std::string& x){return !old.count(x);}),"Chains insert modules beyond the seven generic processors");
+            RollSettings only=s;only.families[kEffects].chance=0;only.families[kFilters].chance=0;
+            for(int i=0;i<15;++i){auto t=starterDocument(0,.25f);const auto before=t.graph.nodes.size();if(!attempt(g,t,Roll::chain,"",only))continue;
+                for(size_t k=before;k<t.graph.nodes.size();++k)require(rollFamily(t.graph.nodes[k].type)==kResonators,"Chains respect family Chance");}
+        }
+        // 7. Locks: a locked module or control never changes, and locks survive save and recall.
+        {
+            PatchVariation g(29);auto whole=aether;whole.rollLocks.insert("aether");
+            require(!attempt(g,whole,Roll::module,"aether",RollSettings{}),"A locked module refuses a roll");
+            auto part=aether;part.rollLocks.insert("aether.damping");RollSettings s;s.amount=100;s.controlsMin=s.controlsMax=16;
+            const auto& damping=spec("resonator.modal_synth","damping");
+            for(int i=0;i<20;++i){auto t=part;require(attempt(g,t,Roll::module,"aether",s),"Partly locked roll");require(value(t,"aether",damping)==value(part,"aether",damping),"A locked control never changes");}
+            require(readRack(rackJSON(part)).rollLocks==part.rollLocks,"Locks survive save and recall");
+        }
+        // 8. Feedback and resonance stop at 85% of their range.
+        {
+            PatchVariation g(31);RollSettings s;s.amount=100;s.controlsMin=s.controlsMax=16;const auto& feedback=spec("fx.granular_texture","feedback");
+            for(int i=0;i<60;++i){auto t=pairing;attempt(g,t,Roll::module,"cumulus",s);require(PatchVariation::normalise(feedback,value(t,"cumulus",feedback))<=.85f+1e-4f,"Feedback capped at 85%");}
+        }
+        // 9. Level check: rolls on real patches never leave them silent or clipping, and report the change.
+        {
+            RollSettings bold;bold.amount=60;bold.modelChance=30;
+            for(int preset:{45,46,42}){
+                require(loadFactory(preset),"Level-check fixture loads");drain();
+                const auto baseline=probe(document);
+                for(int i=0;i<5;++i){
+                    const auto result=rollPatch(Roll::patch,"",bold);drain();
+                    if(!rollUndo)continue;   // a refused roll changes nothing
+                    require(result.contains("level"),"A roll reports its level change");
+                    const auto after=probe(document);
+                    require(after.rms>baseline.rms*1e-3&&after.peak<.99f,"A roll never leaves the patch silent or clipping");
+                    undoRoll();drain();
+                }
+            }
+        }
+        // 10. The panel: every control present, wheel never edits, settings persist.
+        {
+            require(loadFactory(46),"Panel fixture");drain();
+            showVariations("aether");
+            require(variations&&variations->find("Amount")&&variations->find("Model change")&&variations->find("Rate min")&&variations->find("Depth max")
+                    &&variations->familySlider(kEffects,true),"Roll range controls present");
+            for(auto* sl:variations->sliders())require(!sl->isScrollWheelEnabled(),"Scroll wheel never edits a roll range");
+            variations->find("Amount")->setValue(64,sendNotificationSync);
+            require(rollSettings().amount==64,"Roll ranges persist in the preferences");
+            {FileOutputStream stream(directory.getChildFile("roll-ranges-panel.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Roll ranges capture");}
+            if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
+            storeRollSettings(RollSettings{});
+        }
+        require(directory.getChildFile("roll-ranges-check.txt").replaceWithText(
+            "PASS: Amount 0/20/100, controls count, family Chance and Warp, model change, routes count/side/rate/depth and reroll, "
+            "chains beyond the old catalogue with family Chance, locks with recall, feedback cap, level check on three factory patches, panel and persistence.\n"),
+            "Write roll ranges receipt");
+    }
     // Native smoke checks and screenshots; no audio device is opened.
     void snapshots(const File& directory) {
         stopTimer();directory.createDirectory();
@@ -248,9 +400,10 @@ public:
             back->onClick();require(!rollUndo && JSON::toString(rackJSON(document),true)==original,"Panel restores the sound");
             if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
 
+            RollSettings fixed;fixed.modulesMin=fixed.modulesMax=2;fixed.routesMin=fixed.routesMax=1;
             for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::modulation,Roll::chain}){
                 const auto count=document.graph.nodes.size();
-                rollPatch(mode,"aether",2,2);
+                rollPatch(mode,"aether",fixed);
                 require(rollUndo.has_value(),"Variation accepted");
                 require(handles.at("sequence")==sequenceHandle,"Variation retained the playing sequencer");
                 require(JSON::toString(rackJSON(document),true)!=original,"Roll changed saved sound");
@@ -271,19 +424,21 @@ public:
             cableFixture.graph.connections.push_back({{"aether","out"},{"sum","a"}});
             cableFixture.graph.outputs={{"sum","out"}};
             require(commit(std::move(cableFixture),"sum"),"Open audio cable fixture");
-            rollPatch(Roll::cable,"",1,1);
+            rollPatch(Roll::cable,"",fixed);
             require(rollUndo && document.graph.connections.size()==rollUndo->before.graph.connections.size()+1,"Compatible audio cable added");
             undoRoll();
             // Exercise both mono and stereo inserts and the entire offered count range.
             for(int length=1;length<=8;++length)for(int preset:{0,45}){
                 auto trial=starterDocument(preset,.25f);const auto count=trial.graph.nodes.size();
                 PatchVariation generator(uint32_t(length*31+preset));
-                generator.apply(trial,Roll::chain,"",length,length,registry);
+                RollSettings span;span.modulesMin=span.modulesMax=length;
+                generator.apply(trial,Roll::chain,"",span,registry);
                 validateRack(trial.graph);require(trial.graph.nodes.size()==count+size_t(length),"Chain obeys count");
                 Runtime playback(trial.graph);float l[256],r[256];playback.render(l,r,256,{57,.8f,true,true});
                 for(int i=0;i<256;++i)require(std::isfinite(l[i]) && std::isfinite(r[i]),"Finite chain render");
             }
             require(directory.getChildFile("variation-check.txt").replaceWithText("PASS: module, patch, range, modulation, audio cable, mono/stereo chains 1 through 8, live controls, sequencer continuity, recall and undo.\n"),"Write variation receipt");
+            rollRangeChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -310,7 +465,8 @@ public:
         require(document.graph.nodes.size()==originalCount+1&&!handles.at(selected),"Added module should be dormant");
         removeSelected();require(document.graph.nodes.size()==originalCount,"Remove dormant module");
         selectNode("filter");
-        require(inputs.size()==2,"Filter routing inputs");
+        // The rows persist and only grow with the largest module selected so far; check this module's own ports.
+        require(editor.instance=="filter"&&type(editor.current).inputs.size()==2&&inputs.size()>=2,"Filter routing inputs");
         inputs[1]->choice.setSelectedId(1,sendNotificationSync); // optional control disconnect
         require(std::none_of(document.graph.connections.begin(),document.graph.connections.end(),[](const Connection& c){return c.destination.node=="filter"&&c.destination.port=="mod";}),"Disconnect control");
         selectNode("filter");int envelopeId=0;
@@ -548,7 +704,8 @@ public:
         }
         {
             const auto exact=JSON::toString(rackJSON(document),true);
-            rollPatch(Roll::modulation,"",1,1);require(loading,"Spectral routing roll uses its worker");
+            RollSettings one;one.routesMin=one.routesMax=1;
+            rollPatch(Roll::modulation,"",one);require(loading,"Spectral routing roll uses its worker");
             drain();require(rollUndo && document.graph.modulations.size()==2,"Background roll installed with undo");
             undoRoll();require(loading,"Spectral roll undo uses its worker");drain();
             require(!rollUndo && JSON::toString(rackJSON(document),true)==exact,"Background undo restores the exact embedded patch");
@@ -1727,12 +1884,58 @@ private:
             current.parameters=desired.parameters;
         }
     }
-    String rollPatch(Roll mode,const std::string& id,int lo,int hi){
+    // Requests 172, 179, 180: the roll ranges persist in the app preferences; locks travel with the patch.
+    RollSettings rollSettings() const {
+        const auto stored=prefs.text("rollSettings","");
+        if(stored.isNotEmpty())return RollSettings::fromVar(JSON::parse(stored));
+        RollSettings s;   // carry the 0.0.44 module range forward
+        s.modulesMin=std::clamp(int(prefs.number("rollMin",1)),1,8);s.modulesMax=std::clamp(int(prefs.number("rollMax",3)),s.modulesMin,8);
+        return s;
+    }
+    void storeRollSettings(const RollSettings& s){prefs.set("rollSettings",JSON::toString(s.toVar(),true));}
+    // 1.5 s of the patch: its own sequencer if it has one, otherwise a held A3. Level after the output gain.
+    struct Loudness { double rms=0; float peak=0; };
+    static Loudness probe(const RackDocument& d){
+        Runtime r(d.graph,sampleBank(d),d.spectral);
+        const bool sequenced=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
+        r.clock.tempo(d.tempo);if(sequenced)r.clock.play(true);
+        std::array<float,480> left{},right{};double sum=0;float peak=0;
+        for(int block=0;block<150;++block){
+            r.render(left.data(),right.data(),480,{57,.8f,!sequenced&&block<100,!sequenced&&block==0},nullptr,nullptr);
+            for(size_t k=0;k<left.size();++k){
+                const float l=left[k]*d.gain,rr=right[k]*d.gain;
+                if(!std::isfinite(l)||!std::isfinite(rr))return {0,99.f};
+                sum+=double(l)*l+double(rr)*rr;peak=std::max({peak,std::abs(l),std::abs(rr)});
+            }
+        }
+        return {std::sqrt(sum/(2.0*150*480)),peak};
+    }
+    String rollPatch(Roll mode,const std::string& id){return rollPatch(mode,id,rollSettings());}
+    String rollPatch(Roll mode,const std::string& id,const RollSettings& settings){
         if(loading)return "Wait for the patch to finish loading";
         try{
-            auto next=document;
-            const auto result=variation.apply(next,mode,id,lo,hi,registry);
-            const bool structural=mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable;
+            // Level check: up to six draws; refuse silence (60 dB down), clipping and rises over 12 dB.
+            const auto baseline=probe(document);
+            const bool judged=baseline.rms>1e-4;
+            std::optional<RackDocument> accepted;std::string result,lastError;double change=0;
+            for(int attempt=0;attempt<6&&!accepted;++attempt){
+                auto next=document;
+                try{result=variation.apply(next,mode,id,settings,registry);}catch(const std::exception& e){if(attempt==0)throw;lastError=e.what();continue;}
+                if(!judged){accepted=std::move(next);break;}
+                Loudness after;
+                try{after=probe(next);}catch(const std::exception& e){lastError=e.what();continue;}
+                change=20*std::log10((after.rms+1e-12)/baseline.rms);
+                const bool clipping=after.peak>=.99f&&baseline.peak<.99f;
+                if(change<-60||change>12||clipping){lastError=change<-60?"silent":clipping?"clipping":"more than 12 dB louder";continue;}
+                accepted=std::move(next);
+            }
+            if(!accepted){
+                const String refusal=String("Six draws failed the level check (")+lastError+"). Nothing changed: lower Amount or Warp.";
+                message(refusal,true);return refusal;
+            }
+            if(judged)result+=(String(", level ")+(change>=0?"+":"")+String(change,1)+" dB").toStdString();
+            auto next=std::move(*accepted);
+            const bool structural=mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll;
             auto before=document;const bool dirty=presetDirty;
             if(structural){
                 if(!commit(std::move(next),selected,{},true))return status.getText();
@@ -1745,6 +1948,29 @@ private:
             if(loading){pendingRollComplete=std::move(finish);return "Preparing the new routing…";}
             finish();return result;
         }catch(const std::exception& e){message(e.what(),true);return e.what();}
+    }
+    // A lock is "node" or "node.parameter". Locks are part of the patch.
+    void toggleRollLock(const std::string& key){
+        if(document.rollLocks.count(key))document.rollLocks.erase(key);else document.rollLocks.insert(key);
+        presetDirty=true;updatePresetDisplay();
+        if(variations)variations->showModules(document,selected);
+    }
+    void showRollLocks(const std::string& node,Component* target){
+        auto found=std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const NodeSpec& x){return x.id==node;});
+        if(found==document.graph.nodes.end())return;
+        const NodeSpec* n=&*found;
+        PopupMenu menu;menu.addSectionHeader(String(node)+"  /  Randomise never changes");
+        menu.addItem(1,"The whole module",true,document.rollLocks.count(node)>0);menu.addSeparator();
+        std::vector<std::string> keys;
+        auto add=[&](const Parameter& p){keys.push_back(p.id);menu.addItem(int(keys.size())+1,String(p.label),!document.rollLocks.count(node),document.rollLocks.count(node+"."+p.id)>0);};
+        for(const auto* p:PatchVariation::controls(document,*n))add(*p);
+        for(const auto* p:PatchVariation::choices(document,*n))add(*p);
+        for(const auto& lock:document.rollLocks)if(lock.rfind(node+".",0)==0&&std::find(keys.begin(),keys.end(),lock.substr(node.size()+1))==keys.end()){
+            keys.push_back(lock.substr(node.size()+1));menu.addItem(int(keys.size())+1,String(keys.back())+" (locked)",true,true);}
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(target),[safe=SafePointer<RackSynth>(this),node,keys](int result){
+            if(!safe||result<=0)return;
+            safe->toggleRollLock(result==1?node:node+"."+keys[size_t(result-2)]);
+        });
     }
     String undoRoll(){
         if(!rollUndo || loading)return "No roll to undo";
@@ -1764,12 +1990,11 @@ private:
         finish();return status.getText();
     }
     void showVariations(const std::string& id){
-        const int lo=std::clamp(int(prefs.number("rollMin",1)),1,8);
-        const int hi=std::clamp(int(prefs.number("rollMax",3)),lo,8);
-        auto popup=std::make_unique<VariationPanel>(document,id,lo,hi,
-            [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node,int a,int b)->String{return safe?safe->rollPatch(mode,node,a,b):String();},
+        auto popup=std::make_unique<VariationPanel>(document,id,rollSettings(),
+            [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node)->String{return safe?safe->rollPatch(mode,node):String();},
             [safe=SafePointer<RackSynth>(this)]()->String{return safe?safe->undoRoll():String();},bool(rollUndo),
-            [safe=SafePointer<RackSynth>(this)](int a,int b){if(safe){safe->prefs.set("rollMin",a);safe->prefs.set("rollMax",b);}});
+            [safe=SafePointer<RackSynth>(this)](const RollSettings& s){if(safe)safe->storeRollSettings(s);},
+            [safe=SafePointer<RackSynth>(this)](const std::string& node,Component* target){if(safe)safe->showRollLocks(node,target);});
         variations=popup.get();
         CallOutBox::launchAsynchronously(std::move(popup),variationButton.getBounds(),this);
     }
@@ -1844,12 +2069,12 @@ private:
         if(!found)return;
         PopupMenu menu;menu.addSectionHeader(String(id)+"  /  rack rows");
         if(handdrum::isHandDrum(modelOf(id))){menu.addItem(6,"Stroke map…");menu.addSeparator();}
-        menu.addItem(7,"Randomise this module…");menu.addSeparator();
+        menu.addItem(7,"Randomise this module…");menu.addItem(8,"Lock from Randomise",true,document.rollLocks.count(id)>0);menu.addSeparator();
         menu.addItem(1,"Start a new row with this module",c>0);
         menu.addItem(2,"Join the row above",c==0&&r>0);
         menu.addItem(3,"Move left",c>0);menu.addItem(4,"Move right",c+1<rows[r].size());
         menu.addSeparator();menu.addItem(5,"Automatic rows (wrap to the window)",true,document.rows.empty());
-        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==7)safe->showVariations(id);else if(result>0)safe->editRows(id,result);});
+        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==7)safe->showVariations(id);else if(result==8)safe->toggleRollLock(id);else if(result>0)safe->editRows(id,result);});
     }
     void editRows(const std::string& id,int action){
         auto rows=document.rows.empty()?hardware.shownRows():document.rows;

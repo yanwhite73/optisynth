@@ -1,0 +1,76 @@
+# Roll ranges: Optimystery-style controls for Randomise
+
+Requests 172, 179 and 180. Yan judged the 0.0.44 rolls inadequate: "nudges 2–5 controls per module by
+4.5–19%". He asked for range controls like Optimystery's. This document fixes the mechanism and the
+acceptance checks before implementation.
+
+## What Optimystery does, and what carries over
+
+| Optimystery (source) | Optisynth |
+| --- | --- |
+| AMOUNT 0–100%, measured from the saved state ([generator_spec](../../../ableton/randomizer/docs/product/generator_spec.md)) | **Amount** 0–100%. Each chosen control lands anywhere inside ± Amount × its range, centred on the saved value. At 100% it can land anywhere in the range. At 0 nothing changes |
+| All / Granular mode; per-family probability and warp ([design §3](../../../ableton/randomizer/docs/product/design.md)) | **Per-family warp** switch. Off: Amount applies everywhere. On: each family uses its own Warp |
+| Family probability (0 excludes) | **Chance** per family, 0–100%: the likelihood that a module of that family joins a patch or selection roll. It is also the family's weight when a chain picks modules. 0 excludes the family |
+| Device count min–max | **Modules** min–max (1–8), for a selection and for a chain's length (unchanged) |
+| — | **Controls** min–max (1–16) per rolled module. Controls shown on the synth panel come first |
+| Quantized type selectors are rolled (Collision, Meld, Wavetable) | **Model change** 0–100%: the chance that a rolled module also switches its model, mode, shape or quality to a different value |
+| LFO targets min–max (1–16), instrument % ([LFO rows](../../../ableton/randomizer/docs/architecture/lfo_rows_contract.md)) | **Routes** min–max (1–16) per routing roll. **Sound share** %: how many routes land on sound modules rather than effects; the other side fills in when one has too few targets |
+| Rate and depth ranges | **Rate** min–max (0.01–10 Hz) and **Depth** min–max (1–100% of the target's range) for new movements |
+| Per-row dice | **Reroll movements** redraws the rate, shape and depth of every randomiser-made movement inside the current ranges. Routes from the patch's own sources keep their source |
+| Curated targets; feedback and resonance capped at 0.85; level, gain, pitch and tuning excluded | Feedback and resonance are rolled but capped at 85% of their range. Tuning, output level and gain stay excluded. Momentary and state switches (Play, Seed, Freeze, Hold) never change |
+| Locks | **Locks** per module and per control, saved with the patch. Every roll skips them |
+| — | **Level check.** Each roll renders 1.5 s of the patch before and after, using its sequencer if it has one and a held note if not. It retries up to six draws to avoid silence (−60 dB relative to the original), clipping and rises above +12 dB. It reports the level change |
+
+Families follow each module's own family:
+- Sources: oscillators, drums, Weft, the Spectral engine.
+- Resonators: Halo, Aether, the modal resonator.
+- Filters.
+- Envelopes.
+- Modulation: LFOs.
+- Effects: Mala, Cumulus, the delays and reverbs.
+- Sequencers.
+- Utilities (mixers, VCAs) set levels and are never rolled.
+
+A sequencer joins a patch roll only when its Chance is above 0, which is off by default. When it does,
+it uses Roll seq's Keep mode, so the phrase keeps its pitches and rhythmic identity.
+
+Chains can now insert any rack module whose audio input and output match the link. That includes
+Halo, Aether (through STRK IN), Mala, Cumulus and the delays. Modules are weighted by family Chance,
+each new module is rolled with the current Amount, and the graph must compile.
+
+Settings persist in the app preferences. Locks persist in the patch.
+
+## Status
+
+Implemented in 0.0.47 (`app/PatchVariation.h`, `app/VariationPanel.h`, the roll handling in `app/RackEditor.h`, and `rollLocks` in `app/PatchIO.h`). All ten checks below pass in the native suite (`rollRangeChecks`). Their receipt is `roll-ranges-check.txt` in the review folder, beside the panel capture `roll-ranges-panel.png`.
+
+Two constraints came from the runtime and now shape every roll:
+- A once-per-rack module (Halo, Aether, the effects) cannot sit inside a per-voice path. Chains inserted inside a voice use only voice-capable modules.
+- Nothing per-voice can feed or modulate a module after the voice mixer. Cables and routes respect this.
+
+Defaults: Amount 35%, 2–6 controls, 1–3 modules, every sound family at 100% Chance, Sequencers 0%, Model change 0%, 1–3 routes at 0.03–0.5 Hz and 5–20% depth, sound share 60%.
+
+Not yet built:
+- A separate reroll for each movement row, as in Optimystery. Reroll movements redraws them all.
+- Tempo-synced movement rates. The rack LFO has no sync.
+- Routes into the modules' CV sockets. Routes move the controls themselves, which has the same effect as an attenuverted CV.
+
+## Acceptance checks (native, before delivery)
+
+1. Amount 0 changes nothing. At Amount 20 every change stays within 20% of the range, in normalised
+   units for logarithmic controls. At 100, 200 rolls of one control cover at least 80% of its range.
+2. Controls min–max bounds the number of changed controls per module.
+3. A family with Chance 0 is never rolled and never inserted. With per-family warp on, each family
+   stays within its own Warp.
+4. Model change at 100% switches Weft's model and Aether's resonator; at 0% they never change.
+   Momentary switches never change.
+5. Routes min–max bounds the routes added. New rates and depths fall inside their ranges. Sound share
+   0 and 100 put every route on effects or on sound modules, falling back when one side is empty.
+   Reroll movements keeps the routes but redraws their values inside the ranges.
+6. Chains insert modules beyond the seven generic processors, compile, and respect family Chance.
+7. Locked modules and locked controls never change. Locks survive save and recall.
+8. Feedback and resonance never exceed 85% of their range after a roll.
+9. Across 30 rolls at Amount 60 on three factory patches, none leaves the patch silent or clipping.
+   Each roll reports its level change.
+10. The panel shows every control; wheel scrolling never changes them. The settings persist, and the
+    existing variation receipt still passes.

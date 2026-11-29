@@ -1714,3 +1714,13 @@ Claude reviewed the modules, patches and randomisation delivered through 0.0.44 
 - Locks per module and per control.
 - Safe caps (feedback and resonance) and a post-roll level check.
 - The sequencer roll (176) should share the same controls.
+
+## 29 November 2026 — Roll ranges (requests 179–181)
+
+Yan rejected the 0.0.44 rolls' fixed 2–5 controls at 4.5–19% and asked for Optimystery's range controls. Claude read Optimystery's design documents and mapped each control before coding: AMOUNT, per-family probability and warp, count min–max, LFO rate and depth ranges, curated caps and exclusions, and quantized type selectors. The mechanism and ten acceptance checks are in [ROLL_RANGES.md](../architecture/ROLL_RANGES.md). Built on branch `ranges` while Codex delivered Memory loom.
+
+The voice rule shaped the build. The runtime refuses a once-per-rack module inside a per-voice path ("Only the Voice mixer can read individual voices"), and a per-voice source modulating anything after the mixer. The old chain list avoided this only because its mono choices happened to be voice-capable. The roller now computes the voice group the same way the runtime does, and chains, cables and routes stay legal.
+
+The new checks exposed a fragile existing check. "Filter routing inputs" compared the editor's routing-row vector to 2. That vector only grows, with the largest module selected earlier in the run, so selecting Aether (17 inputs) earlier broke it. It now checks the selected module's own ports.
+
+The panel first captured as blank text. It had no background, and JUCE's default white text fell on the capture's white. The panel now paints its own background and sets every colour explicitly.

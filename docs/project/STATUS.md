@@ -8,6 +8,20 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.47 — Randomise with range controls
+
+Click **Randomise**. The controls follow Optimystery's:
+- **Amount** sets how far each rolled control can move from its saved value. 0 changes nothing; 100 can reach anywhere in its range.
+- **Controls** and **Modules** min–max set how many controls per module change, and how many modules a selection or chain takes.
+- **Families** gives Sources, Resonators, Filters, Envelopes, Modulation, Effects and Sequencers each a **Chance**. 0 leaves that family alone. With **Per-family warp** on, each family also gets its own depth.
+- **Model change** lets a roll switch Weft's model, Aether's resonator, Halo's model, Cumulus' mode or an LFO's shape.
+- **Movement** adds 1–16 routes at a time, within your **Rate** and **Depth** ranges. **Sound share** splits them between sound modules and effects. **Reroll movements** redraws the movements earlier rolls added.
+- **Insert chain** can now add any module whose audio fits the path, including Halo, Aether, Mala and the delays. Modules inside a voice stay voice-capable.
+
+**Locks…** (or **Lock from Randomise** in a card's menu) protects a whole module or single controls, and the locks save with the patch.
+
+Every roll renders a moment of the patch first and refuses results that go silent, clip or jump more than 12 dB, trying up to six draws. The status line reports the level change. Feedback and resonance stop at 85% of their range. Tuning, output level and gain are never rolled. The settings are remembered between sessions. [Design and checks](../architecture/ROLL_RANGES.md)
+
 ## 0.0.46 — Memory loom and Twin loops
 
 **Memory loom / Passing thread** plays an eight-step plucked figure. Press **Play seq**, listen for a pitch change as the loop turns and use **Catch pitch** to keep the pass you like. **Change one** revises one decision in either lane. **Roll seq → Keep mode** draws a different take within the current scale and length. **Total random** also changes the seed, division, scale and length. Memory loom is an original design inspired by the independent timing and pitch memories in Marbles. [Playing and capture guide](../architecture/MEMORY_LOOM.md)

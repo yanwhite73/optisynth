@@ -18,7 +18,8 @@ struct PanelSection { std::string title; std::vector<PanelControl> controls; };
 struct PanelLayout { std::string style; std::vector<PanelSection> sections; };
 struct RackDocument { GraphSpec graph; float gain=.25f; std::map<std::string,SampleReference> samples; SpectralBank spectral; float tempo=120;
     PresetInfo info; std::string view; PanelLayout panel;
-    std::vector<std::vector<std::string>> rows; };   // request 72: rack rows chosen by hand; empty = wrap to the window
+    std::vector<std::vector<std::string>> rows;   // request 72: rack rows chosen by hand; empty = wrap to the window
+    std::set<std::string> rollLocks; };   // request 180: "node" or "node.parameter" that Randomise never changes
 inline SpectralPtr effectiveSpectral(const RackDocument& d,const std::string& id){
     auto state=d.spectral.find(id);if(state==d.spectral.end()||!state->second)return {};
     auto patch=state->second->patch;auto values=partials::liveValues(patch);const auto& specs=panel("spectral.engine").parameters;
@@ -972,7 +973,9 @@ inline juce::var rackJSON(const RackDocument& document) {
     layout->setProperty("sections",sections);root->setProperty("panel",juce::var(layout));
     auto* rack=new juce::DynamicObject;juce::Array<juce::var> rows;
     for(const auto& row:document.rows){juce::Array<juce::var> ids;for(const auto& id:row)ids.add(juce::String(id));rows.add(ids);}
-    rack->setProperty("rows",rows);root->setProperty("rack",juce::var(rack));return root;
+    rack->setProperty("rows",rows);
+    if(!document.rollLocks.empty()){juce::Array<juce::var> locks;for(const auto& l:document.rollLocks)locks.add(juce::String(l));rack->setProperty("rollLocks",locks);}
+    root->setProperty("rack",juce::var(rack));return root;
 }
 inline std::string boundedText(const juce::var& v,int maximum,const char* what) {
     if(v.isVoid())return {};
@@ -1011,6 +1014,10 @@ inline void readPresetFields(const juce::var& value,RackDocument& d) {
         auto* rows=rack["rows"].getArray();if(!rack.isObject()||!rows||rows->size()>kMaximumNodes)throw std::invalid_argument("Invalid rack rows");
         for(const auto& row:*rows){auto* ids=row.getArray();if(!ids||ids->size()>kMaximumNodes)throw std::invalid_argument("Invalid rack row");
             std::vector<std::string> list;for(const auto& id:*ids)list.push_back(identifier(id));d.rows.push_back(std::move(list));}
+        if(const auto& locks=rack["rollLocks"];!locks.isVoid()){
+            auto* list=locks.getArray();if(!list||list->size()>kMaximumNodes*8)throw std::invalid_argument("Invalid roll locks");
+            for(const auto& l:*list){const auto text=boundedText(l,200,"roll lock");if(text.empty())throw std::invalid_argument("Empty roll lock");d.rollLocks.insert(text);}
+        }
     }
 }
 inline RackDocument readRack(const juce::var& value) {
