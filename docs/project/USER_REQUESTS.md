@@ -1871,4 +1871,26 @@ I think lfo could be a separate range to modules
 I'm also not seeing the regular synth voices that are great for pads much
 ```
 
+Follow-up, sent straight after:
+
+```text
+or at all
+```
+
 Sent during request 205. Generate new patch only chose Weft, modal percussion, the bass drum, Aether or Halo as its voice. The analog polyphonic voices (VCOs, filter and envelopes into the voice mixer) never appeared.
+
+## 207 — Add module in the next slot
+
+```text
+both panel and modules could have a + in next slot for add module
+```
+
+Sent during requests 205–206. The rack view and the synth panel should end with a "+" tile that opens the module browser.
+
+## 208 — Ominous voice is not intuitive
+
+```text
+what is ominous voice? its not intuitive
+```
+
+Sent during requests 205–207. The Aether switch takes its name from the source firmware's hidden mode. When on, it replaces the exciter and resonator with two FM oscillators with feedback, through a pair of resonant filters and a stereo spatialiser. The label and tooltip should say this.
