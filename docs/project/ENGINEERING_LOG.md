@@ -1918,3 +1918,4 @@ Delivered as 0.0.58 from the main checkout (executable SHA-256 `7d5201e1c95d…`
 - **Yan's settings over his library:** Amount 11%, modules 5–All, model 0%, 117 patches. All patch-variation, movement and CV draws sounded. Three module-die draws on modal percussion were refused. Two chains on "Bass drum variation stomp" were also refused, because the processor made it 33 dB quieter.
 - Single draws with no audible change were 16–22 per mode; none remained after the check.
 
+Delivered as 0.0.59 from the main checkout (executable SHA-256 `050b9aa65514…`) after 669 optimised modular checks and the native suite passed there. Captures: `build/reviews/clarity-0.0.59/` (roll-changes.png, add-tile.png, add-tile-modular.png).
