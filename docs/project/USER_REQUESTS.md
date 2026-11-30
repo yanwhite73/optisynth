@@ -1811,3 +1811,15 @@ also does roll in any form only affect connected controls?
 ```
 
 Patch, subset and new modulation rolls select output-reachable modules. Control eligibility is a separate filter. It recognises active Spectral assignments, locks and excluded parameter types, but does not generally check conditional inputs or bypass. A direct module die explicitly targets its instance. Reroll movements targets earlier generated LFOs and routes by identity.
+
+## 200 — Review recent changes, choose the next module, learn from saved favourites
+
+Yan pasted the reply to request 199 (0.0.56) and asked:
+
+```text
+review recent changes:
+and which module is next.
+also review the generated favourites I have saved for pointers on what I like
+```
+
+Asked of Claude. The pasted reply says a roll can change an inactive control and still pass the whole-patch audio check.
