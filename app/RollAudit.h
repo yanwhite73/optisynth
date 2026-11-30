@@ -55,14 +55,17 @@ inline RollLoudness auditOutput(const RackDocument& doc,bool audition){
     return l;
 }
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
-    RollSettings s;s.amount=83;s.controlsMin=12;s.controlsMax=16;s.modulesMin=3;s.modulesMax=8;s.modelChance=46;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;
+    // The panel's defaults since request 205: controls as a 10-30% share. controls=a-b switches to fixed counts.
+    RollSettings s;s.share=true;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;
     for(const auto& a:args){
         const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
         auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
         if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
         else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
         else if(key=="patches")extra=juce::File(value.unquoted());
-        else if(key=="controls")range(s.controlsMin,s.controlsMax);else if(key=="modules")range(s.modulesMin,s.modulesMax);
+        else if(key=="controls"){range(s.controlsMin,s.controlsMax);s.share=false;}else if(key=="share"){range(s.shareMin,s.shareMax);s.share=true;}
+        else if(key=="modules"){if(value.endsWith("all")){s.modulesMin=value.upToFirstOccurrenceOf("-",false,false).getIntValue();s.modulesMax=RollSettings::kAllModules;}else range(s.modulesMin,s.modulesMax);}
+        else if(key=="lfos")range(s.routesMin,s.routesMax);
         else throw std::runtime_error("Unknown audit option "+a.toStdString());
     }
     s.validate();
@@ -82,6 +85,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     juce::String masterLevels="patch,raw_rms,raw_peak,master_rms,device_peak\n";
     int skipped=0;const auto registry=moduleRegistry();
     for(auto& [name,doc]:patches){
+        if(rolls==0)break;   // rolls=0: generated racks only
         try{prepareSamples(doc);}catch(...){}
         RollLoudness before,legacyBefore;
         try{before=rollListen(doc);legacyBefore=legacyProbe(doc);}catch(...){++skipped;continue;}
@@ -102,7 +106,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
             }
             return it->second;
         };
-        for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::chain,Roll::modulation,Roll::cv}){
+        for(auto mode:{Roll::module,Roll::patch,Roll::chain,Roll::modulation,Roll::cv}){   // Vary patch covers the old selection roll (request 205)
             const std::string modeName=mode==Roll::module?"module":mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":mode==Roll::cv?"cv cable":"modulation";
             const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv;
             const int seconds=mode==Roll::modulation||mode==Roll::cv?6:3;
@@ -146,7 +150,8 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         }
     }
     juce::String summary;
-    summary<<"Roll audit: Amount "<<s.amount<<"%, controls "<<s.controlsMin<<"-"<<s.controlsMax<<", modules "<<s.modulesMin<<"-"<<s.modulesMax
+    summary<<"Roll audit: Amount "<<s.amount<<"%, controls "<<(s.share?juce::String(s.shareMin)+"-"+juce::String(s.shareMax)+"% of each module":juce::String(s.controlsMin)+"-"+juce::String(s.controlsMax))
+           <<", modules "<<s.modulesMin<<"-"<<(s.modulesMax==RollSettings::kAllModules?juce::String("all"):juce::String(s.modulesMax))<<", LFOs "<<s.routesMin<<"-"<<s.routesMax
            <<", model change "<<s.modelChance<<"%, "<<rolls<<" draws per mode per patch; "<<int(patches.size())-skipped<<" patches judged, "<<skipped<<" silent or unrenderable before rolling.\n";
     if(localDice)summary<<"Targeted module dice used a local Amount range of "<<localDice->amountMin<<"–"<<localDice->amountMax<<"%.\n";
     for(const auto& [mode,t]:tally)
@@ -167,9 +172,10 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         if(!result.doc)throw std::runtime_error("Generation seed "+std::to_string(seed)+": "+result.lastReason);
         const auto& doc=*result.doc;
         const auto l=auditOutput(doc,true);
-        const int count=int(doc.graph.nodes.size());
-        if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>MasterDynamics::ceiling+1e-6f || count<generationSettings.modulesMin || count>generationSettings.modulesMax)
-            throw std::runtime_error("Generated rack failed independent playback or module-count check: seed "+std::to_string(seed));
+        const int count=PatchVariation::budgetCount(doc);
+        if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>MasterDynamics::ceiling+1e-6f || count<generationSettings.modulesMin || count>std::min(generationSettings.modulesMax,8))
+            throw std::runtime_error("Generated rack failed independent playback or module-count check: seed "+std::to_string(seed)+", "+std::to_string(count)+" modules ("
+                +std::to_string(generationSettings.modulesMin)+"-"+std::to_string(generationSettings.modulesMax)+"), rms "+std::to_string(l.rms)+", peak "+std::to_string(l.peak)+": "+result.summary);
         generations<<seed<<","<<count<<","<<juce::String(20*std::log10(l.rms),2)<<","<<juce::String(l.peak,4)<<","<<result.attempts
                    <<","<<juce::String(result.summary).replace(","," /")<<"\n";
     }

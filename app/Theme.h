@@ -30,4 +30,19 @@ inline juce::Colour familyColour(int f){
 namespace theme {
 inline const juce::Colour surface(0xff1c2125),raised(0xff252b30),line(0xff3a4247),text(0xffe8e5d8),dim(0xff9aa3a8),accent(0xff86b9c7),primary(0xffe0a458);
 }
+// Request 207: the next free slot in the rack and on the synth panel offers to add a module.
+struct AddTile final : juce::Button {
+    AddTile():juce::Button("Add module"){setTooltip("Add a module: browse, filter and sort the catalogue");setTitle("Add module");}
+    void paintButton(juce::Graphics& g,bool over,bool down) override {
+        auto r=getLocalBounds().toFloat().reduced(3);
+        const auto colour=over||down?theme::accent:theme::line.brighter(.4f);
+        juce::Path outline;outline.addRoundedRectangle(r,6);
+        juce::Path dashed;const float dashes[]={6,5};juce::PathStrokeType(1.5f).createDashedStroke(dashed,outline,dashes,2);
+        g.setColour(colour.withAlpha(down?.25f:over?.12f:.05f));g.fillRoundedRectangle(r,6);
+        g.setColour(colour);g.fillPath(dashed);
+        const auto c=r.getCentre().translated(0,-10);
+        g.drawLine(c.x-14,c.y,c.x+14,c.y,3);g.drawLine(c.x,c.y-14,c.x,c.y+14,3);
+        g.setFont(juce::Font(juce::FontOptions(13.f)));g.drawText("Add module",r.withTop(c.y+20).withHeight(20).toNearestInt(),juce::Justification::centredTop);
+    }
+};
 }

@@ -265,7 +265,7 @@ Panel modalSynthPanel() {
         {"space_amt", "Space amount", "", -1, 1, 0},
         {"play", "Play", "", 0, 1, 0, false, 1},
         {"model", "Resonator", "", 0, 2, 0, false, 1, {"Modal", "String", "Sympathetic strings"}},
-        {"ominous", "Ominous voice", "", 0, 1, 0, false, 1}}};
+        {"ominous", "FM drone voice", "", 0, 1, 0, false, 1}}};
 }
 
 void modalSynthPorts(ModuleType& type) {

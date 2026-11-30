@@ -330,6 +330,16 @@ int main(int argc,char** argv){try {
         renderSecond();
         check(renderSecond()<1e-6,"Replacing a queued generated rack cancels its audition");
     }
+    {
+        // Request 206: voice groups play from key events, so the audition must send them as well as the mono note.
+        Player player;std::vector<float> block(48000);
+        auto renderSecond=[&]{player.collect();player.render(block.data(),int(block.size()));return energy(block);};
+        player.publish(std::make_unique<Runtime>(padPatch(0)));
+        check(renderSecond()<1e-8,"An idle analog pad is silent before its audition");
+        player.auditionGenerated(false);
+        double heard=0;for(int i=0;i<3;++i)heard+=renderSecond();
+        check(heard>1e-3,"A generated analog pad auditions through its voice group");
+    }
     auto g=instrumentPatch("modal.voice","spectral.ahdsfr","spectral.lowpass",true,true);
     Runtime r(g);check(r.activeModules()==4,"One shared envelope for amplitude and filter");
     auto e=r.controls("envelope");e->values[5]=0;

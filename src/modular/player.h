@@ -152,14 +152,14 @@ public:
 private:
     void applyAudition(Note& note,std::array<ClockFrame,quantum>& time,int count,float bpm) noexcept {
         const auto request=auditionRequest_.load(std::memory_order_acquire);
-        if(!request || !active_ || (request>>1)!=active_->patchGeneration_)return;
+        if(!request || !active_ || (request>>1)!=active_->patchGeneration_){releaseAuditionKey();return;}
         if(request!=lastAudition_){
             lastAudition_=request;
             auditionFrame_=0;
             auditionClock_.tempo(bpm);auditionClock_.seek(0);auditionClock_.play(true);
         }
         constexpr int second=48000;
-        if(auditionFrame_>=3*second)return;
+        if(auditionFrame_>=3*second){releaseAuditionKey();return;}
         if(request&1){
             if(playing.load(std::memory_order_relaxed)){auditionFrame_=3*second;return;}
             for(int i=0;i<count;++i)time[i]=auditionClock_.next();
@@ -171,12 +171,19 @@ private:
             note.midi=pitches[step];note.velocity=.8f;note.gate=within<38400;
             note.trigger=step!=auditionStep_ || auditionFrame_==0;
             auditionStep_=step;
+            // Request 206: voice groups (the analog pads) play from key events, not the mono note.
+            if(note.trigger){releaseAuditionKey();keys_.push({0,1,uint64_t(note.midi)+1,NoteEventKind::On,note.midi,.8f});auditionKey_=note.midi;}
+            else if(!note.gate)releaseAuditionKey();
         }
         auditionFrame_+=count;
     }
     std::atomic<uint64_t> auditionRequest_{0};
     uint64_t lastAudition_=0;
-    int auditionFrame_=0,auditionStep_=-1;
+    int auditionFrame_=0,auditionStep_=-1,auditionKey_=-1;
+    void releaseAuditionKey() noexcept {
+        if(auditionKey_<0)return;
+        keys_.push({0,1,uint64_t(auditionKey_)+1,NoteEventKind::Off,auditionKey_,0.f});auditionKey_=-1;
+    }
     SampleClock auditionClock_;
     struct Key { uint8_t pitch=0,kind=0; float velocity=0; };
     void pushKey(uint8_t pitch,uint8_t kind,float velocity) noexcept {

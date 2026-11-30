@@ -202,8 +202,10 @@ private:
                 s->columns=std::max(1,(int(s->items.size())+1)/2);
                 while(s->columns>1 && s->naturalSize().getWidth()+gap>usable) --s->columns;
                 const auto size=s->naturalSize();box.items.add(FlexItem(*s).withWidth(float(size.getWidth())).withHeight(float(size.getHeight())).withMargin(FlexItem::Margin(0,float(gap),float(gap),0)));}
+            if(addTile.getParentComponent()!=&face){face.addAndMakeVisible(addTile);addTile.onClick=[this]{if(addModule)addModule(&addTile);};}
+            box.items.add(FlexItem(addTile).withWidth(150.f).withHeight(std::clamp(float(knob)*2.6f,110.f,190.f)).withMargin(FlexItem::Margin(0,float(gap),float(gap),0)));
             box.performLayout(Rectangle<float>(float(margin),float(header),float(usable),1.0e6f));
-            bottom=header;for(const auto& s:sections)bottom=std::max(bottom,s->getBottom());
+            bottom=std::max(header,addTile.getBottom());for(const auto& s:sections)bottom=std::max(bottom,s->getBottom());
             if(preferred || knob<=32 || bottom+margin<=height)break;
         }
         for(auto& s:sections)s->layoutItems();
@@ -225,5 +227,7 @@ private:
     std::vector<std::unique_ptr<Section>> sections;std::vector<std::unique_ptr<Control>> controls;std::vector<std::unique_ptr<TextButton>> launchers;
     std::vector<std::pair<std::string,std::string>> keys;std::vector<std::string> models;
     std::string title,subtitle;bool curated=false;int knob=72,preferred=0,cheek=0;
+public:
+    optiui::AddTile addTile;std::function<void(juce::Component*)> addModule;   // request 207
 };
 }

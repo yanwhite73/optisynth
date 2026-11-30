@@ -140,16 +140,10 @@ public:
         focusMode.setClickingTogglesState(true);focusMode.onClick=[this]{showSelected();};
         rack.setRowHeight(62);rack.setColour(ListBox::backgroundColourId,Colour(0xff25343a));
         rack.setColour(ListBox::outlineColourId,Colours::transparentBlack);
-        add.onClick=[this]{
-            auto browserPanel=std::make_unique<ModuleBrowser>([safe=SafePointer<RackSynth>(this)](const std::string& type){
-                if(!safe)return;
-                safe->addModule(type);
-                if(safe->moduleBrowser)if(auto* box=safe->moduleBrowser->findParentComponentOfClass<CallOutBox>())box->dismiss();
-            });
-            moduleBrowser=browserPanel.get();
-            CallOutBox::launchAsynchronously(std::move(browserPanel),add.getBounds(),this);
-            moduleBrowser->focus();
-        };
+        add.onClick=[this]{openModuleBrowser(&add);};
+        // Request 207: the next free slot in the rack and on the synth panel opens the same browser.
+        hardware.addModule=[this](Component* tile){openModuleBrowser(tile);};
+        synthPanel.addModule=[this](Component* tile){openModuleBrowser(tile);};
         remove.onClick=[this]{removeSelected();};
         editor.selectionChanged=[this]{
             if(refreshing||selected.empty())return;
@@ -289,6 +283,106 @@ public:
         hit->mouseUp(down);
     }
     // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
+    // Requests 205 and 206: control shares, Vary patch with Modules or All, LFOs outside the module
+    // budget, analog pads in generated patches, the last-roll change list and the clearer labels.
+    void rollClarityChecks(const File& directory){
+        auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
+        auto changedControls=[](const RackDocument& a,const RackDocument& b,const std::string& id){
+            int n=0;const NodeSpec* x=nullptr;const NodeSpec* y=nullptr;
+            for(const auto& v:a.graph.nodes)if(v.id==id)x=&v;for(const auto& v:b.graph.nodes)if(v.id==id)y=&v;
+            if(!x||!y)return 0;
+            for(const auto& p:panel(x->type).parameters){auto val=[&](const NodeSpec& m){for(const auto& e:m.parameters)if(e.first==p.id)return e.second;return p.initial;};n+=val(*x)!=val(*y);}
+            return n;};
+        const auto aether=starterDocument(45,.25f);
+        // 1. A 20% share changes at least one and at most 20% (rounded) of the rollable controls.
+        {
+            PatchVariation g(61);RollSettings s;s.share=true;s.shareMin=s.shareMax=20;s.amount=50;
+            const auto eligible=PatchVariation::controls(aether,aether.graph.nodes.front()).size();
+            const int most=std::max(1,int(std::lround(double(eligible)*.2)));
+            for(int i=0;i<20;++i){auto t=aether;g.apply(t,Roll::module,"aether",s,registry);const int n=changedControls(aether,t,"aether");
+                require(n>=1&&n<=most+1,"A control share bounds the changed controls");}   // +1: an occasional model switch
+        }
+        // 2. Vary patch rolls Modules min-max modules, or all included modules with All.
+        {
+            auto pair=starterDocument(42,.25f);PatchVariation g(67);RollSettings one;one.modulesMin=one.modulesMax=1;one.share=true;
+            for(int i=0;i<10;++i){auto t=pair;g.apply(t,Roll::patch,"",one,registry);
+                int moved=0;for(const auto& n:pair.graph.nodes)moved+=changedControls(pair,t,n.id)>0;require(moved==1,"Vary patch with Modules 1 changes one module");}
+            RollSettings all;all.modulesMin=1;all.modulesMax=RollSettings::kAllModules;all.share=true;int most=0;
+            for(int i=0;i<10;++i){auto t=pair;g.apply(t,Roll::patch,"",all,registry);int moved=0;for(const auto& n:pair.graph.nodes)moved+=changedControls(pair,t,n.id)>0;most=std::max(most,moved);}
+            require(most>=2,"Vary patch with All reaches every included module");
+        }
+        // 3. LFOs have their own range; 4. analog pads appear in generated patches and sound.
+        {
+            PatchVariation g(71);RollSettings s;s.modulesMin=s.modulesMax=2;s.routesMin=s.routesMax=3;s.families[kResonators].included=false;
+            int pads=0,others=0;
+            for(int i=0;i<40;++i){
+                std::string summary;RackDocument d;
+                try{d=g.generate(s,registry,summary);}catch(const std::exception&){continue;}
+                const int lfos=int(std::count_if(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return PatchVariation::rollMovement(n.id);}));
+                const bool pad=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type=="voice.mix";});
+                if(pad){++pads;continue;}
+                ++others;
+                require(int(d.graph.nodes.size())-lfos<=2&&lfos<=3,"LFOs sit outside the module budget");
+            }
+            require(pads>=5&&others>=5,"Generated patches include analog pads as well as other voices");
+            PatchVariation h(73);int sounding=0;
+            for(int i=0;i<12&&sounding<2;++i){auto out=generateChecked(h,s,registry);
+                if(out.doc&&std::any_of(out.doc->graph.nodes.begin(),out.doc->graph.nodes.end(),[](const NodeSpec& n){return n.type=="voice.mix";})){
+                    const auto l=rollListen(*out.doc);require(l.finite&&l.rms>std::pow(10.0,-45/20.0)&&l.peak<.99f,"A generated pad sounds");++sounding;}}
+            require(sounding>=1,"A generated pad passes the level check");
+            std::printf("Generated: %d pads, %d other voices\n",pads,others);
+        }
+        // 5. The panel: clearer labels, one Vary patch, and the change list after a roll.
+        {
+            require(loadFactory(42),"Change list fixture loads");drain();
+            showVariations("halo");
+            require(variations&&variations->find("Sound / FX")&&variations->find("Sound / FX")->getTextFromValue(60)=="60 / 40","Sound / FX names the split");
+            bool varyPatch=false,oldButton=false;
+            for(auto* c:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(c)){
+                if(b->getButtonText()=="Vary patch"&&b->isVisible())varyPatch=true;
+                if(b->getButtonText().contains("random module")&&b->isVisible())oldButton=true;}
+            require(varyPatch&&!oldButton,"One Vary patch button");
+            RollSettings one;one.routesMin=one.routesMax=2;
+            rollPatch(Roll::modulation,"",one);drain();
+            require(variations->lastChanges().addedCount()>=1&&variations->lastChanges().linkCount()>=int(document.graph.connections.size()),
+                    "The change list shows the new movements among the active connections");
+            {FileOutputStream stream(directory.getChildFile("roll-changes.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Change list capture");}
+            undoRoll();drain();
+            require(variations->lastChanges().linkCount()==0,"Undo clears the change list");
+            if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
+        }
+        // 6. Request 207: a + tile in the next slot of the rack and of the synth panel opens the module browser.
+        {
+            require(loadFactory(42),"Add tile fixture loads");drain();
+            auto openFrom=[&](optiui::AddTile& tile,const char* where){
+                require(tile.isShowing(),where);
+                moduleBrowser=nullptr;tile.onClick();   // triggerClick posts asynchronously
+                require(moduleBrowser!=nullptr,"The + tile opens the module browser");
+                if(auto* box=moduleBrowser->findParentComponentOfClass<CallOutBox>()){box->exitModalState(0);box->setVisible(false);box->dismiss();}
+            };
+            focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+            int lastRight=0,lastBottom=0;for(const auto& m:hardware.modules){lastBottom=std::max(lastBottom,m->getBottom());}
+            for(const auto& m:hardware.modules)if(m->getBottom()==lastBottom||m->getY()>=hardware.addTile.getY()-1)lastRight=std::max(lastRight,m->getRight());
+            require(hardware.addTile.getX()>=lastRight-1||hardware.addTile.getY()>=lastBottom-1,"The rack tile sits after the last module");
+            openFrom(hardware.addTile,"The rack shows a + tile");
+            setView("panel",false);resized();
+            openFrom(synthPanel.addTile,"The synth panel shows a + tile");
+            {FileOutputStream stream(directory.getChildFile("add-tile.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"Add tile capture");}
+            const auto sectionsBefore=synthPanel.sectionCount();
+            require(!document.panel.sections.empty(),"Add tile fixture has a curated panel");
+            addModule("fx.delay");drain();
+            require(synthPanel.sectionCount()==sectionsBefore+1,"A module added to a curated panel appears on it");
+            require(synthPanel.addTile.isShowing(),"The + tile follows the new section");
+            setView("modular",false);resized();
+            {FileOutputStream stream(directory.getChildFile("add-tile-modular.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"Modular add tile capture");}
+        }
+        require(directory.getChildFile("roll-clarity-check.txt").replaceWithText(
+            "PASS: control share, Vary patch with Modules and All, LFOs outside the module budget, analog pads generated and sounding, Sound / FX label, one Vary patch, change list and undo, + tiles in the rack and synth panel open the module browser.\n"),"Write clarity receipt");
+    }
     // Request 204: the Cables view shows every connection as a pin and patches or unplugs on a click.
     void patchMatrixChecks(const File& directory){
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
@@ -800,6 +894,7 @@ public:
             rollRangeChecks(directory);
             cvCableChecks(directory);
             patchMatrixChecks(directory);
+            rollClarityChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -1626,7 +1721,7 @@ public:
                 require(handles.at("aether")->values[27].load()==0,"Releasing PLAY closes the gate");
                 require(card->control("coarse")->slider.getTextFromValue(.5)=="C#3" && card->control("fine")->slider.getTextFromValue(1)=="+2.00 st",
                         "COARSE reads as a note and FINE in semitones");
-                require(card->control("ominous")->isSwitch,"The ominous voice is a one-click switch");
+                require(card->control("ominous")->isSwitch,"The FM drone voice is a one-click switch");
                 auto image=card->createComponentSnapshot(card->getLocalBounds());
                 FileOutputStream cardStream(directory.getChildFile("aether-card.png"));
                 require(cardStream.openedOk()&&PNGImageFormat().writeImageToStream(image,cardStream),"Aether card capture");
@@ -2391,6 +2486,7 @@ private:
             }else applyRollValues(next);
             auto finish=[this,before=std::move(before),structural,dirty,result,generating,sequenced,previousKey]() mutable {
                 if(generating){player.auditionGenerated(sequenced);presetKey.clear();updatePresetDisplay();}
+                if(variations)variations->showChanges(before,document);   // request 205: what this roll changed
                 rollUndo=RollUndo{std::move(before),document,structural,dirty,previousKey,generating};
                 if(variations){variations->setUndoEnabled(true);if(structural)variations->showModules(document,selected);}
                 message(result);
@@ -2466,6 +2562,7 @@ private:
             presetDirty=dirty;updatePresetDisplay();rollUndo.reset();
             if(variations){variations->setUndoEnabled(false);variations->showModules(document,selected);}
             message("Restored the patch before the last roll");
+            if(variations)variations->clearChanges("Undo restored the patch before the last roll.");
         };
         if(loading){pendingRollComplete=std::move(finish);return "Restoring the previous routing…";}
         finish();return status.getText();
@@ -2477,7 +2574,12 @@ private:
         const auto settings=rollSettings();
         const int family=rollFamily(type);
         const int amount=settings.perFamily && family>=0?settings.families[size_t(family)].warp:settings.amount;
-        const ModuleDiceRange defaults{amount,amount,settings.controlsMin,settings.controlsMax};
+        // Request 205: a custom range starts from the control share applied to this module.
+        int countMin=settings.controlsMin,countMax=settings.controlsMax;
+        if(settings.share)for(const auto& n:document.graph.nodes)if(n.id==id){
+            const double eligible=double(std::max<size_t>(1,PatchVariation::controls(document,n).size()));
+            countMin=std::clamp(int(std::lround(eligible*settings.shareMin/100.0)),1,16);countMax=std::clamp(int(std::lround(eligible*settings.shareMax/100.0)),countMin,16);}
+        const ModuleDiceRange defaults{amount,amount,countMin,countMax};
         const auto existing=document.diceRanges.find(id);
         std::optional<ModuleDiceRange> local;
         if(existing!=document.diceRanges.end())local=existing->second;
@@ -3100,11 +3202,23 @@ private:
             safe->chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[safe,id](const FileChooser& c){if(safe&&c.getResult()!=File())safe->loadSample(id,c.getResult());});
         };
     }
+    void openModuleBrowser(Component* anchor) {
+        auto browserPanel=std::make_unique<ModuleBrowser>([safe=SafePointer<RackSynth>(this)](const std::string& type){
+            if(!safe)return;
+            safe->addModule(type);
+            if(safe->moduleBrowser)if(auto* box=safe->moduleBrowser->findParentComponentOfClass<CallOutBox>())box->dismiss();
+        });
+        moduleBrowser=browserPanel.get();
+        CallOutBox::launchAsynchronously(std::move(browserPanel),getLocalArea(anchor,anchor->getLocalBounds()),this);
+        moduleBrowser->focus();
+    }
     void addModule(const std::string& moduleType) {
         auto next=document;int count=1;std::string id;
         do{id="module"+std::to_string(count++);}while(std::any_of(next.graph.nodes.begin(),next.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id;}));
         NodeSpec added{id,moduleType,{}};
         if(moduleType=="mod.lfo")added.parameters.emplace_back("rate",defaultLfoHz());
+        // Request 207: a curated synth panel shows only the modules it names, so a new module adds its own section.
+        if(!next.panel.sections.empty()){RackDocument one;one.graph.nodes={added};for(auto& section:autoPanel(one).sections)next.panel.sections.push_back(std::move(section));}
         next.graph.nodes.push_back(std::move(added));commit(std::move(next),id);
     }
     void removeSelected() {

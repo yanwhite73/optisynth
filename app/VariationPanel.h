@@ -2,6 +2,7 @@
 #include "PatchVariation.h"
 #include "Theme.h"
 #include "Icons.h"
+#include "RollChanges.h"
 
 // Requests 172, 179 and 180: the Randomise panel with Optimystery-style range controls.
 // See docs/architecture/ROLL_RANGES.md. Every slider ignores the scroll wheel (request 55).
@@ -35,13 +36,14 @@ public:
                    std::function<void(const std::string&,juce::Component*)> locks, std::function<void(const std::string&,juce::Component*)> diceSettings,
                    std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),editDice(std::move(diceSettings)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
         using optisynth::Roll;
-        for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&subset,&chain,&wire,&route,&reroll,
+        for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&chain,&wire,&route,&reroll,
                 &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle,&wiringTitle,&chainHint,&wireHint,
                 &cv,&repair,&cvHint,&repairHint})addAndMakeVisible(c);
         moduleList.setScrollBarsShown(true,false);
         moduleList.setViewedComponent(&moduleContent,false);
         showModules(doc,selected);
         for(auto* c:{&generate,&overview,&advanced,&toolsTab})addAndMakeVisible(c);
+        changesView.setViewedComponent(&changes,false);changesView.setScrollBarsShown(true,false);addAndMakeVisible(changesView);changes.clear();
         generate.setTooltip("Build and audition a new rack within the module count, using the included families. Undo restores your current patch.");
         generate.setColour(juce::TextButton::buttonColourId,optiui::theme::primary);
         generate.setColour(juce::TextButton::textColourOffId,juce::Colour(0xff151819));
@@ -68,13 +70,20 @@ public:
         perFamily.setButtonText("Per-family warp");perFamily.setToggleState(settings.perFamily,juce::dontSendNotification);
         perFamily.setTooltip("On: each family uses its own Warp instead of Amount");
         perFamily.onClick=[this]{settings.perFamily=perFamily.getToggleState();refreshEnabled();changed();};
-        controlsMin=counter("Controls","Controls changed per rolled module (panel controls first)",1,16,settings.controlsMin,settings.controlsMax,
-                            [this](int a,int b){settings.controlsMin=a;settings.controlsMax=b;});
-        modulesMin=counter("Modules","Total modules in a generated patch, modules in a selection, or processors in an inserted chain",1,8,settings.modulesMin,settings.modulesMax,
-                           [this](int a,int b){settings.modulesMin=a;settings.modulesMax=b;updateSubsetLabel();});
-        updateSubsetLabel();
-        routesMin=counter("Routes","Modulation routes added by one routing roll",1,16,settings.routesMin,settings.routesMax,
-                          [this](int a,int b){settings.routesMin=a;settings.routesMax=b;});
+        // Request 205: Controls is a share of each module's rollable controls; Modules has All; LFOs is its own range.
+        settings.share=true;
+        {std::vector<int> v;for(int i=5;i<=100;i+=5)v.push_back(i);
+         controlsMin=counter("Controls","Share of each rolled module's controls that change (at least one). Panel controls come first.",v,
+                             [](int i){return juce::String(i)+"%";},std::clamp(settings.shareMin/5*5,5,100),std::clamp(settings.shareMax/5*5,5,100),
+                             [this](int a,int b){settings.share=true;settings.shareMin=a;settings.shareMax=b;});}
+        {std::vector<int> v;for(int i=1;i<=optisynth::RollSettings::kAllModules;++i)v.push_back(i);
+         modulesMin=counter("Modules","Modules Vary patch changes (All: every included module), processors an inserted chain adds, and the size of a generated patch. LFOs are counted separately.",v,
+                            [](int i){return i==optisynth::RollSettings::kAllModules?juce::String("All"):juce::String(i);},settings.modulesMin,settings.modulesMax,
+                            [this](int a,int b){settings.modulesMin=std::min(a,8);settings.modulesMax=b;});}
+        {std::vector<int> v;for(int i=0;i<=16;++i)v.push_back(i);
+         routesMin=counter("LFOs","LFO movements in a generated patch, and routes added by Add modulation routes (at least one)",v,
+                           [](int i){return juce::String(i);},settings.routesMin,std::max(1,settings.routesMax),
+                           [this](int a,int b){settings.routesMin=a;settings.routesMax=std::max(1,b);});}
         for(int f=0;f<optisynth::kRollFamilies;++f){
             auto& row=families[size_t(f)];
             auto& chip=row.include;
@@ -97,7 +106,8 @@ public:
             row.warp=bare("Depth for this family when Per-family warp is on",0,100,1,"%",settings.families[size_t(f)].warp,
                           [this,f](double v){settings.families[size_t(f)].warp=int(v);});
         }
-        share=slider("Sound share","Share of new routes on sound modules; the rest go to effects. The other side fills in when one has no targets.",0,100,1,"%",settings.soundShare,[this](double v){settings.soundShare=int(v);});
+        share=slider("Sound / FX","How new LFO routes split between sound modules (sources, resonators, filters, envelopes) and effects. 60 / 40 sends 60% to sound modules. If one side has nothing to move, the other takes all.",0,100,1,"",settings.soundShare,[this](double v){settings.soundShare=int(v);});
+        share->slider.textFromValueFunction=[](double v){return juce::String(int(v))+" / "+juce::String(100-int(v));};share->slider.updateText();
         rateMin=slider("Rate min","Slowest new movement",.01,10,.001," Hz",settings.rateMin,[this](double v){settings.rateMin=float(v);if(settings.rateMax<settings.rateMin){settings.rateMax=settings.rateMin;rateMax->slider.setValue(v,juce::dontSendNotification);}},true);
         rateMax=slider("Rate max","Fastest new movement",.01,10,.001," Hz",settings.rateMax,[this](double v){settings.rateMax=float(v);if(settings.rateMin>settings.rateMax){settings.rateMin=settings.rateMax;rateMin->slider.setValue(v,juce::dontSendNotification);}},true);
         depthMin=slider("Amount min","Smallest movement depth, as a share of the target's range",1,100,1,"%",settings.depthMin,[this](double v){settings.depthMin=int(v);if(settings.depthMax<settings.depthMin){settings.depthMax=settings.depthMin;depthMax->slider.setValue(v,juce::dontSendNotification);}});
@@ -106,11 +116,11 @@ public:
         auto bind=[&](juce::TextButton& b,Roll mode){
             b.onClick=[this,run,mode]{feedback.setText(run(mode,{}),juce::dontSendNotification);};
         };
-        bind(generate,Roll::newPatch);bind(all,Roll::patch);bind(subset,Roll::subset);bind(route,Roll::modulation);
+        bind(generate,Roll::newPatch);bind(all,Roll::patch);bind(route,Roll::modulation);
         bind(wire,Roll::cable);bind(chain,Roll::chain);bind(reroll,Roll::reroll);bind(cv,Roll::cv);bind(repair,Roll::repair);
         cv.setTooltip("Patch a random CV cable into a free control socket and set its amount");
         repair.setTooltip("Retarget silent movements from idle amount knobs to the knobs themselves");
-        all.setTooltip("Roll every module whose family Chance lets it join");
+        all.setTooltip("Roll Modules min to max of the included modules, chosen by family Chance (All: every included module)");
         chain.setTooltip("Insert Modules min to max processors into a sounding path");
         wire.setTooltip("Patch a free audio input from an upstream output");route.setTooltip("Add Routes min to max movements");
         restore.setEnabled(canUndo);
@@ -125,7 +135,7 @@ public:
         perFamily.setColour(juce::ToggleButton::textColourId,text);perFamily.setColour(juce::ToggleButton::tickColourId,text);
         for(auto& r:rows)textBox(r->slider);for(auto& b:bareSliders)textBox(*b);
         refreshEnabled();
-        setSize(640,626);   // room for the CV cable and repair rows (request 203)
+        setSize(640,820);   // the CV cable rows (request 203) and the last-roll change list (request 205)
     }
     void showModules(const optisynth::RackDocument& doc,const std::string& selected){
         const bool same=doc.graph.nodes.size()==moduleRows.size() &&
@@ -178,6 +188,9 @@ public:
         g.setColour(optiui::theme::line);g.drawHorizontalLine(toolsTab.getToggleState()?565:487,16.f,float(getWidth()-16));
     }
     void setUndoEnabled(bool enabled){restore.setEnabled(enabled);}
+    void showChanges(const optisynth::RackDocument& before,const optisynth::RackDocument& after){changes.show(before,after);resized();}
+    void clearChanges(const juce::String& note){changes.clear(note);resized();}
+    const RollChanges& lastChanges() const {return changes;}
     const optisynth::RollSettings& current() const {return settings;}
     juce::Slider* find(const juce::String& name){for(auto& r:rows)if(r->label.getText()==name)return &r->slider;return nullptr;}
     juce::Slider* familySlider(int family,bool warp){return warp?families[size_t(family)].warp:families[size_t(family)].chance;}
@@ -192,7 +205,10 @@ public:
         };
         box(generate,x,12,190,38);box(all,x+198,12,158,38);box(restore,x+w-134,12,134,38);
         box(overview,x,62,120,29);box(advanced,x+126,62,146,29);box(toolsTab,x+278,62,172,29);
-        box(feedback,x,toolsTab.getToggleState()?573:495,w,46);
+        const int feedbackTop=toolsTab.getToggleState()?573:495;
+        box(feedback,x,feedbackTop,w,40);
+        box(changesView,x,feedbackTop+42,w,getHeight()-feedbackTop-50);
+        changes.setSize(w-changesView.getScrollBarThickness(),std::max(changes.preferredHeight(),changesView.getHeight()));
         if(toolsTab.getToggleState()){
             box(depthTitle,x,111,w,20);
             box(moduleList,x,138,w,202);layoutModuleList();
@@ -209,7 +225,7 @@ public:
                 const int width=(w-18)/4;
                 box(families[size_t(i)].include,x+(i%4)*(width+6),132+(i/4)*34,width,29);
             }
-            box(countTitle,x,214,half,23);box(subset,x+half+12,212,half,25);
+            box(countTitle,x,214,w,23);
             placeCounter(modulesMin,x,241);placeCounter(controlsMin,x+half+12,241);
             place(amount,x,277,half);place(model,x+half+12,277,half);
         }else{
@@ -246,19 +262,14 @@ private:
     juce::Viewport moduleList;
     std::vector<std::unique_ptr<ModuleRow>> moduleRows;
     juce::TextButton generate{"Generate new patch"},overview{"Patch"},advanced{"Family weights"},toolsTab{"Module & wiring"};
-    juce::TextButton restore{"Undo last roll"},all{"Vary whole patch"},subset,
+    juce::TextButton restore{"Undo last roll"},all{"Vary patch"},
         chain{"Insert processors"},wire{"Connect a free input"},route{"Add modulation routes"},reroll{"Reroll generated LFOs"},
         cv{"Patch a CV cable"},repair{"Fix silent movements"};
     juce::ToggleButton perFamily;
     juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint,cvHint,repairHint;
+    RollChanges changes;juce::Viewport changesView;
 
 
-    void updateSubsetLabel(){
-        const int low=settings.modulesMin, high=settings.modulesMax;
-        const auto count=low==high?juce::String(low):juce::String(low)+"–"+juce::String(high);
-        subset.setButtonText("Roll "+count+(high==1?" random module":" random modules"));
-        subset.setTooltip("Randomly chooses eligible modules in the current patch. Lower the minimum if too few qualify.");
-    }
 
     void layoutModuleList(){
         const int height=int(moduleRows.size())*34;
@@ -286,13 +297,20 @@ private:
         addAndMakeVisible(*s);bareSliders.push_back(std::move(s));return bareSliders.back().get();
     }
     Counter* counter(const juce::String& name,const juce::String& tip,int lo,int hi,int a,int b,std::function<void(int,int)> set){
+        std::vector<int> v;for(int i=lo;i<=hi;++i)v.push_back(i);
+        return counter(name,tip,v,[](int i){return juce::String(i);},a,b,std::move(set));
+    }
+    // Combo ids are value+1 so a 0 value (no LFOs) is selectable.
+    Counter* counter(const juce::String& name,const juce::String& tip,const std::vector<int>& values,std::function<juce::String(int)> text,int a,int b,std::function<void(int,int)> set){
         auto c=std::make_unique<Counter>();c->label.setText(name,juce::dontSendNotification);c->label.setTooltip(tip);
-        for(int i=lo;i<=hi;++i){c->low.addItem("Min "+juce::String(i),i);c->high.addItem("Max "+juce::String(i),i);}
+        for(int i:values){c->low.addItem("Min "+text(i),i+1);c->high.addItem("Max "+text(i),i+1);}
+        a+=1;b+=1;
+        auto chosen=[set](int low,int high){set(low-1,high-1);};
         c->low.setSelectedId(a,juce::dontSendNotification);c->high.setSelectedId(b,juce::dontSendNotification);
         c->low.setTooltip(tip);c->high.setTooltip(tip);
         auto* p=c.get();
-        c->low.onChange=[this,p,set]{if(p->low.getSelectedId()>p->high.getSelectedId())p->high.setSelectedId(p->low.getSelectedId(),juce::dontSendNotification);set(p->low.getSelectedId(),p->high.getSelectedId());changed();};
-        c->high.onChange=[this,p,set]{if(p->high.getSelectedId()<p->low.getSelectedId())p->low.setSelectedId(p->high.getSelectedId(),juce::dontSendNotification);set(p->low.getSelectedId(),p->high.getSelectedId());changed();};
+        c->low.onChange=[this,p,chosen]{if(p->low.getSelectedId()>p->high.getSelectedId())p->high.setSelectedId(p->low.getSelectedId(),juce::dontSendNotification);chosen(p->low.getSelectedId(),p->high.getSelectedId());changed();};
+        c->high.onChange=[this,p,chosen]{if(p->high.getSelectedId()<p->low.getSelectedId())p->low.setSelectedId(p->high.getSelectedId(),juce::dontSendNotification);chosen(p->low.getSelectedId(),p->high.getSelectedId());changed();};
         for(auto* x:std::initializer_list<juce::Component*>{&c->label,&c->low,&c->high})addAndMakeVisible(x);
         counters.push_back(std::move(c));return counters.back().get();
     }

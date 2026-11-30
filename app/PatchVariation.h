@@ -34,11 +34,17 @@ struct RollSettings {
     struct Family { int chance=100, warp=35; bool included=true; };
     int amount=35;                       // % of each control's range around its saved value
     bool perFamily=false;                // use each family's Warp instead of Amount
-    int controlsMin=2, controlsMax=6;    // controls changed per rolled module, 1..16
-    int modulesMin=1, modulesMax=3;      // selection size and chain length, 1..8
+    int controlsMin=2, controlsMax=6;    // controls changed per rolled module, 1..16, when share is off
+    // Request 205: the panel sets a share of each module's rollable controls instead of a count, so a large
+    // patch does not change dozens of knobs at once. At least one control always changes.
+    bool share=false;int shareMin=10, shareMax=30;   // % of a module's rollable controls
+    // Modules per roll: patch variation, chain length and generated patch size (LFOs excluded).
+    // kAllModules on the maximum lets a patch variation reach every included module.
+    static constexpr int kAllModules=9;
+    int modulesMin=1, modulesMax=3;
     int modelChance=0;                   // % chance a rolled module also switches model, mode or shape
     std::array<Family,kRollFamilies> families{};
-    int routesMin=1, routesMax=3;        // modulation routes per routing roll, 1..16
+    int routesMin=1, routesMax=3;        // LFOs: routes per routing roll (at least one), and LFOs in a generated patch (0..16)
     int soundShare=60;                   // % of routes on sound modules rather than effects
     float rateMin=.03f, rateMax=.5f;     // Hz, for new movements
     int depthMin=5, depthMax=20;         // % of the target's range
@@ -48,8 +54,9 @@ struct RollSettings {
 
     void validate() const {
         auto in=[](int v,int lo,int hi){return v>=lo&&v<=hi;};
-        bool ok=in(amount,0,100)&&in(controlsMin,1,16)&&in(controlsMax,controlsMin,16)&&in(modulesMin,1,8)&&in(modulesMax,modulesMin,8)
-            &&in(modelChance,0,100)&&in(routesMin,1,16)&&in(routesMax,routesMin,16)&&in(soundShare,0,100)
+        bool ok=in(amount,0,100)&&in(controlsMin,1,16)&&in(controlsMax,controlsMin,16)&&in(modulesMin,1,8)&&in(modulesMax,modulesMin,kAllModules)
+            &&in(shareMin,1,100)&&in(shareMax,shareMin,100)
+            &&in(modelChance,0,100)&&in(routesMin,0,16)&&in(routesMax,std::max(1,routesMin),16)&&in(soundShare,0,100)
             &&std::isfinite(rateMin)&&std::isfinite(rateMax)&&rateMin>=.01f&&rateMax<=10.f&&rateMin<=rateMax
             &&in(depthMin,1,100)&&in(depthMax,depthMin,100);
         for(const auto& f:families)ok=ok&&in(f.chance,0,100)&&in(f.warp,0,100);
@@ -59,6 +66,7 @@ struct RollSettings {
         auto* o=new juce::DynamicObject;
         o->setProperty("amount",amount);o->setProperty("perFamily",perFamily);
         o->setProperty("controlsMin",controlsMin);o->setProperty("controlsMax",controlsMax);
+        o->setProperty("share",share);o->setProperty("shareMin",shareMin);o->setProperty("shareMax",shareMax);
         o->setProperty("modulesMin",modulesMin);o->setProperty("modulesMax",modulesMax);
         o->setProperty("modelChance",modelChance);o->setProperty("routesMin",routesMin);o->setProperty("routesMax",routesMax);
         o->setProperty("soundShare",soundShare);o->setProperty("rateMin",rateMin);o->setProperty("rateMax",rateMax);
@@ -76,6 +84,8 @@ struct RollSettings {
             RollSettings r;
             r.amount=num("amount",s.amount);r.perFamily=bool(v["perFamily"]);
             r.controlsMin=num("controlsMin",s.controlsMin);r.controlsMax=num("controlsMax",s.controlsMax);
+            // Settings saved before the share existed take it as on (request 205).
+            r.share=v.hasProperty("share")?bool(v["share"]):true;r.shareMin=num("shareMin",s.shareMin);r.shareMax=num("shareMax",s.shareMax);
             r.modulesMin=num("modulesMin",s.modulesMin);r.modulesMax=num("modulesMax",s.modulesMax);
             r.modelChance=num("modelChance",s.modelChance);r.routesMin=num("routesMin",s.routesMin);r.routesMax=num("routesMax",s.routesMax);
             r.soundShare=num("soundShare",s.soundShare);
@@ -221,7 +231,7 @@ public:
             if(!range.valid())throw std::invalid_argument("Invalid module dice settings");
             if(range.amountMax==0)throw std::invalid_argument("Module dice amount is 0");
             s.amount=integer(std::max(1,range.amountMin),range.amountMax);   // a 0% minimum never fails a draw
-            s.perFamily=false;
+            s.perFamily=false;s.share=false;
             s.controlsMin=range.countMin;
             s.controlsMax=range.countMax;
         }
@@ -251,8 +261,14 @@ public:
             if(mode==Roll::module&&it!=d.graph.nodes.end()&&it->bypassed)throw std::invalid_argument("This module is bypassed");
             throw std::invalid_argument(mode==Roll::module&&locked(d,focus)?"This module is locked":"No variable controls in this selection");
         }
-        if(mode==Roll::patch){
-            // Each module joins with its family's Chance; at least one always does.
+        if(mode==Roll::patch&&s.modulesMax<RollSettings::kAllModules){
+            // Request 205: Vary patch rolls Modules min-max of the eligible modules, chosen by family Chance.
+            const int count=std::min(int(modules.size()),integer(s.modulesMin,s.modulesMax));
+            std::vector<int> chosen;
+            while(int(chosen.size())<count){const int i=weighted(d,modules,s);chosen.push_back(i);modules.erase(std::find(modules.begin(),modules.end(),i));}
+            modules=std::move(chosen);
+        }else if(mode==Roll::patch){
+            // All: each module joins with its family's Chance; at least one always does.
             std::vector<int> joined;
             for(int i:modules)if(chance(s.families[size_t(rollFamily(d.graph.nodes[size_t(i)].type))].chance))joined.push_back(i);
             if(joined.empty())joined.push_back(weighted(d,modules,s));
@@ -305,8 +321,10 @@ public:
         const int sourceWeight=s.weight(kSources), resonatorWeight=s.weight(kResonators);
         if(sourceWeight+resonatorWeight==0)
             throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
-        const int budget=integer(s.modulesMin,s.modulesMax);
+        const int budget=integer(s.modulesMin,std::min(s.modulesMax,8));
         const bool useSource=integer(1,sourceWeight+resonatorWeight)<=sourceWeight;
+        // Request 206: half the source choices are the analog polyphonic pad voice.
+        if(useSource&&chance(50))return generatePad(s,registry,summary);
         const auto voiceType=useSource?pick(std::vector<std::string>{"osc.macro","modal.voice","drum.analog"})
                                       :pick(std::vector<std::string>{"resonator.modal_synth","resonator.physical"});
         RackDocument d;
@@ -336,17 +354,18 @@ public:
                 --free;
             }
         }
-        if(free>=s.routesMin && chance(s.weight(kModulation)) && (chance(60) || !(s.weight(kFilters)||s.weight(kEffects)||s.weight(kResonators)))){
-            auto movement=s;movement.routesMax=std::min(free,s.routesMax);
-            const int previous=int(d.graph.nodes.size());
-            modulation(d,compileGraph(d.graph,registry).nodes,registry,movement);
-            free-=int(d.graph.nodes.size())-previous;
-        }
+        // LFOs have their own range and do not use the module budget (request 205).
+        const bool movements=s.routesMax>0&&chance(s.weight(kModulation));
         if(free && (s.weight(kFilters)||s.weight(kResonators)||s.weight(kEffects))){
             auto processors=s;processors.modulesMin=processors.modulesMax=free;
             chain(d,compileGraph(d.graph,registry).nodes,registry,processors);
         }
-        if(int(d.graph.nodes.size())<s.modulesMin)
+        if(movements){
+            auto lfo=s;lfo.routesMin=integer(s.routesMin,s.routesMax);lfo.routesMax=lfo.routesMin;
+            if(lfo.routesMin>0)try{modulation(d,compileGraph(d.graph,registry).nodes,registry,lfo);}catch(const std::invalid_argument&){}
+        }
+        const int lfoCount=int(std::count_if(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return rollMovement(n.id);}));
+        if(int(d.graph.nodes.size())-lfoCount<s.modulesMin)
             throw std::invalid_argument("Include another processor family or lower the module minimum");
         compileGraph(d.graph,registry);
         d.info.name=panel(voiceType).name+" variation";
@@ -354,6 +373,55 @@ public:
         summary=panel(voiceType).name;
         for(const auto& node:d.graph.nodes)if(node.id!=voice.id)summary+=", "+panel(node.type).name;
         d.info.description=summary;
+        return d;
+    }
+
+    // Modules a generated patch spends from its budget: LFO movements are separate (request 205) and the
+    // analog pad voice counts as one module however many nodes it has (request 206).
+    static int budgetCount(const RackDocument& d){
+        int count=int(std::count_if(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return !rollMovement(n.id);}));
+        if(std::none_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type=="voice.mix";}))return count;
+        for(int model=0;model<4;++model){
+            const auto pad=padPatch(model);
+            if(std::all_of(pad.nodes.begin(),pad.nodes.end(),[&](const NodeSpec& p){return std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==p.id&&n.type==p.type;});}))
+                return count-int(std::count_if(pad.nodes.begin(),pad.nodes.end(),[](const NodeSpec& n){return !rollMovement(n.id);}))+1;
+        }
+        return count;
+    }
+    // Request 206: the analog pad voice of the factory pads (two VCOs, filter, envelopes and VCA into the
+    // voice mixer, with chorus or delay and reverb). Every module is rolled inside the ranges; the voice
+    // structure is kept. The pad counts as one module of the budget.
+    RackDocument generatePad(const RollSettings& s,const Registry& registry,std::string& summary){
+        static const char* names[4]={"OB-style swell","Prophet-style poly-mod","Xpander-style unison","Just-intonation drone"};
+        const int model=integer(0,3);
+        RackDocument d;d.tempo=float(integer(64,116));d.view="panel";
+        d.graph=padPatch(model);
+        d.panel=padPanel(model);
+        for(auto& n:d.graph.nodes){
+            if(n.type=="voice.mix"||n.type=="mod.wheel")continue;
+            vary(d,n,depth(s,rollFamily(n.type)),s);
+            if(chance(s.modelChance))switchModel(d,n);
+        }
+        summary=std::string("Analog pad (")+names[model]+")";
+        int free=integer(s.modulesMin,std::min(s.modulesMax,8))-1;
+        if(free>0&&chance(s.weight(kSequencers))){
+            const auto type=pick(std::vector<std::string>{"seq.memory","seq.pattern","seq.probability"});
+            juce::Random random(integer(1,std::numeric_limits<int>::max()));
+            d.graph.nodes.insert(d.graph.nodes.begin(),rollSequence({"sequence",type,{}},true,random));
+            d.graph.connections.push_back({{"sequence","notes"},{"voices","notes"}});
+            summary+=", "+panel(type).name;--free;
+        }
+        if(free>0&&(s.weight(kFilters)||s.weight(kResonators)||s.weight(kEffects))){
+            auto processors=s;processors.modulesMin=processors.modulesMax=free;
+            try{const auto added=chain(d,compileGraph(d.graph,registry).nodes,registry,processors);summary+=", "+added.substr(added.find(':')+2);}catch(const std::invalid_argument&){}
+        }
+        if(s.routesMax>0&&chance(s.weight(kModulation))){
+            auto lfo=s;lfo.routesMin=integer(s.routesMin,s.routesMax);lfo.routesMax=lfo.routesMin;
+            if(lfo.routesMin>0)try{modulation(d,compileGraph(d.graph,registry).nodes,registry,lfo);summary+=", with movement";}catch(const std::invalid_argument&){}
+        }
+        compileGraph(d.graph,registry);
+        if(budgetCount(d)<s.modulesMin)throw std::invalid_argument("The pad could not reach the minimum module count");
+        d.info.name="Analog pad variation";d.info.category="Pad";d.info.tags={"generated"};d.info.description=summary;
         return d;
     }
 
@@ -495,7 +563,8 @@ private:
         const auto visible=size_t(split-targets.begin());
         std::shuffle(targets.begin(),targets.begin()+long(visible),rng);
         std::shuffle(targets.begin()+long(visible),targets.end(),rng);
-        const int want=integer(s.controlsMin,s.controlsMax);
+        const int want=s.share?std::max(1,int(std::lround(double(targets.size())*integer(s.shareMin,s.shareMax)/100.0)))
+                              :integer(s.controlsMin,s.controlsMax);
         // Mostly panel controls, sometimes a deeper one.
         if(int(visible)>want)for(int k=displayed.empty()?0:1;k<want;++k)if(visible+size_t(k)<targets.size()&&chance(20))std::swap(targets[size_t(k)],targets[visible+size_t(k)]);
         targets.resize(std::min(targets.size(),size_t(want)));
@@ -585,7 +654,7 @@ private:
             for(const auto* p:controls(d,n))(f==kEffects?effects:sound).push_back({{n.id,p->id},int(k)});
         }
         if(sound.empty()&&effects.empty())throw std::invalid_argument("No modulation destination in this patch");
-        const int count=integer(s.routesMin,s.routesMax);
+        const int count=integer(std::max(1,s.routesMin),std::max(1,s.routesMax));
         int toSound=int(std::lround(count*s.soundShare/100.0));
         if(sound.empty())toSound=0;else if(effects.empty())toSound=count;
         const auto voice=voiceNodes(g,registry);
@@ -765,7 +834,7 @@ private:
             if(in&&out)candidates.push_back({t.id,in->id,out->id,weight});
         }
         if(candidates.empty())throw std::invalid_argument("No module family is enabled for chains");
-        const int length=integer(s.modulesMin,s.modulesMax);
+        const int length=integer(s.modulesMin,std::min(s.modulesMax,8));
         for(int attempt=0;attempt<8;++attempt){
             auto trial=d;auto& tg=trial.graph;
             auto previous=link.source;

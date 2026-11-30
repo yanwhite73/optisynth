@@ -100,3 +100,13 @@ A sequencer uses its existing Keep-mode generator. With custom limits enabled, t
 - **Audibility.** `rollChecked` renders 3 s (dice) or 6 s (movements and cables) and computes `rollDifference` between the edit and the original. The edit must exceed the original's own take-to-take difference by 6 dB, and reach −36 dB of difference energy. Patches whose takes already differ by more than −15 dB are judged on level only.
 - **Repair (`Roll::repair`).** It moves a movement off an idle amount knob onto its base control at the same share of range, and drops exact duplicates.
 - **Audit.** `--roll-audit` adds CV-cable rolls and reports single draws with no audible change, and the same after the check.
+
+## Shares, Vary patch, LFOs and the change list (requests 205–206, 0.0.59)
+
+- **Control share.** `RollSettings::share` with `shareMin`/`shareMax` (1–100%). In `vary()`, the count is `max(1, round(eligible × share%))`. Here `eligible` is the module's rollable controls after locks, bypass and idle amount knobs. Stored settings without a `share` key load with it on. A custom module die sets `share=false` and uses its exact counts. The dice editor's starting counts are the share applied to that module.
+- **Vary patch.** `Roll::patch` with `modulesMax < kAllModules` (9) chooses `integer(modulesMin, modulesMax)` eligible modules by weighted family Chance. With **All**, each module joins with its family's Chance, as before. `Roll::subset` remains in the engine, but the panel and audit no longer use it.
+- **LFOs.** `routesMin`/`routesMax` (0–16; the maximum is at least 1) are the LFO range. `generate()` spends its Modules budget (capped at 8) on the voice, sequencer, envelope and processors, then adds `integer(routesMin, routesMax)` LFO movements. Add modulation routes adds at least one. `budgetCount()` counts a generated patch the way the budget does: LFO movements are excluded and the pad voice counts as one.
+- **Analog pads.** `generatePad()` builds one of the four `padPatch()` voices with its `padPanel()`. It rolls every module except the voice mixer and mod wheel, and adds an optional sequencer, a processor chain and LFOs within the ranges. Generate chooses it for half of its source choices.
+- **Audition.** `Player::applyAudition` sends key events alongside the mono note, so voice groups hear the three audition notes. The key is released on the gate, on a new step, at the end and on cancel.
+- **Change list.** `RollChanges` (`app/RollChanges.h`) compares the patch before and after a roll. It lists connections and movements as new, kept, depth changed or removed, and the panel controls that changed on each module.
+

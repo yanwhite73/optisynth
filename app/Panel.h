@@ -225,6 +225,11 @@ struct Control : juce::Component {
             isSwitch=true;label.setVisible(false);slider.setVisible(false);addAndMakeVisible(toggle);toggle.setButtonText(loopSwitch?String(p.label):p.id=="loop"?"Loop while held":"Reset on note");
             toggle.setColour(ToggleButton::textColourId,text);toggle.setColour(ToggleButton::tickColourId,text);toggle.setColour(ToggleButton::tickDisabledColourId,text.withAlpha(.5f));
             toggle.setToggleState(value>=.5f,dontSendNotification);toggle.onClick=[this]{slider.setValue(toggle.getToggleState()?1:0,sendNotificationSync);};
+            // Request 208: say what the switch does instead of the source firmware's name for it.
+            if(p.id=="ominous")toggle.setTooltip("FM drone voice: swaps the exciter and resonator for two feedback FM oscillators through resonant filters. "
+                "Blow, Flow and Blow timbre set oscillator 1's level, ratio and FM depth; Strike, Mallet and Strike timbre do the same for oscillator 2. "
+                "Bow detunes oscillator 2 and Bow timbre sets the feedback. Brightness is the cutoff, Geometry the resonance and filter shape, "
+                "Damping the filter envelope, Position the stereo rotation, Space the reverb.");
         }
     }
     // Movement: the button, the sources reaching this parameter, and their extent arcs.
@@ -685,7 +690,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"",{cell("time",L),lit(qualityButton,112),cell("pitch",L)}},
             {"",{cell("feedback",S),cell("size",M),cell("shape",M),cell("dry_wet",S)}},
             {"",{TapeItem{const_cast<LitButton*>(&assignButton),60,assignButton.diameter+6+2*Control::labelHeight},cell("time_amt",S),cell("size_amt",S),cell("shape_amt",S),cell("pitch_amt",S),cell("reverb",S)}},
-            {"Hidden functions",{toggle("seed_latch"),toggle("r_gate"),cell("input_gain",S)}},
+            {"Seeds and input",{toggle("seed_latch"),toggle("r_gate"),cell("input_gain",S)}},
             {"Custom assign amounts",{cell("assign_fb",S),cell("assign_dw",S),cell("assign_rv",S)}}};
     }
     void setupHalo(){
@@ -714,7 +719,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"",{cell("frequency",L),cell("structure",L)}},
             {"",{cell("brightness",M),cell("damping",M),cell("position",M)}},
             {"CV amounts",{cell("fm_amt",S),cell("structure_amt",S),cell("brightness_amt",S),cell("damping_amt",S),cell("position_amt",S)}},
-            {"Hidden functions",{toggle("string_synth")}}};
+            {"Voice mode",{toggle("string_synth")}}};
     }
     void setupClouds(){
         cloudFreeze.legend="FREEZE";blendButton.legend="BLEND";blendButton.diameter=16;
@@ -741,7 +746,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"",{cell("input_gain",S),cell("density",M),cell("texture",M)}},
             {"Blend",{cell("dry_wet",S),cell("spread",S),cell("feedback",S),cell("reverb",S)}},
             {"",{cell("gentle_feedback",S)}},
-            {"Hidden functions",{cell("quality",S),cell("mode",S)}}};
+            {"Recording and mode",{cell("quality",S),cell("mode",S)}}};
     }
     // ui.cc: the four LEDs follow the input level (the output when frozen); the last lights on clipping.
     void tickClouds(){
@@ -799,7 +804,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"",{cell("frequency",L),ladder,cell("harmonics",L)}},
             {"",{cell("timbre",M),cell("morph",M)}},
             {"CV amounts",{cell("timbre_amt",S),cell("fm_amt",S),cell("morph_amt",S)}},
-            {"Hidden functions",{cell("lpg_colour",S),cell("decay",S),cell("range",S),cell("root",S)}},
+            {"Low-pass gate and tuning",{cell("lpg_colour",S),cell("decay",S),cell("range",S),cell("root",S)}},
             {"",{cell("navigation",S),cell("keys",S)}}};
     }
     // Frequency reads as the note it sets in the chosen range (ui.cc Poll), or in Hz for the LFO range.
@@ -848,7 +853,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             {"",{cell("bow_timbre",M),cell("blow_timbre",M),cell("strike_timbre",M),cell("damping",M),cell("position",M),cell("space",M)}},
             {"CV amounts",{cell("bow_timbre_amt",S),cell("flow_amt",S),cell("blow_timbre_amt",S),cell("mallet_amt",S),cell("strike_timbre_amt",S),
                            cell("geometry_amt",S),cell("brightness_amt",S),cell("damping_amt",S),cell("position_amt",S),cell("space_amt",S)}},
-            {"Hidden functions",{cell("model",S),toggle("ominous")}}};
+            {"Voice mode",{cell("model",S),toggle("ominous")}}};
     }
     // ui.cc: PLAY lights with the gate; the exciter and resonator lights follow their levels.
     void tickAether(){
@@ -1301,6 +1306,7 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
     std::vector<std::unique_ptr<ModulePanel>> modules;
     std::vector<std::vector<std::string>> rows;   // empty: wrap to the window width
     int knob=44;std::function<void(float)> magnified;
+    optiui::AddTile addTile;std::function<void(juce::Component*)> addModule;   // request 207
     struct Cable {Jack* source; Jack* destination; Path path;};
     std::vector<Cable> cables;
     Jack* held=nullptr;
@@ -1459,21 +1465,28 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
     Rectangle<int> arrange(int width){
         for(auto& m:modules){m->knob=knob;}
         auto item=[&](ModulePanel& m){const auto s=m.naturalSize();return FlexItem(m).withWidth(float(s.getWidth())).withMinHeight(float(s.getHeight())).withMargin(FlexItem::Margin(gap*.5f));};
+        if(addTile.getParentComponent()!=this){addAndMakeVisible(addTile);addTile.onClick=[this]{if(addModule)addModule(&addTile);};}
+        auto tile=[&]{return FlexItem(addTile).withWidth(150.f).withHeight(190.f).withMargin(FlexItem::Margin(gap*.5f));};
         int right=0,bottom=0;
         if(rows.empty()){
             FlexBox box;box.flexWrap=FlexBox::Wrap::wrap;box.justifyContent=FlexBox::JustifyContent::flexStart;
             box.alignContent=FlexBox::AlignContent::flexStart;box.alignItems=FlexBox::AlignItems::stretch;
             for(auto& m:modules)box.items.add(item(*m));
+            box.items.add(tile());
             box.performLayout(Rectangle<float>(float(margin),float(margin),float(std::max(200,width-2*margin)),1.0e6f));
         }else{
             float y=float(margin);
-            for(const auto& row:rows){
-                FlexBox box;box.flexWrap=FlexBox::Wrap::noWrap;box.justifyContent=FlexBox::JustifyContent::flexStart;box.alignItems=FlexBox::AlignItems::stretch;
+            for(size_t r=0;r<rows.size();++r){
+                const auto& row=rows[r];
+                FlexBox box;box.flexWrap=FlexBox::Wrap::noWrap;box.justifyContent=FlexBox::JustifyContent::flexStart;box.alignItems=FlexBox::AlignItems::flexStart;
                 float height=0;for(const auto& id:row)if(auto* m=find(id)){box.items.add(item(*m));height=std::max(height,float(m->naturalSize().getHeight())+gap);}
+                if(r+1==rows.size()){box.items.add(tile());height=std::max(height,190.f+gap);}
                 box.performLayout(Rectangle<float>(float(margin),y,1.0e6f,height));y+=height;
             }
         }
+        if(rows.empty()&&modules.empty()){addTile.setBounds(margin,margin,150,190);}
         for(const auto& m:modules){right=std::max(right,m->getRight());bottom=std::max(bottom,m->getBottom());}
+        right=std::max(right,addTile.getRight());bottom=std::max(bottom,addTile.getBottom());
         setSize(std::max(width,right+margin+gap/2),bottom+margin+gap/2);
         for(auto& c:cables)c.path=leadPath(*c.source,c.destination);
         repaint();

@@ -8,6 +8,20 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.59 — Clearer rolls, analog pads, Add module tiles
+
+**Randomise** (requests 205–206):
+- **Vary patch** replaces both "Vary whole patch" and "Roll N random modules". It rolls the **Modules** range of included modules, chosen by family Chance. Set Max to **All** to roll every included module.
+- **Controls** is a share of each rolled module's controls, 10–30% by default, and always at least one. A large patch no longer changes dozens of knobs per roll. A module die with its own range still uses exact counts.
+- **LFOs** is its own range. Generate adds that many LFO movements on top of the Modules size, and **Add modulation routes** uses the same range.
+- **Sound / FX 60 / 40** replaces "Sound share". It is how new LFO routes split between sound modules and effects.
+- **Last roll**, below the result line, is a mini matrix of the patch's active connections. New ones are ringed, depth changes ringed amber, removed ones crossed, unchanged ones dim. Below it is the list of controls each module changed. Undo clears it.
+- **Generate new patch** now picks the analog polyphonic pad voice for half of its source choices. The voice is two VCOs, a filter, envelopes, a VCA, chorus or delay, and reverb, every module rolled within the ranges. Previously it never appeared. Generated pads also play their audition notes after Generate. The audition used to send only the mono note, which voice groups do not hear.
+
+**Add module** (request 207): the next free slot in the Modular rack and on the synth panel is a **+** tile that opens the module browser. On a patch with its own panel layout, a new module adds its own section.
+
+**Labels** (request 208): Aether's "Ominous voice" is now **FM drone voice**, with a tooltip that says what each control does in that mode. The "Hidden functions" card sections have descriptive titles: Voice mode, Seeds and input, Recording and mode, Low-pass gate and tuning.
+
 ## 0.0.58 — Patch matrix: cables as a grid
 
 In the Modular view, **Matrix** now opens on **Cables**.
