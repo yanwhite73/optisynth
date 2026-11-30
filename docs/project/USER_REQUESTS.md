@@ -1922,3 +1922,11 @@ its bcak to normal
 ```
 
 Sent during requests 205–210. The readout's "audio off" follows the `running` flag that Start audio sets, not whether the device is actually producing sound. The likely cause of the stall is host memory pressure from the agent's roll audit; the workload launcher recorded severe paging at that time. This is not confirmed: a CPU resource report for an Optisynth 0.0.58 process (11:19–11:22) does not say which copy it was.
+
+## 212 — Re-roll modulation routes
+
+```text
+I can add mod routes but can I re-roll them?
+```
+
+Sent during request 210. "Reroll generated LFOs" changes only the speed, shape and depth of LFOs added by rolls; the targets stay. Add a roll that replaces the generated routes with new targets.
