@@ -1930,3 +1930,11 @@ I can add mod routes but can I re-roll them?
 ```
 
 Sent during request 210. "Reroll generated LFOs" changes only the speed, shape and depth of LFOs added by rolls; the targets stay. Add a roll that replaces the generated routes with new targets.
+
+## 213 — Vary patch removes matrix connections
+
+```text
+vary patch seems to nuke the mod matrix connections
+```
+
+Sent during requests 210–212, about 0.0.59. To be reproduced and fixed.
