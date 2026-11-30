@@ -1962,3 +1962,5 @@ Captures: `build/reviews/header-210/`.
 
 Still unread: the Pigments 6 manual chapter, the full Morphagene manual and Bencina's chapter. Two web searches were refused by the search tool and are noted as gaps.
 
+Delivered as 0.0.60 from the main checkout (executable SHA-256 `2d95d913c014…`) after 669 optimised modular checks and the native suite passed there. Captures: `build/reviews/header-0.0.60/`.
+
