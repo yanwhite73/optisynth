@@ -16,10 +16,19 @@ struct PresetInfo { std::string name,category,description; std::vector<std::stri
 struct PanelControl { std::string node,parameter,label; };   // empty parameter: open the module's editor
 struct PanelSection { std::string title; std::vector<PanelControl> controls; };
 struct PanelLayout { std::string style; std::vector<PanelSection> sections; };
+struct ModuleDiceRange {
+    int amountMin=35,amountMax=35,countMin=2,countMax=6;
+    bool valid() const {
+        return 0<=amountMin && amountMin<=amountMax && amountMax<=100 &&
+               1<=countMin && countMin<=countMax && countMax<=16;
+    }
+};
 struct RackDocument { GraphSpec graph; float gain=.25f; std::map<std::string,SampleReference> samples; SpectralBank spectral; float tempo=120;
     PresetInfo info; std::string view; PanelLayout panel;
     std::vector<std::vector<std::string>> rows;   // request 72: rack rows chosen by hand; empty = wrap to the window
-    std::set<std::string> rollLocks; };   // request 180: "node" or "node.parameter" that Randomise never changes
+    std::set<std::string> rollLocks; // Whole modules or individual controls protected from rolls.
+    std::map<std::string,ModuleDiceRange> diceRanges;
+};
 inline SpectralPtr effectiveSpectral(const RackDocument& d,const std::string& id){
     auto state=d.spectral.find(id);if(state==d.spectral.end()||!state->second)return {};
     auto patch=state->second->patch;auto values=partials::liveValues(patch);const auto& specs=panel("spectral.engine").parameters;
@@ -820,6 +829,7 @@ inline RackDocument chooseStarter(const RackDocument& current, int index, bool k
             setRackConnection(next.graph, {node.id, "notes"}, {seq->id, port});
     }
     next.graph.nodes.insert(next.graph.nodes.begin(), *seq);
+    if(auto it=current.diceRanges.find(seq->id);it!=current.diceRanges.end())next.diceRanges.emplace(*it);
     next.tempo = current.tempo;
     return next;
 }
@@ -832,6 +842,10 @@ inline const NodeSpec* sampleOwner(const GraphSpec& graph,const std::string& key
     return nullptr;
 }
 inline void pruneSampleReferences(RackDocument& d) {
+    for(auto it=d.diceRanges.begin();it!=d.diceRanges.end();){
+        if(std::none_of(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const auto& n){return n.id==it->first;}))it=d.diceRanges.erase(it);
+        else ++it;
+    }
     for(auto it=d.samples.begin();it!=d.samples.end();){
         if(!sampleOwner(d.graph,it->first))it=d.samples.erase(it);
         else ++it;
@@ -955,6 +969,13 @@ inline juce::var rackJSON(const RackDocument& document) {
     for(const auto& n:document.graph.nodes) {
         auto* node=new juce::DynamicObject;node->setProperty("id",juce::String(n.id));node->setProperty("type",juce::String(n.type));
         auto* params=new juce::DynamicObject;for(const auto& p:n.parameters)params->setProperty(juce::Identifier(juce::String(p.first)),p.second);
+        if(auto it=document.diceRanges.find(n.id);it!=document.diceRanges.end()){
+            const auto& r=it->second;
+            auto* range=new juce::DynamicObject;
+            range->setProperty("amountMin",r.amountMin);range->setProperty("amountMax",r.amountMax);
+            range->setProperty("countMin",r.countMin);range->setProperty("countMax",r.countMax);
+            node->setProperty("diceRange",juce::var(range));
+        }
         if(n.bypassed)node->setProperty("bypassed",true);
         node->setProperty("parameters",juce::var(params));
         if(n.type=="seq.performance")node->setProperty("performance",performanceJSON(n.performance?*n.performance:defaultPerformance()));
@@ -1048,6 +1069,14 @@ inline RackDocument readRack(const juce::var& value) {
         if(!nodes||!links||!outputs||nodes->size()>kMaximumNodes||links->size()>kMaximumConnections||outputs->size()>kMaximumPorts)throw std::invalid_argument("Invalid/oversized rack");
         for(const auto& v:*nodes){
             NodeSpec n{identifier(v["id"]),identifier(v["type"]),{}};
+            if(v.hasProperty("diceRange")){
+                const auto& r=v["diceRange"];
+                for(auto k:{"amountMin","amountMax","countMin","countMax"})
+                    if(!r[k].isInt())throw std::invalid_argument("Invalid module dice range");
+                ModuleDiceRange range{int(r["amountMin"]),int(r["amountMax"]),int(r["countMin"]),int(r["countMax"])};
+                if(!range.valid())throw std::invalid_argument("Invalid module dice limits");
+                d.diceRanges.emplace(n.id,range);
+            }
             if(v.hasProperty("bypassed")){if(!v["bypassed"].isBool())throw std::invalid_argument("Invalid module bypass");n.bypassed=bool(v["bypassed"]);}
             auto* params=v["parameters"].getDynamicObject();if(!params)throw std::invalid_argument("Missing node parameters");
             for(const auto& p:params->getProperties())n.parameters.push_back({p.name.toString().toStdString(),number(p.value)});

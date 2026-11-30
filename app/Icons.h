@@ -4,6 +4,25 @@
 // Request 184: vector icons for the header and transport. Buttons keep their text and behaviour;
 // HeaderLook draws the icon named in the button's "icon" property beside (or instead of) the text.
 namespace optiui {
+class ModuleDiceButton final : public juce::TextButton {
+public:
+    std::function<void()> editSettings;
+    void mouseDown(const juce::MouseEvent& event) override {
+        editing=event.mods.isPopupMenu() && bool(editSettings);
+        if(!editing)TextButton::mouseDown(event);
+    }
+    void mouseDrag(const juce::MouseEvent& event) override {
+        if(!editing)TextButton::mouseDrag(event);
+    }
+    void mouseUp(const juce::MouseEvent& event) override {
+        if(!editing){TextButton::mouseUp(event);return;}
+        editing=false;
+        if(getLocalBounds().contains(event.getPosition()) && editSettings)editSettings();
+    }
+private:
+    bool editing=false;
+};
+
 enum class Icon { none, prev, next, browse, save, dice, gear, speaker, mute, play, stop, restart, flow, cables, minus, plus, fit, matrix, unlocked, locked, power };
 
 inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, bool& filled) {

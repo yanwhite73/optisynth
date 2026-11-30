@@ -11,11 +11,11 @@ public:
     struct ModuleRow final : juce::Component {
         std::string id;
         juce::Label moduleName;
-        juce::TextButton die,lock,bypass,controls{"Protect controls..."};
+        optiui::ModuleDiceButton die;juce::TextButton lock,bypass,controls{"Protect controls..."};
         ModuleRow(const std::string& node):id(node){
             addAndMakeVisible(moduleName);addAndMakeVisible(die);addAndMakeVisible(lock);addAndMakeVisible(bypass);addAndMakeVisible(controls);
             optiui::HeaderLook::set(die,optiui::Icon::dice);
-            die.setButtonText("Roll");die.setTitle("Roll "+juce::String(id));die.setTooltip("Roll only "+juce::String(id));
+            die.setButtonText("Roll");die.setTitle("Roll "+juce::String(id));die.setTooltip("Roll only "+juce::String(id)+". Right-click or Control-click for dice settings.");
         }
         void resized() override {
             auto row=getLocalBounds().reduced(1,2);
@@ -32,8 +32,8 @@ public:
     }
     VariationPanel(const optisynth::RackDocument& doc,const std::string& selected,optisynth::RollSettings initial,Action run,
                    std::function<juce::String()> undo,bool canUndo,std::function<void(const optisynth::RollSettings&)> save,
-                   std::function<void(const std::string&,juce::Component*)> locks,
-                   std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
+                   std::function<void(const std::string&,juce::Component*)> locks, std::function<void(const std::string&,juce::Component*)> diceSettings,
+                   std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),editDice(std::move(diceSettings)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
         using optisynth::Roll;
         for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&subset,&chain,&wire,&route,&reroll,
                 &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle,&wiringTitle,&chainHint,&wireHint})addAndMakeVisible(c);
@@ -128,6 +128,7 @@ public:
         if(!same){
             for(const auto& n:doc.graph.nodes){
                 auto row=std::make_unique<ModuleRow>(n.id);
+                row->die.editSettings=[this,id=n.id,anchor=&row->die]{editDice(id,anchor);};
                 row->die.onClick=[this,id=n.id]{feedback.setText(runAction(optisynth::Roll::module,id),juce::dontSendNotification);};
                 row->lock.onClick=[this,id=n.id]{toggleLock(id);};
                 row->bypass.onClick=[this,id=n.id]{toggleBypass(id);};
@@ -231,7 +232,7 @@ private:
     Row *rateMin=nullptr,*rateMax=nullptr,*depthMin=nullptr,*depthMax=nullptr;
     Counter *controlsMin=nullptr,*modulesMin=nullptr,*routesMin=nullptr;
     Action runAction;
-    std::function<void(const std::string&,juce::Component*)> showControls;
+    std::function<void(const std::string&,juce::Component*)> showControls,editDice;
     std::function<void(const std::string&)> toggleLock,toggleBypass;
     juce::Component moduleContent;
     juce::Viewport moduleList;

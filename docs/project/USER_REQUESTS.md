@@ -1797,3 +1797,17 @@ and a bypass for each module too
 ```text
 the dice on a module does nothong
 ```
+
+## 198 — Contextual module dice editor
+
+```text
+the module dice should also have an optional contextual editor for amount/range
+```
+
+## 199 — Which controls can a roll affect?
+
+```text
+also does roll in any form only affect connected controls?
+```
+
+Patch, subset and new modulation rolls select output-reachable modules. Control eligibility is a separate filter. It recognises active Spectral assignments, locks and excluded parameter types, but does not generally check conditional inputs or bypass. A direct module die explicitly targets its instance. Reroll movements targets earlier generated LFOs and routes by identity.

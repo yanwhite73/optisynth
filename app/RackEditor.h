@@ -2,6 +2,7 @@
 #include "Panel.h"
 #include "PatchIO.h"
 #include "VariationPanel.h"
+#include "ModuleDiceEditor.h"
 #include "ModuleBrowser.h"
 #include "Icons.h"
 #include "SequenceRoll.h"
@@ -108,15 +109,16 @@ public:
         synthPanel.isBypassed=[this](const std::string& id){return moduleBypassed(id);};
         synthPanel.lockSection=[this](const auto& ids,TextButton& anchor){sectionSwitch(ids,anchor,false);};
         synthPanel.bypassSection=[this](const auto& ids,TextButton& anchor){sectionSwitch(ids,anchor,true);};
-        synthPanel.rollSection=[this](const std::vector<std::string>& ids,const PanelSection& section,TextButton& button){
-            auto roll=[safe=SafePointer<RackSynth>(this),section](const std::string& id){
-                if(!safe)return;
+        synthPanel.rollSection=[this](const std::vector<std::string>& ids,const PanelSection& section,TextButton& button,bool edit){
+            auto roll=[safe=SafePointer<RackSynth>(this),anchor=SafePointer<Component>(&button),edit,section](const std::string& id){
+                if(!safe || !anchor)return;
+                if(edit){safe->showDiceSettings(id,anchor.getComponent());return;}
                 std::vector<std::string> displayed;
                 for(const auto& c:section.controls)if(c.node==id && !c.parameter.empty())displayed.push_back(c.parameter);
                 safe->rollModule(id,displayed);
             };
             if(ids.size()==1){roll(ids.front());return;}
-            PopupMenu menu;menu.addSectionHeader("Roll one module");
+            PopupMenu menu;menu.addSectionHeader(edit?"Dice settings for module":"Roll one module");
             for(size_t i=0;i<ids.size();++i)menu.addItem(int(i)+1,String(ids[i])+" / "+panel(modelOf(ids[i])).name,moduleCanRoll(ids[i]));
             menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&button),[roll,ids](int result){
                 if(result>0 && result<=int(ids.size()))roll(ids[size_t(result-1)]);
@@ -271,7 +273,7 @@ public:
     // Use window-relative hit testing and the JUCE button's press/release path.
     // Also deliver the down to ModulePanel, which listens to descendant presses.
     // Native peer injection is discarded by macOS if another window covers the test window.
-    static void clickVisibleDie(TextButton& button){
+    static void clickVisibleDie(TextButton& button,int modifiers=ModifierKeys::leftButtonModifier){
         auto* window=button.getTopLevelComponent();
         if(!window || !button.isShowing())throw std::runtime_error("Module die is not showing");
         auto pos=window->getLocalPoint(&button,button.getLocalBounds().getCentre());
@@ -279,11 +281,11 @@ public:
         if(hit!=&button)throw std::runtime_error("Module die is covered: "+button.getTitle().toStdString());
         const auto point=hit->getLocalPoint(window,pos).toFloat();
         auto time=Time::getCurrentTime();
-        const MouseEvent down(Desktop::getInstance().getMainMouseSource(),point,ModifierKeys::leftButtonModifier,
+        const MouseEvent down(Desktop::getInstance().getMainMouseSource(),point,modifiers,
                               0,0,0,0,0,hit,hit,time,point,time,1,false);
         hit->mouseEnter(down);hit->mouseDown(down);
         if(auto* panel=hit->findParentComponentOfClass<ModulePanel>())panel->mouseDown(down);
-        if(!button.isDown() || window->getComponentAt(pos)!=hit)throw std::runtime_error("Module die lost the pointer before release");
+        if((!down.mods.isPopupMenu() && !button.isDown()) || window->getComponentAt(pos)!=hit)throw std::runtime_error("Module die lost the pointer before release");
         hit->mouseUp(down);
     }
     // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
@@ -329,6 +331,33 @@ public:
             for(int k:{1,3}){RollSettings s;s.controlsMin=s.controlsMax=k;s.amount=50;
                 for(int i=0;i<20;++i){auto t=aether;require(attempt(g,t,Roll::module,"aether",s),"Counted roll");const int n=moved(aether,t,"aether");
                     require(n>=1&&n<=k,"Controls min-max bounds a module roll");}}
+        }
+        {
+            RollSettings global;global.amount=100;global.controlsMin=global.controlsMax=16;global.modelChance=100;
+            auto scoped=aether;scoped.diceRanges["aether"]={4,12,1,1};
+            PatchVariation rng(198);
+            for(int i=0;i<40;++i){
+                auto t=scoped;float maximum=0;
+                require(attempt(rng,t,Roll::module,"aether",global) && moved(scoped,t,"aether",&maximum)==1 && maximum<=.121f,
+                        "A custom die bounds count and depth even with global model switching enabled");
+            }
+            PatchVariation a(198),b(198);auto old=aether;auto custom=scoped;
+            attempt(a,old,Roll::patch,"",global);attempt(b,custom,Roll::patch,"",global);
+            custom.diceRanges.clear();
+            require(JSON::toString(rackJSON(old))==JSON::toString(rackJSON(custom)),"Whole-patch rolls ignore local dice settings");
+            for(const std::string type:{"seq.pattern","seq.performance"}){
+                auto d=aether;d.graph.nodes.push_back({"local_score",type,{}});
+                d.diceRanges["local_score"]={50,50,4,4};
+                require(attempt(rng,d,Roll::module,"local_score",global),"Custom score roll");
+                const auto& score=node(d,"local_score");
+                if(type=="seq.pattern")require(score.parameters.size()==2,"Half of four selected score edits applied");
+                else{
+                    auto original=defaultPerformance();int changes=0;
+                    for(int t=0;t<performanceTracks;++t)for(int p=0;p<performancePatterns;++p)for(int i=0;i<performanceSteps;++i)
+                        if(!(original.tracks[t].patterns[p].steps[i]==score.performance->tracks[t].patterns[p].steps[i]))++changes;
+                    require(changes==2,"Performance dice limit changes to two steps");
+                }
+            }
         }
         // 3. Family Chance 0 excludes a family; per-family Warp sets each family's depth.
         {
@@ -449,6 +478,11 @@ public:
             require(variations->moduleRow("aether")->isShowing() && button("Connect a free input").isVisible() && !button("Add modulation routes").isVisible(),"Tools show module and wiring scopes");
             auto* aetherRow=variations->moduleRow("aether");
             require(aetherRow && !aetherRow->lock.getToggleState(),"Aether starts unlocked");
+            clickVisibleDie(aetherRow->die,ModifierKeys::rightButtonModifier);
+            require(diceEditor && diceEditor->isShowing() && variations->isShowing() &&
+                    !diceEditor->custom.getToggleState(),"Module list opens dice settings over Randomise");
+            auto* diceBox=diceEditor->findParentComponentOfClass<CallOutBox>();
+            diceBox->exitModalState(0);diceBox->setVisible(false);
             aetherRow->lock.onClick();
             auto* aetherCard=hardware.find("aether");
             require(document.rollLocks.count("aether") && !aetherRow->die.isEnabled() && aetherCard->rollLockButton.getToggleState(),"List lock also locks rack dice");
@@ -572,16 +606,41 @@ public:
                 return samples;
             };
             const auto before=played();
+            const bool transport=player.playing.load();
+            clickVisibleDie(*die,ModifierKeys::rightButtonModifier);
+            require(diceEditor && diceEditor->isShowing() && !diceEditor->custom.getToggleState() &&
+                    diceEditor->values().amountMax==75,"Right-click opens dice settings with inherited values");
+            require(document.diceRanges.empty() && played()==before && player.playing.load()==transport,"Opening dice settings preserves playback and the patch");
+            diceEditor->custom.setToggleState(true,sendNotificationSync);
+            for(const auto& field:diceEditor->fields)require(!field.isScrollWheelEnabled(),"Scrolling never edits local dice settings");
+            diceEditor->fields[0].setValue(10,sendNotificationSync);
+            diceEditor->fields[1].setValue(20,sendNotificationSync);
+            const auto recalled=readRack(JSON::parse(JSON::toString(rackJSON(document))));
+            const auto& local=recalled.diceRanges.at("voice");
+            require(local.amountMin==10 && local.amountMax==20 && local.countMin==1 && local.countMax==1,"Module dice range survives saving the patch");
+            {
+                FileOutputStream image(directory.getChildFile("module-dice-editor.png"));
+                image.setPosition(0);image.truncate();
+                require(PNGImageFormat().writeImageToStream(diceEditor->createComponentSnapshot(diceEditor->getLocalBounds()),image),"Module dice editor capture");
+            }
+            auto closeEditor=[&]{auto* box=diceEditor->findParentComponentOfClass<CallOutBox>();box->exitModalState(0);box->setVisible(false);};
+            closeEditor();
             clickVisibleDie(*die);
             const auto shape=nodeParameter(document.graph,"voice","shape",.4f);
             require(shape!=.4f && std::abs(synthPanel.control("voice","shape")->slider.getValue()-shape)<.001,
                     "One-control roll changes the knob on the clicked section");
             require(played()!=before,"Playing the same note after the module roll yields different audio");
             require(status.getText().contains("Shape"),"Targeted roll reports the changed knob");
-            undoRoll();require(played()==before,"Undo restores the original waveform");storeRollSettings(saved);
+            require(std::abs(shape-.4f)<=.201f,"Button roll obeys the module amount range");
+            undoRoll();require(played()==before,"Undo restores the original waveform");
+            clickVisibleDie(*die,ModifierKeys::ctrlModifier|ModifierKeys::leftButtonModifier);
+            require(diceEditor->custom.getToggleState() && diceEditor->values().amountMax==20,"Control-click reopens this module's range");
+            diceEditor->custom.setToggleState(false,sendNotificationSync);
+            require(document.diceRanges.empty() && diceEditor->values().amountMax==75,"Switching to inherited settings restores global limits");
+            closeEditor();storeRollSettings(saved);
         }
         require(directory.getChildFile("roll-ranges-check.txt").replaceWithText(
-            "PASS: Amount 0/20/100, controls count, family Chance and Warp, model change, routes count/side/rate/depth and reroll, "
+            "PASS: module dice context clicks, per-instance amount and count, score edit limits, save/recall and inheritance; Amount 0/20/100, controls count, family Chance and Warp, model change, routes count/side/rate/depth and reroll, "
             "chains beyond the old catalogue with family Chance, locks with recall, feedback cap, level check on three factory patches, panel and persistence.\n"),
             "Write roll ranges receipt");
     }
@@ -2142,6 +2201,7 @@ private:
     }
     TextButton variationButton{"Randomise"};
     Component::SafePointer<VariationPanel> variations;
+    Component::SafePointer<ModuleDiceEditor> diceEditor;
     struct RollUndo {RackDocument before,after; bool structural,dirty;std::string previousKey;bool generated;};
     std::optional<RollUndo> rollUndo;
     std::function<void()> pendingRollComplete;
@@ -2317,12 +2377,36 @@ private:
         if(loading){pendingRollComplete=std::move(finish);return "Restoring the previous routing…";}
         finish();return status.getText();
     }
+    void showDiceSettings(const std::string& id,Component* anchor){
+        if(!anchor)return;
+        const auto type=modelOf(id);
+        if(type.empty())return;
+        const auto settings=rollSettings();
+        const int family=rollFamily(type);
+        const int amount=settings.perFamily && family>=0?settings.families[size_t(family)].warp:settings.amount;
+        const ModuleDiceRange defaults{amount,amount,settings.controlsMin,settings.controlsMax};
+        const auto existing=document.diceRanges.find(id);
+        std::optional<ModuleDiceRange> local;
+        if(existing!=document.diceRanges.end())local=existing->second;
+        auto popup=std::make_unique<ModuleDiceEditor>(String(panel(type).name)+" / "+id,defaults,local,isSequencerModule(type),
+            [safe=SafePointer<RackSynth>(this),id,type](std::optional<ModuleDiceRange> range){
+                if(!safe || safe->modelOf(id)!=type)return;
+                safe->cancelLoading();
+                if(range)safe->document.diceRanges[id]=*range;
+                else safe->document.diceRanges.erase(id);
+                safe->presetDirty=true;
+                safe->updatePresetDisplay();
+            });
+        diceEditor=popup.get();
+        CallOutBox::launchAsynchronously(std::move(popup),getLocalArea(anchor,anchor->getLocalBounds()),this);
+    }
     void showVariations(const std::string& id){
         auto popup=std::make_unique<VariationPanel>(document,id,rollSettings(),
             [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node)->String{if(!safe)return {};return mode==Roll::module?safe->rollModule(node):safe->rollPatch(mode,node);},
             [safe=SafePointer<RackSynth>(this)]()->String{return safe?safe->undoRoll():String();},bool(rollUndo),
             [safe=SafePointer<RackSynth>(this)](const RollSettings& s){if(safe)safe->storeRollSettings(s);},
             [safe=SafePointer<RackSynth>(this)](const std::string& node,Component* target){if(safe)safe->showRollLocks(node,target);},
+            [safe=SafePointer<RackSynth>(this)](const std::string& node,Component* target){if(safe)safe->showDiceSettings(node,target);},
             [safe=SafePointer<RackSynth>(this)](const std::string& node){if(safe)safe->toggleRollLock(node);},
             [safe=SafePointer<RackSynth>(this)](const std::string& node){if(safe)safe->toggleModuleBypass(node);});
         variations=popup.get();
@@ -2424,12 +2508,12 @@ private:
         if(!found)return;
         PopupMenu menu;menu.addSectionHeader(String(id)+"  /  rack rows");
         if(handdrum::isHandDrum(modelOf(id))){menu.addItem(6,"Stroke map…");menu.addSeparator();}
-        menu.addItem(7,"Randomise this module…");menu.addItem(8,"Lock from Randomise",true,document.rollLocks.count(id)>0);menu.addSeparator();
+        menu.addItem(9,"Dice settings…",moduleCanRoll(id));menu.addItem(7,"Randomise this module…");menu.addItem(8,"Lock from Randomise",true,document.rollLocks.count(id)>0);menu.addSeparator();
         menu.addItem(1,"Start a new row with this module",c>0);
         menu.addItem(2,"Join the row above",c==0&&r>0);
         menu.addItem(3,"Move left",c>0);menu.addItem(4,"Move right",c+1<rows[r].size());
         menu.addSeparator();menu.addItem(5,"Automatic rows (wrap to the window)",true,document.rows.empty());
-        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==7)safe->showVariations(id);else if(result==8)safe->toggleRollLock(id);else if(result>0)safe->editRows(id,result);});
+        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==9){if(auto* card=safe->hardware.find(id))safe->showDiceSettings(id,&card->rollButton);}else if(result==7)safe->showVariations(id);else if(result==8)safe->toggleRollLock(id);else if(result>0)safe->editRows(id,result);});
     }
     void editRows(const std::string& id,int action){
         auto rows=document.rows.empty()?hardware.shownRows():document.rows;
@@ -2774,6 +2858,7 @@ private:
     void bindModuleDice(ModulePanel& card){
         auto& button=card.rollButton;
         const auto id=card.instance;
+        button.editSettings=[this,id,&card]{showDiceSettings(id,&card.rollButton);};
         button.onClick=[this,id,&card]{
             std::vector<std::string> displayed;
             for(const auto& knob:card.knobs)if(knob->isVisible() && knob->slider.isEnabled())displayed.push_back(knob->param.id);
@@ -2786,7 +2871,7 @@ private:
         button.setTitle("Roll "+String(id));
         const bool enabled=moduleCanRoll(id);
         button.setEnabled(enabled);
-        button.setTooltip(enabled?"Roll only "+String(id):PatchVariation::locked(document,id)?"Module locked":"No unlocked rollable controls");
+        button.setTooltip(enabled?"Roll only "+String(id)+". Right-click or Control-click for dice settings.":PatchVariation::locked(document,id)?"Module locked":"No unlocked rollable controls");
     }
     void rebuildHardware() {
         hardware.clear();

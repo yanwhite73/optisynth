@@ -18,7 +18,7 @@ class SynthPanelView final : public juce::Component {
     struct Section final : juce::Component {
         std::string title;const PanelTheme* theme=nullptr;std::vector<juce::Component*> items;int columns=1,knob=60;
         PanelSection layout;
-        TextButton rollButton,lockButton,bypassButton;std::vector<std::string> moduleIds;
+        optiui::ModuleDiceButton rollButton;TextButton lockButton,bypassButton;std::vector<std::string> moduleIds;
         static constexpr int titleHeight=26,pad=8,gap=4;
         Control* controlAt(size_t i) const {return dynamic_cast<Control*>(items[i]);}
         bool isLauncher() const {return items.size()==1&&dynamic_cast<TextButton*>(items[0]);}
@@ -60,7 +60,7 @@ class SynthPanelView final : public juce::Component {
     };
 public:
     std::function<void(const std::string&,const std::string&,float)> changed;
-    std::function<void(const std::vector<std::string>&,const PanelSection&,TextButton&)> rollSection;
+    std::function<void(const std::vector<std::string>&,const PanelSection&,TextButton&,bool)> rollSection;
     std::function<void(const std::vector<std::string>&,TextButton&)> lockSection,bypassSection;
     std::function<bool(const std::string&)> canRoll,isLocked,isBypassed;
     void updateRollButtons(){
@@ -131,8 +131,9 @@ public:
             auto& dice=section->rollButton;
             optiui::HeaderLook::set(dice,optiui::Icon::dice);
             const String description=section->moduleIds.size()==1?"Roll "+String(section->moduleIds.front()):String("Choose a module to roll");
-            dice.setTitle(description);dice.setTooltip(description);
-            dice.onClick=[this,group=section.get()]{if(rollSection)rollSection(group->moduleIds,group->layout,group->rollButton);};
+            dice.setTitle(description);dice.setTooltip(description+". Right-click or Control-click for dice settings.");
+            dice.onClick=[this,group=section.get()]{if(rollSection)rollSection(group->moduleIds,group->layout,group->rollButton,false);};
+            dice.editSettings=[this,group=section.get()]{if(rollSection)rollSection(group->moduleIds,group->layout,group->rollButton,true);};
             section->lockButton.onClick=[this,group=section.get()]{if(lockSection)lockSection(group->moduleIds,group->lockButton);};
             section->bypassButton.onClick=[this,group=section.get()]{if(bypassSection)bypassSection(group->moduleIds,group->bypassButton);};
             section->addAndMakeVisible(section->bypassButton);section->addAndMakeVisible(section->lockButton);section->addAndMakeVisible(dice);

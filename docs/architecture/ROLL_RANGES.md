@@ -84,3 +84,11 @@ Generation renders three seconds of the candidate and targets −22 dBFS RMS, wi
 The module catalogue searches name, type, family and description together. Text and family filters intersect. Enter, double-click and the Add button all add the selected module. The family colours also appear on the Randomise controls, rack cards and focus list. Native checks exercise both panels and use an isolated settings file and library. The roll audit writes each freshly generated graph's module count, measured RMS, peak and attempts to `generated-racks.csv`.
 
 In 0.0.52 the Generate action starts the standalone output when needed and auditions the newly published graph. Keyboard-only graphs receive A3, C4 and E4 for 0.8 seconds each, with one second between onsets. Sequenced graphs use a three-second preview clock while the transport is stopped. Real transport playback takes precedence. The generated-rack audit now includes the player's audition path and 44.1 kHz stereo output conversion.
+
+## Per-module dice ranges (request 198)
+
+Each module instance can store a custom Amount interval (0–100%) and control-count interval (1–16) in the patch. The rack, focus panel, synth panel and Randomise module list share the same settings. A context click opens the settings. A single click rolls. A section containing multiple modules offers a choice of instance.
+
+For a custom sound-module roll, each candidate draws an Amount inside that interval. This bounds each chosen knob's normalised displacement from its current value. For example, Amount 10–20% and Controls 1–1 selects a single eligible control and moves it by up to the drawn amount. The local roll keeps the model and respects protected controls. Level-check retries stay inside the configured limits.
+
+A sequencer uses its existing Keep-mode generator. With custom limits enabled, the die selects up to the requested number of changed score values (steps on Performance), then applies the chosen percentage of that selection, rounded up. A fixed 50% and four available edits applies two. A zero Amount leaves the score as it was. Disabling the local settings restores the sequencer's full Keep-mode roll. Global Randomise actions continue to use their own settings.

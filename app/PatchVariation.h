@@ -134,7 +134,18 @@ class PatchVariation {
 public:
     explicit PatchVariation(uint32_t seed) : rng(seed) {}
 
-    std::string apply(RackDocument& d, Roll mode, const std::string& focus, const RollSettings& s, const Registry& registry, const std::vector<std::string>& displayed={}) {
+    std::string apply(RackDocument& d, Roll mode, const std::string& focus, RollSettings s, const Registry& registry, const std::vector<std::string>& displayed={}) {
+        const auto local=d.diceRanges.find(focus);
+        const bool custom=mode==Roll::module && local!=d.diceRanges.end();
+        if(custom){
+            const auto& range=local->second;
+            if(!range.valid())throw std::invalid_argument("Invalid module dice settings");
+            s.amount=integer(range.amountMin,range.amountMax);
+            if(!s.amount)throw std::invalid_argument("Module dice amount is 0");
+            s.perFamily=false;
+            s.controlsMin=range.countMin;
+            s.controlsMax=range.countMax;
+        }
         s.validate();
         const auto active=compileGraph(d.graph,registry).nodes;
         if(mode==Roll::chain) return chain(d,active,registry,s);
@@ -175,7 +186,11 @@ public:
                 // Roll seq's Keep mode: the phrase keeps its pitch set and rhythmic identity.
                 juce::Random random(juce::int64(integer(0,std::numeric_limits<int>::max())));
                 const auto before=n.parameters;const auto data=n.performance;
-                try{n=rollSequence(n,false,random);}catch(const std::exception&){continue;}
+                try{
+                    auto proposal=rollSequence(n,false,random);
+                    if(custom)applyScoreEdits(d,n,proposal,s);
+                    else n=std::move(proposal);
+                }catch(const std::exception&){continue;}
                 // The score roll can introduce sparse parameter overrides. Restore locked
                 // keys to their exact prior representation, including an absent override.
                 for(auto it=n.parameters.begin();it!=n.parameters.end();){
@@ -188,7 +203,7 @@ public:
                 continue;
             }
             edits+=vary(d,n,depth(s,rollFamily(n.type)),s,displayed);
-            if(chance(s.modelChance))models+=switchModel(d,n);
+            if(!custom && chance(s.modelChance))models+=switchModel(d,n);
         }
         if(!edits&&!models&&!sequences) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
         std::string out="Varied "+std::to_string(edits)+" controls across "+std::to_string(modules.size())+" module(s)";
@@ -411,6 +426,40 @@ private:
         }
         return edits;
     }
+    // Score edits are discrete musical choices. Take a bounded share of a Keep-mode roll.
+    void applyScoreEdits(const RackDocument& d,NodeSpec& n,const NodeSpec& proposal,const RollSettings& s){
+        const int limit=integer(s.controlsMin,s.controlsMax);
+        auto select=[&](auto& edits){
+            std::shuffle(edits.begin(),edits.end(),rng);
+            const int count=std::min(limit,int(edits.size()));
+            edits.resize(size_t((count*s.amount+99)/100));
+        };
+        if(proposal.performance && n.type=="seq.performance"){
+            auto data=std::make_shared<PerformanceData>(n.performance?*n.performance:defaultPerformance());
+            using Change=std::pair<PerformanceStep*,const PerformanceStep*>;
+            std::vector<Change> changes;
+            for(int t=0;t<performanceTracks;++t)for(int p=0;p<performancePatterns;++p){
+                auto& pattern=data->tracks[t].patterns[p];
+                for(int i=pattern.first;i<=pattern.last;++i){
+                    auto& step=pattern.steps[i];
+                    const auto& offered=proposal.performance->tracks[t].patterns[p].steps[i];
+                    if(!step.protect && !(step==offered))changes.emplace_back(&step,&offered);
+                }
+            }
+            select(changes);
+            for(auto change:changes)*change.first=*change.second;
+            if(!changes.empty())n.performance=std::move(data);
+            return;
+        }
+        std::vector<std::pair<const Parameter*,float>> changes;
+        for(const auto& p:panel(n.type).parameters){
+            const float v=saved(proposal,p);
+            if(!locked(d,n.id,p.id) && v!=saved(n,p))changes.emplace_back(&p,v);
+        }
+        select(changes);
+        for(const auto& edit:changes)store(n,*edit.first,edit.second);
+    }
+
     int switchModel(const RackDocument& d,NodeSpec& n){
         auto list=choices(d,n);
         if(list.empty())return 0;
@@ -591,7 +640,7 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
     out.judged=before.finite&&before.rms>1e-4;   // a patch silent before the roll cannot be judged
     std::optional<RollLoudness> repeatBefore;
     for(int draw=0;draw<10;++draw){
-        if(draw>=5){
+        if(draw>=5 && !(mode==Roll::module && d.diceRanges.count(focus))){
             s.amount=std::max(1,s.amount*3/4);for(auto& f:s.families)f.warp=std::max(1,f.warp*3/4);
             out.eased=s.perFamily?-1:s.amount;
         }

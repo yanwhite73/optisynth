@@ -605,7 +605,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     std::string current,family,instance;bool routed=true,highlighted=false;
     std::function<void()> selectionChanged,activated,rowMenu;
     std::function<void(const Port&,bool,juce::Component*)> portClicked;
-    TextButton rollButton,rollLockButton,bypassButton,sampleButton{"Load WAV..."},menuButton{String::fromUTF8("\xe2\x8b\xaf")};Label sampleName,strokeRole;SamplePtr sample;std::string samplePath;
+    optiui::ModuleDiceButton rollButton;TextButton rollLockButton,bypassButton,sampleButton{"Load WAV..."},menuButton{String::fromUTF8("\xe2\x8b\xaf")};Label sampleName,strokeRole;SamplePtr sample;std::string samplePath;
     std::function<void()> chooseSample;std::function<void(const File&)> sampleDropped;
     int knob=44;   // density: knob diameter in pixels
     // Request 137: Mala's face, laid out after the original panel and drawn by us.

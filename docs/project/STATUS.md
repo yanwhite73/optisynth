@@ -1,4 +1,4 @@
-# Optisynth status — 29 November 2026
+# Optisynth status — 30 November 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
@@ -7,6 +7,10 @@
 and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+
+## 0.0.56 — Per-module dice settings
+
+Right-click or Control-click a module die, or open **Dice settings…** from the rack card menu. **Use custom range for this module** enables minimum and maximum Amount and control count. A matching minimum and maximum fixes that setting. Save the patch to keep the range for this instance. Turning the checkbox off restores the inherited roll behaviour. A regular click rolls immediately.
 
 ## 0.0.55 — Targeted module dice
 

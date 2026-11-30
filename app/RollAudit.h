@@ -5,7 +5,7 @@
 // Request 185: measure what rolls do to real patches. Renders nothing to disk but a CSV and a summary;
 // it opens no audio device and never writes a preset.
 //
-//   Optisynth --roll-audit "<folder>" [amount=83] [controls=12-16] [modules=3-8] [model=46] [rolls=8] [patches=<folder>]
+//   Optisynth --roll-audit "<folder>" [amount=83] [controls=12-16] [modules=3-8] [model=46] [rolls=8] [patches=<folder>] [diceAmount=10-35]
 //
 // For every factory preset and every patch under patches/, each roll mode is drawn `rolls` times.
 // Each draw records:
@@ -55,16 +55,22 @@ inline RollLoudness auditOutput(const RackDocument& doc,bool audition){
     return l;
 }
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
-    RollSettings s;s.amount=83;s.controlsMin=12;s.controlsMax=16;s.modulesMin=3;s.modulesMax=8;s.modelChance=46;int rolls=8;juce::File extra;
+    RollSettings s;s.amount=83;s.controlsMin=12;s.controlsMax=16;s.modulesMin=3;s.modulesMax=8;s.modelChance=46;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;
     for(const auto& a:args){
         const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
         auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
         if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
+        else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
         else if(key=="patches")extra=juce::File(value.unquoted());
         else if(key=="controls")range(s.controlsMin,s.controlsMax);else if(key=="modules")range(s.modulesMin,s.modulesMax);
         else throw std::runtime_error("Unknown audit option "+a.toStdString());
     }
     s.validate();
+    if(localDice){
+        localDice->countMin=s.controlsMin;
+        localDice->countMax=s.controlsMax;
+        if(!localDice->valid())throw std::invalid_argument("Invalid audit dice range");
+    }
     if(!folder.createDirectory())throw std::runtime_error("Cannot create "+folder.getFullPathName().toStdString());
     std::vector<std::pair<std::string,RackDocument>> patches;
     for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
@@ -91,7 +97,9 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
             for(int seed=1;seed<=rolls;++seed){
                 if(mode==Roll::module && targets.empty())continue;
                 const auto focus=mode==Roll::module?targets[size_t(seed-1)%targets.size()]:std::string{};
-                auto next=doc;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));
+                auto baseline=doc;
+                if(localDice && mode==Roll::module)baseline.diceRanges[focus]=*localDice;
+                auto next=baseline;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));
                 try{g.apply(next,mode,focus,s,registry);}catch(...){continue;}
                 auto& t=tally[modeName];++t.draws;
                 RollLoudness actual,legacy;
@@ -102,11 +110,11 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
                 if(legacyOk){++t.legacyAccepted;if(silent)++t.legacySilent;}
                 PatchVariation h(uint32_t(seed*104729+7));
                 RollOutcome outcome;
-                try{outcome=rollChecked(h,doc,mode,focus,s,registry);}catch(...){}
+                try{outcome=rollChecked(h,baseline,mode,focus,s,registry);}catch(...){}
                 if(mode==Roll::module && outcome.doc){
                     auto others=*outcome.doc;
                     for(size_t i=0;i<doc.graph.nodes.size();++i)if(doc.graph.nodes[i].id==focus)others.graph.nodes.at(i)=doc.graph.nodes[i];
-                    if(juce::JSON::toString(rackJSON(others))!=juce::JSON::toString(rackJSON(doc)))
+                    if(juce::JSON::toString(rackJSON(others))!=juce::JSON::toString(rackJSON(baseline)))
                         throw std::runtime_error("Module die changed another part of "+name);
                 }
                 if(outcome.doc){++t.accepted;t.drawsUsed+=outcome.draws;if(outcome.eased>=0)++t.eased;}else ++t.failed;
@@ -118,6 +126,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     juce::String summary;
     summary<<"Roll audit: Amount "<<s.amount<<"%, controls "<<s.controlsMin<<"-"<<s.controlsMax<<", modules "<<s.modulesMin<<"-"<<s.modulesMax
            <<", model change "<<s.modelChance<<"%, "<<rolls<<" draws per mode per patch; "<<int(patches.size())-skipped<<" patches judged, "<<skipped<<" silent or unrenderable before rolling.\n";
+    if(localDice)summary<<"Targeted module dice used a local Amount range of "<<localDice->amountMin<<"–"<<localDice->amountMax<<"%.\n";
     for(const auto& [mode,t]:tally)
         summary<<mode<<": "<<t.draws<<" draws. Old check accepted "<<t.legacyAccepted<<", of which "<<t.legacySilent<<" were silent or more than 20 dB down. "
                <<"New check: "<<t.accepted<<" sounding results ("<<t.eased<<" with Amount eased), "<<t.failed<<" refused after ten draws, "
