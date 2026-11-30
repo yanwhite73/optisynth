@@ -1902,3 +1902,11 @@ I also need some research for an advanced sample / granular engine
 ```
 
 Sent during requests 205–208. Research only at this stage: source studies, techniques, the existing Cumulus and sample-bank code, and a proposed module design filed in `docs/research`.
+
+## 210 — Redesign the header toolbar
+
+```text
+[Image #4] and this really needs a full redesign for ui/ux
+```
+
+Sent during requests 205–209. The screenshot shows the 0.0.58 header. Row one has the OPTISYNTH title and version, the previous/next arrows and favourite star, the preset name box ("Weft variation *", Template / generated), and the Browse, Save, Randomise, Panel/Modular, settings, Stop audio and Silence buttons. Row two has Signal flow, Stop seq, Restart, a tempo slider with 74.0 BPM, Roll seq, the "1083 : 3.8 / DSP 6%" readout, a long status line ("Sequence playing: Weft, Probability grid, …, (−25.5 dBFS RMS)") and the − Auto + Fit zoom group. The whole header needs a UI/UX redesign.
