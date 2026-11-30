@@ -1847,3 +1847,20 @@ A right-click or macOS Control-click opens a per-instance editor from the synth 
 The native checks use JUCE pointer down/up, compare oscillator audio before and after opening the editor, save and parse the patch, apply a targeted roll to its displayed knob, undo it and return to inherited settings. Fixed-seed coverage bounds depth and count on Aether, compares whole-patch results with and without a local override, and counts actual changes to Pattern and Performance sequencers. The library roll audit accepts a local Amount interval to exercise the same code on existing patches.
 
 Delivered 0.0.56 to the Release app. Candidate and installed executable share SHA-256 `9920b42469f83d9c2c4f0c04bda4b0ec3bc5609218752b0979f5e95a89bf90df`. CoreAudio playback, native interaction, 667 optimised modular checks and 653 sanitizer checks passed. The 10–35% and 70–100% local ranges each yielded 124 accepted module rolls across 62 patches. All 128 generated racks passed independent playback. The checks measure output level and do not establish that every edited parameter changes the sound. Receipts are in `build/reviews/module-dice-editor-0.0.56/` and `build/studies/module-dice-editor-0.0.56/`.
+
+## 30 November 2026 — Review of 0.0.54–0.0.56, next module, and what Yan's favourites show (request 200)
+
+**Recent changes.** Module dice, locks, bypass and per-module ranges work as described. Bypass taps the real dry inputs with a 128-sample crossfade and resets a bypassed sequencer's notes. Three findings:
+1. **Inactive controls (admitted in the 0.0.56 reply).** Rolls, dice and new movements can choose a control that does nothing. Yan's own presets show the cost: 24 of the 75 LFO routes into Halo move an attenuverter whose CV socket is empty (structure, brightness, damping or position amount). They are silent, in 12 presets, 9 of them favourites. Halo's FM socket is normalled to a small voltage, so its 11 `fm_amt` routes do detune slightly. The VCO activity cue already knows which depth controls are waiting. Rolls and movement assignment should use the same knowledge, per module, and skip bypassed modules. The audit should measure per-edit audibility, not only whole-patch level.
+2. **Custom dice range with a 0% minimum.** The editor allows Amount 0. If the first draw lands on 0, `apply` throws "Module dice amount is 0", and `rollChecked` treats a draw-0 error as fatal. A 0–15% range therefore fails about one roll in sixteen. Fix: draw from at least 1%, or redraw.
+3. `ModuleDiceEditor` uses JUCE's deprecated `Font(float,int)` constructor. It only produces a warning.
+
+**Favourites** (`build/studies/favourites-200/`). 43 favourited and 28 unfavourited user presets, plus 14 factory favourites.
+- **Halo** is in 26 of 43 favourites against 7 of 28 others: Quantised sympathetic (10) and Modal (8), darker (brightness median 0.38 against 0.66), long ringing (damping 0.70), pickup near the middle (0.46).
+- **Movement:** slow LFOs (median 0.066 Hz) at modest depth (median 0.14) on timbre, never on level. Ten of 13 "lfo" versions Yan made are favourites.
+- **Effects:** Twin loops (14 against 4), Prism tank (12 against 4), Cumulus, phaser and reverb.
+- **Tonality:** tonal over atonal ("stairway" favourited, "stairway atonal" not). Pattern sequencer, 72–108 BPM.
+- **Less liked:** Mala (no Mala study favourited), his own Weft variations (0 of 4) and the Memory loom variation.
+- **Factory favourites:** the four analog pads, Glass loops, String afterglow, Prism afterimage, the drums, Halo into Cumulus, Halo / Open strings and Shuttle glass.
+
+**Next module.** The 4ms Spectral Multiband Resonator (programme item 6). It is next in order, open source (MIT), and matches the favourites: tuned resonance from a scale, slow movement across bands, and best into delays and reverbs.
