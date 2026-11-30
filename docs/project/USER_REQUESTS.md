@@ -1832,3 +1832,9 @@ dont assume atonal is out of bounds
 ```
 
 Claude had said none of the saved variations came from Generate new patch. Its script looked for description text the generator does not write. 38 of 61 user presets carry the `generated` tag. Claude had also turned one favourited/unfavourited pair ("stairway" / "stairway atonal") into a tonality rule. Atonal material stays in scope.
+
+## 202 — Do rolls make random connections such as FM?
+
+```text
+does roll make random connections, eg fm?
+```
