@@ -1910,3 +1910,15 @@ Sent during requests 205–208. Research only at this stage: source studies, tec
 ```
 
 Sent during requests 205–209. The screenshot shows the 0.0.58 header. Row one has the OPTISYNTH title and version, the previous/next arrows and favourite star, the preset name box ("Weft variation *", Template / generated), and the Browse, Save, Randomise, Panel/Modular, settings, Stop audio and Silence buttons. Row two has Signal flow, Stop seq, Restart, a tempo slider with 74.0 BPM, Roll seq, the "1083 : 3.8 / DSP 6%" readout, a long status line ("Sequence playing: Weft, Probability grid, …, (−25.5 dBFS RMS)") and the − Auto + Fit zoom group. The whole header needs a UI/UX redesign.
+
+## 211 — Audio off shown while audio plays, beach ball
+
+```text
+on the current patch it says audio off while audio is playing and I see no cpu level and a spinning beach ball
+```
+
+```text
+its bcak to normal
+```
+
+Sent during requests 205–210. The readout's "audio off" follows the `running` flag that Start audio sets, not whether the device is actually producing sound. The likely cause of the stall is host memory pressure from the agent's roll audit; the workload launcher recorded severe paging at that time. This is not confirmed: a CPU resource report for an Optisynth 0.0.58 process (11:19–11:22) does not say which copy it was.
