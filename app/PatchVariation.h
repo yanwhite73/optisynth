@@ -8,7 +8,7 @@
 #include <random>
 
 namespace optisynth {
-enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch };
+enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch, cv, repair };
 
 // Requests 172, 179, 180: Optimystery-style range controls. See docs/architecture/ROLL_RANGES.md.
 enum RollFamily { kSources, kResonators, kFilters, kEnvelopes, kModulation, kEffects, kSequencers, kRollFamilies };
@@ -92,27 +92,38 @@ struct RollSettings {
 // The patch's own sequencer if it has one, otherwise A3, C4 and E4 held 0.8 s each, one second apart.
 // Level after the patch's output gain. Three seconds also catches a roll that stretches an attack.
 struct RollLoudness { double rms=0; float peak=0; bool finite=true; };
-inline RollLoudness rollListen(const RackDocument& d,double seconds=3.0){
+struct RollTake { RollLoudness loudness; std::vector<float> samples; };
+inline RollTake rollRender(const RackDocument& d,double seconds=3.0){
+    RollTake take;
     Runtime r(d.graph,sampleBank(d),d.spectral);
     const bool sequenced=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
     r.clock.tempo(d.tempo);if(sequenced)r.clock.play(true);
     std::array<float,480> left{},right{};double sum=0;float peak=0;
     const int blocks=int(seconds*100);
     for(int block=0;block<blocks;++block){
-        const int second=block/100,within=block%100,pitch=second==0?57:second==1?60:64;
-        const bool held=!sequenced&&second<3&&within<80;
+        const int second=block/100,within=block%100,pitch=second%3==0?57:second%3==1?60:64;
+        const bool held=!sequenced&&within<80;
         // Polyphonic patches take keyboard events through the voice mixer; single-voice modules read the note.
         NoteEventBlock keys;keys.begin(480);
-        if(!sequenced&&second<3&&(within==0||within==80))
+        if(!sequenced&&(within==0||within==80))
             keys.push({0,1,uint64_t(second+1),within==0?NoteEventKind::On:NoteEventKind::Off,pitch,within==0?.8f:0.f});
         r.render(left.data(),right.data(),480,{pitch,.8f,held,held&&within==0},nullptr,keys.size()?&keys:nullptr);
         for(size_t k=0;k<left.size();++k){
             const float l=left[k]*d.gain,rr=right[k]*d.gain;
-            if(!std::isfinite(l)||!std::isfinite(rr))return {0,0,false};
+            if(!std::isfinite(l)||!std::isfinite(rr)){take.loudness={0,0,false};return take;}
             sum+=double(l)*l+double(rr)*rr;peak=std::max({peak,std::abs(l),std::abs(rr)});
+            take.samples.push_back(l);take.samples.push_back(rr);
         }
     }
-    return {std::sqrt(sum/(2.0*blocks*480)),peak,true};
+    take.loudness={std::sqrt(sum/(2.0*blocks*480)),peak,true};
+    return take;
+}
+inline RollLoudness rollListen(const RackDocument& d,double seconds=3.0){return rollRender(d,seconds).loudness;}
+// Request 203: how far an edit moved the sound, in dB of difference energy relative to the take.
+inline double rollDifference(const std::vector<float>& a,const std::vector<float>& b){
+    double diff=0,ref=0;const size_t n=std::min(a.size(),b.size());
+    for(size_t i=0;i<n;++i){const double x=a[i]-b[i];diff+=x*x;ref+=double(a[i])*a[i];}
+    return 10*std::log10((diff+1e-20)/(ref+1e-20));
 }
 // Refuse a roll that leaves the patch more than 20 dB quieter or below -54 dBFS, clipping, or over 12 dB louder.
 struct RollVerdict { bool accepted=false; double change=0; std::string reason; };
@@ -130,6 +141,74 @@ inline RollVerdict rollVerdict(const RollLoudness& before,const RollLoudness& af
     return {true,change,{}};
 }
 
+// Request 203: which control socket each amount knob scales. "normalled" sockets carry their own
+// modulation when empty (Halo's FM voltage, Weft's internal envelope, Mala's attenurandomisers), so
+// those knobs act without a cable. Every other amount knob does nothing until its socket is patched.
+struct SocketLink { const char* type; const char* socket; const char* amount; bool normalled; };
+inline const std::vector<SocketLink>& socketLinks(){
+    static const std::vector<SocketLink> links{
+        {"resonator.physical","fm","fm_amt",true},{"resonator.physical","struc","structure_amt",false},
+        {"resonator.physical","bright","brightness_amt",false},{"resonator.physical","damp","damping_amt",false},
+        {"resonator.physical","pos","position_amt",false},
+        {"resonator.modal_synth","fm","fm_amt",false},{"resonator.modal_synth","bow_tim","bow_timbre_amt",false},
+        {"resonator.modal_synth","flow","flow_amt",false},{"resonator.modal_synth","blow_tim","blow_timbre_amt",false},
+        {"resonator.modal_synth","mallet","mallet_amt",false},{"resonator.modal_synth","strk_tim","strike_timbre_amt",false},
+        {"resonator.modal_synth","geom","geometry_amt",false},{"resonator.modal_synth","bright","brightness_amt",false},
+        {"resonator.modal_synth","damp","damping_amt",false},{"resonator.modal_synth","pos","position_amt",false},
+        {"resonator.modal_synth","space","space_amt",false},
+        {"osc.macro","fm","fm_amt",true},{"osc.macro","timbre","timbre_amt",true},{"osc.macro","morph","morph_amt",true},
+        {"fx.granular_tape","time","time_amt",true},{"fx.granular_tape","size","size_amt",true},
+        {"fx.granular_tape","shape","shape_amt",true},{"fx.granular_tape","pitch","pitch_amt",true},
+        {"analog.vco","fm","fm_depth",false},{"analog.vco","pwm","pwm_depth",false},
+        {"analog.filter","fm","fm_depth",false},{"analog.filter","mod","env_octaves",false},
+        {"analog.polymod","osc","osc_amount",false},{"analog.polymod","env","env_amount",false}};
+    return links;
+}
+inline const SocketLink* amountLink(const std::string& type,const std::string& parameter){
+    for(const auto& l:socketLinks())if(type==l.type&&parameter==l.amount)return &l;
+    return nullptr;
+}
+inline const SocketLink* socketLink(const std::string& type,const std::string& socket){
+    for(const auto& l:socketLinks())if(type==l.type&&socket==l.socket)return &l;
+    return nullptr;
+}
+inline bool socketPatched(const GraphSpec& g,const std::string& node,const std::string& socket){
+    return std::any_of(g.connections.begin(),g.connections.end(),[&](const Connection& c){return c.destination.node==node&&c.destination.port==socket;});
+}
+// Some sockets only shape the sound under a condition the oscillator activity lights also show:
+// pulse-width modulation needs some pulse wave.
+inline bool socketHeard(const NodeSpec& n,const std::string& socket){
+    if(n.type=="analog.vco"&&socket=="pwm"){
+        for(const auto& e:n.parameters)if(e.first=="pulse")return e.second>0;
+        const auto& ps=panel(n.type).parameters;
+        const auto it=std::find_if(ps.begin(),ps.end(),[](const Parameter& p){return p.id=="pulse";});
+        return it!=ps.end()&&it->initial>0;
+    }
+    return true;
+}
+// An amount knob with an empty, unnormalled socket cannot change the sound, nor can one whose socket is unheard.
+inline bool idleAmount(const GraphSpec& g,const NodeSpec& n,const std::string& parameter){
+    const auto* l=amountLink(n.type,parameter);
+    return l&&((!l->normalled&&!socketPatched(g,n.id,l->socket))||!socketHeard(n,l->socket));
+}
+// The knob an idle amount knob's movement should move instead: "brightness_amt" -> "brightness".
+inline std::string baseControl(const NodeSpec& n,const std::string& amount){
+    if(amount=="structure_amt")return "structure";
+    if(amount.size()>4&&amount.compare(amount.size()-4,4,"_amt")==0){
+        const auto base=amount.substr(0,amount.size()-4);
+        const auto& ps=panel(n.type).parameters;
+        if(std::any_of(ps.begin(),ps.end(),[&](const Parameter& p){return p.id==base;}))return base;
+    }
+    return {};
+}
+// Sockets a CV cable may use: control sockets that shape the sound. Pitch, gates, triggers, notes and
+// state switches stay with the player.
+inline bool cvSocket(const Port& p){
+    if(p.type!=SignalType::Control)return false;
+    static const char* never[]={"v_oct","gate","trig","strum","notes","freeze","seed","assign","level","model","play","clock","reset","sync","hold","reverse","ping","chord"};
+    return std::none_of(std::begin(never),std::end(never),[&](const char* w){return p.id==w;});
+}
+
 class PatchVariation {
 public:
     explicit PatchVariation(uint32_t seed) : rng(seed) {}
@@ -140,8 +219,8 @@ public:
         if(custom){
             const auto& range=local->second;
             if(!range.valid())throw std::invalid_argument("Invalid module dice settings");
-            s.amount=integer(range.amountMin,range.amountMax);
-            if(!s.amount)throw std::invalid_argument("Module dice amount is 0");
+            if(range.amountMax==0)throw std::invalid_argument("Module dice amount is 0");
+            s.amount=integer(std::max(1,range.amountMin),range.amountMax);   // a 0% minimum never fails a draw
             s.perFamily=false;
             s.controlsMin=range.countMin;
             s.controlsMax=range.countMax;
@@ -152,6 +231,8 @@ public:
         if(mode==Roll::cable) return cable(d.graph,active,registry);
         if(mode==Roll::reroll) return reroll(d,s);
         if(mode==Roll::modulation) return modulation(d,active,registry,s);
+        if(mode==Roll::cv) return cvCable(d,active,registry,s);
+        if(mode==Roll::repair) return repairSilent(d);
         std::vector<int> modules;
         for(int i=0;i<int(d.graph.nodes.size());++i){
             const auto& n=d.graph.nodes[size_t(i)];
@@ -165,7 +246,11 @@ public:
             }
             if(canRoll(d,n)) modules.push_back(i);
         }
-        if(modules.empty()) throw std::invalid_argument(mode==Roll::module&&locked(d,focus)?"This module is locked":"No variable controls in this selection");
+        if(modules.empty()){
+            const auto it=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==focus;});
+            if(mode==Roll::module&&it!=d.graph.nodes.end()&&it->bypassed)throw std::invalid_argument("This module is bypassed");
+            throw std::invalid_argument(mode==Roll::module&&locked(d,focus)?"This module is locked":"No variable controls in this selection");
+        }
         if(mode==Roll::patch){
             // Each module joins with its family's Chance; at least one always does.
             std::vector<int> joined;
@@ -303,12 +388,12 @@ public:
     // Continuous controls a roll may move, panel controls first.
     static std::vector<const Parameter*> controls(const RackDocument& d,const NodeSpec& n){
         std::vector<const Parameter*> visible,other;
-        if(n.type.rfind("seq.",0)==0)return visible;
+        if(n.type.rfind("seq.",0)==0||n.bypassed)return visible;   // a bypassed module is not heard
         const auto& specs=panel(n.type).parameters;
         auto spectral=n.type=="spectral.engine"?effectiveSpectral(d,n.id):SpectralPtr{};
         for(const auto& p:specs){
             const auto& k=p.id;
-            if(locked(d,n.id,k))continue;
+            if(locked(d,n.id,k)||idleAmount(d.graph,n,k))continue;
             if(spectral){
                 const int index=int(&p-specs.data());
                 if(index>=partials::kLiveControls || !spectralParameterActive(spectral->patch,index))continue;
@@ -347,7 +432,7 @@ public:
     }
     // Movements made by a roll carry this prefix, so Reroll movements can find them.
     static bool canRoll(const RackDocument& d,const NodeSpec& n){
-        return !locked(d,n.id) && (isSequencerModule(n.type) || !controls(d,n).empty() || !choices(d,n).empty());
+        return !locked(d,n.id) && !n.bypassed && (isSequencerModule(n.type) || !controls(d,n).empty() || !choices(d,n).empty());
     }
     static bool rollMovement(const std::string& id){return id.rfind("movement_",0)==0;}
     // Modules that run once per voice: everything feeding the voice mixer, up to a once-per-rack module
@@ -536,6 +621,81 @@ private:
         if(added.empty())throw std::invalid_argument("No modulation destination on either side");
         return added.size()==1?added.front():"Added "+std::to_string(added.size())+" movements, first "+added.front();
     }
+    // Request 203: patch an LFO, envelope or sequencer lane into a free control socket. A linked amount
+    // knob is set in the same step, at 35-80% of its travel, so the cable is always heard. A socket
+    // without an amount knob gets a new movement whose depth comes from the Depth range.
+    std::string cvCable(RackDocument& d,const std::vector<int>& order,const Registry& registry,const RollSettings& s){
+        auto& g=d.graph;
+        const auto voice=voiceNodes(g,registry);
+        struct Target { std::string node,socket; int position; const SocketLink* link; };
+        std::vector<Target> targets;
+        for(size_t k=0;k<order.size();++k){
+            const auto& n=g.nodes[size_t(order[k])];
+            const int f=rollFamily(n.type);
+            if(f<0||f==kSequencers||n.bypassed||locked(d,n.id)||s.weight(f)==0)continue;
+            for(const auto& in:definition(registry,n.type).inputs){
+                if(!cvSocket(in)||socketPatched(g,n.id,in.id)||!socketHeard(n,in.id))continue;
+                const auto* link=socketLink(n.type,in.id);
+                if(link&&locked(d,n.id,link->amount))continue;
+                targets.push_back({n.id,in.id,int(k),link});
+            }
+        }
+        if(targets.empty())throw std::invalid_argument("No free control socket to patch");
+        const auto target=pick(targets);
+        std::vector<Endpoint> sources;
+        for(int k=0;k<target.position;++k){
+            const auto& n=g.nodes[size_t(order[size_t(k)])];
+            const bool sequencer=n.type.rfind("seq.",0)==0;
+            if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
+            if(voice.count(n.id)&&!voice.count(target.node))continue;   // a voice cannot reach past the mixer
+            for(const auto& out:definition(registry,n.type).outputs){
+                if(out.type!=SignalType::Control)continue;
+                if(sequencer&&out.id.find("cv")==std::string::npos&&out.id.find("accent")==std::string::npos)continue;
+                sources.push_back({n.id,out.id});
+            }
+        }
+        // A socket with no amount knob reads the cable at full scale, so only a new, depth-limited movement goes there.
+        Endpoint source;
+        if(target.link&&!sources.empty()&&chance(40))source=pick(sources);
+        else{
+            source={newId(g,"movement"),"out"};
+            const float depthValue=target.link?1.f:real(float(s.depthMin),float(s.depthMax))/100.f;
+            g.nodes.push_back({source.node,"mod.lfo",{{"rate",logRate(s)},{"wave",float(shape())},{"depth",depthValue},{"retrigger",0}}});
+        }
+        g.connections.push_back({source,{target.node,target.socket}});
+        std::string out=source.node+" / "+source.port+" to "+target.node+" / "+target.socket;
+        if(target.link){
+            auto& n=*std::find_if(g.nodes.begin(),g.nodes.end(),[&](const NodeSpec& x){return x.id==target.node;});
+            const auto& ps=panel(n.type).parameters;
+            const auto it=std::find_if(ps.begin(),ps.end(),[&](const Parameter& p){return p.id==target.link->amount;});
+            if(it!=ps.end()){
+                const float magnitude=real(.35f,.8f);
+                const float v=it->minimum<0?(chance(50)?1.f:-1.f)*magnitude*it->maximum:it->minimum+magnitude*(it->maximum-it->minimum);
+                store(n,*it,v);
+                out+=", "+it->label+" "+std::to_string(int(std::lround(normalise(*it,v)*100)))+"%";
+            }
+        }
+        return out;
+    }
+    // Request 203: a movement on an amount knob whose socket is empty is silent. Move the knob itself
+    // instead, by the same share of its range. A duplicate of an existing route is removed.
+    std::string repairSilent(RackDocument& d){
+        auto& g=d.graph;int moved=0,dropped=0,stuck=0;
+        for(size_t i=0;i<g.modulations.size();){
+            auto& m=g.modulations[i];
+            const auto it=std::find_if(g.nodes.begin(),g.nodes.end(),[&](const NodeSpec& n){return n.id==m.destination.node;});
+            if(it==g.nodes.end()||!idleAmount(g,*it,m.destination.port)||locked(d,it->id,m.destination.port)){++i;continue;}
+            const auto base=baseControl(*it,m.destination.port);
+            if(base.empty()||locked(d,it->id,base)){++stuck;++i;continue;}
+            const bool duplicate=std::any_of(g.modulations.begin(),g.modulations.end(),[&](const Modulation& o){
+                return o.source.node==m.source.node&&o.source.port==m.source.port&&o.destination.node==it->id&&o.destination.port==base;});
+            if(duplicate){g.modulations.erase(g.modulations.begin()+long(i));++dropped;continue;}
+            m.destination.port=base;++moved;++i;
+        }
+        const std::string left=stuck?std::to_string(stuck)+" silent movement(s) have no knob to move to (FM): patch a CV cable into that socket instead":"";
+        if(!moved&&!dropped)throw std::invalid_argument(stuck?left:"No silent movements in this patch");
+        return "Moved "+std::to_string(moved)+" silent movement(s) onto the knob itself"+(dropped?", removed "+std::to_string(dropped)+" duplicate(s)":"")+(stuck?"; "+left:"");
+    }
     std::string reroll(RackDocument& d,const RollSettings& s){
         int lfos=0,routes=0;
         for(auto& n:d.graph.nodes)if(rollMovement(n.id)&&n.type=="mod.lfo"&&!locked(d,n.id)){
@@ -633,10 +793,15 @@ private:
 
 // Up to ten draws until one passes the level check. After five refusals each further draw eases
 // Amount (and every Warp) by a quarter, so a bold setting still ends with a sounding patch.
-struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastReason; RollVerdict verdict; bool judged=false; int draws=0,eased=-1; };
+struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastReason; RollVerdict verdict; bool judged=false; int draws=0,eased=-1; double moved=0; bool audibilityJudged=false; };
 inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry,const std::vector<std::string>& displayed={}){
     RollOutcome out;
-    const auto before=rollListen(d);
+    // Request 203: targeted edits must also be heard. Movements and cables are judged over 6 s.
+    const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv;
+    const double seconds=mode==Roll::modulation||mode==Roll::cv?6.0:3.0;
+    const auto beforeTake=rollRender(d,seconds);
+    const auto& before=beforeTake.loudness;
+    std::optional<double> noise;
     out.judged=before.finite&&before.rms>1e-4;   // a patch silent before the roll cannot be judged
     std::optional<RollLoudness> repeatBefore;
     for(int draw=0;draw<10;++draw){
@@ -649,20 +814,30 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
         catch(const std::exception& e){if(draw==0)throw;out.lastReason=e.what();continue;}
         ++out.draws;
         if(!out.judged){out.doc=std::move(next);return out;}
-        RollLoudness after;
-        try{after=rollListen(next);}catch(const std::exception& e){out.lastReason=e.what();continue;}
+        RollTake afterTake;
+        try{afterTake=rollRender(next,seconds);}catch(const std::exception& e){out.lastReason=e.what();continue;}
+        const auto& after=afterTake.loudness;
         out.verdict=rollVerdict(before,after);
         // A single favourable strike or grain can hide a very quiet variation.
         // Only near the quiet boundary, compare fresh takes with the louder baseline.
         if(out.verdict.accepted && (out.verdict.change < -12 || (before.rms>.004 && after.rms<.004))){
-            if(!repeatBefore)repeatBefore=rollListen(d);
+            if(!repeatBefore)repeatBefore=rollListen(d,seconds);
             auto reference=before;
             reference.rms=std::max(reference.rms,repeatBefore->rms);
             out.verdict=rollVerdict(reference,after);
             for(int take=0;take<2 && out.verdict.accepted;++take){
-                const auto replay=rollVerdict(reference,rollListen(next));
+                const auto replay=rollVerdict(reference,rollListen(next,seconds));
                 if(!replay.accepted || replay.change<out.verdict.change)out.verdict=replay;
             }
+        }
+        // The edit must move the sound 6 dB more than two takes of the original differ, and by at least
+        // -36 dB of difference energy. Patches whose takes already differ by more than -15 dB (grains,
+        // random triggers) cannot be judged this way and pass on level alone.
+        if(out.verdict.accepted&&targeted){
+            if(!noise){try{noise=rollDifference(beforeTake.samples,rollRender(d,seconds).samples);}catch(const std::exception&){noise=0;}}
+            out.moved=rollDifference(beforeTake.samples,afterTake.samples);
+            out.audibilityJudged=*noise<-15;
+            if(out.audibilityJudged&&out.moved<std::max(*noise+6,-36.0)){out.verdict.accepted=false;out.verdict.reason="no audible change";}
         }
         if(out.verdict.accepted){out.doc=std::move(next);return out;}
         out.lastReason=out.verdict.reason;

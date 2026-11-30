@@ -8,6 +8,16 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.57 — Random CV cables, and rolls that are heard
+
+Open **Randomise → Module & wiring**.
+- **Patch a CV cable** plugs an LFO, envelope or sequencer lane into a free control socket and turns that socket's amount knob up in the same step. Examples are FM on Halo or Aether, the timbre sockets, structure, position and Mala's time. Pitch, gate, trigger and note sockets stay with the player.
+- **Fix silent movements** moves any movement sitting on an amount knob with an empty socket onto the knob itself. Your library has 29 such movements in 17 presets, 12 of them favourites. Open a preset, fix it and save to keep the change. Four FM movements on Aether have no knob to move to, and the message says so.
+
+Rolls, module dice and new movements no longer pick amount knobs that do nothing: an empty socket, or pulse-width modulation with no pulse wave. They skip bypassed modules, and a die on a bypassed module says so. Module dice, movement and CV-cable rolls now also listen for a real change. Each edit must change the sound clearly more than two takes of the original differ, or the roll draws again. A dice range starting at 0% no longer fails one roll in sixteen.
+
+Audit across all 62 factory and library patches: with the old rule, 27% of CV cables, 11% of movements and 2% of dice at default settings produced no audible change. After the check, none did. [Audit](../../build/studies/cv-203/)
+
 ## 0.0.56 — Per-module dice settings
 
 Right-click or Control-click a module die, or open **Dice settings…** from the rack card menu. **Use custom range for this module** enables minimum and maximum Amount and control count. A matching minimum and maximum fixes that setting. Save the patch to keep the range for this instance. Turning the checkbox off restores the inherited roll behaviour. A regular click rolls immediately.

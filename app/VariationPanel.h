@@ -36,7 +36,8 @@ public:
                    std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),editDice(std::move(diceSettings)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
         using optisynth::Roll;
         for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&subset,&chain,&wire,&route,&reroll,
-                &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle,&wiringTitle,&chainHint,&wireHint})addAndMakeVisible(c);
+                &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle,&wiringTitle,&chainHint,&wireHint,
+                &cv,&repair,&cvHint,&repairHint})addAndMakeVisible(c);
         moduleList.setScrollBarsShown(true,false);
         moduleList.setViewedComponent(&moduleContent,false);
         showModules(doc,selected);
@@ -57,6 +58,8 @@ public:
         wiringTitle.setText("CHANGE AUDIO WIRING",juce::dontSendNotification);
         chainHint.setText("Add processors in series along a sounding path.",juce::dontSendNotification);
         wireHint.setText("Connect an output to a compatible unused input.",juce::dontSendNotification);
+        cvHint.setText("Patch an LFO, envelope or sequencer lane into a free control socket, such as FM, and turn its amount knob up so you hear it.",juce::dontSendNotification);
+        repairHint.setText("Move movements that sit on an amount knob with no cable onto the knob itself, so they are heard.",juce::dontSendNotification);
         chanceTitle.setText("Chance",juce::dontSendNotification);
         chanceTitle.setJustificationType(juce::Justification::centred);
 
@@ -104,7 +107,9 @@ public:
             b.onClick=[this,run,mode]{feedback.setText(run(mode,{}),juce::dontSendNotification);};
         };
         bind(generate,Roll::newPatch);bind(all,Roll::patch);bind(subset,Roll::subset);bind(route,Roll::modulation);
-        bind(wire,Roll::cable);bind(chain,Roll::chain);bind(reroll,Roll::reroll);
+        bind(wire,Roll::cable);bind(chain,Roll::chain);bind(reroll,Roll::reroll);bind(cv,Roll::cv);bind(repair,Roll::repair);
+        cv.setTooltip("Patch a random CV cable into a free control socket and set its amount");
+        repair.setTooltip("Retarget silent movements from idle amount knobs to the knobs themselves");
         all.setTooltip("Roll every module whose family Chance lets it join");
         chain.setTooltip("Insert Modules min to max processors into a sounding path");
         wire.setTooltip("Patch a free audio input from an upstream output");route.setTooltip("Add Routes min to max movements");
@@ -113,13 +118,14 @@ public:
         feedback.setFont(juce::Font(juce::FontOptions(14.f)));feedback.setJustificationType(juce::Justification::topLeft);
         // Explicit colours: the panel paints its own background, so it reads the same in the callout and in captures.
         const auto text=juce::Colour(0xffe8e5d8);
-        for(auto* l:{&feedback,&chanceTitle,&chainHint,&wireHint})l->setColour(juce::Label::textColourId,text);
+        for(auto* l:{&feedback,&chanceTitle,&chainHint,&wireHint,&cvHint,&repairHint})l->setColour(juce::Label::textColourId,text);
+        for(auto* l:{&cvHint,&repairHint})l->setMinimumHorizontalScale(.8f);
         for(auto& r:rows)r->label.setColour(juce::Label::textColourId,text);
         for(auto& c:counters)c->label.setColour(juce::Label::textColourId,text);
         perFamily.setColour(juce::ToggleButton::textColourId,text);perFamily.setColour(juce::ToggleButton::tickColourId,text);
         for(auto& r:rows)textBox(r->slider);for(auto& b:bareSliders)textBox(*b);
         refreshEnabled();
-        setSize(640,548);
+        setSize(640,626);   // room for the CV cable and repair rows (request 203)
     }
     void showModules(const optisynth::RackDocument& doc,const std::string& selected){
         const bool same=doc.graph.nodes.size()==moduleRows.size() &&
@@ -164,12 +170,12 @@ public:
         g.setColour(optiui::theme::raised);
         if(toolsTab.getToggleState()){
             g.fillRoundedRectangle(6,102,float(getWidth()-12),248,5);
-            g.fillRoundedRectangle(6,361,float(getWidth()-12),117,5);
+            g.fillRoundedRectangle(6,361,float(getWidth()-12),195,5);
         }else{
             g.fillRoundedRectangle(6,102,float(getWidth()-12),advanced.getToggleState()?211.f:106.f,5);
             g.fillRoundedRectangle(6,317,float(getWidth()-12),161,5);
         }
-        g.setColour(optiui::theme::line);g.drawHorizontalLine(487,16.f,float(getWidth()-16));
+        g.setColour(optiui::theme::line);g.drawHorizontalLine(toolsTab.getToggleState()?565:487,16.f,float(getWidth()-16));
     }
     void setUndoEnabled(bool enabled){restore.setEnabled(enabled);}
     const optisynth::RollSettings& current() const {return settings;}
@@ -186,13 +192,15 @@ public:
         };
         box(generate,x,12,190,38);box(all,x+198,12,158,38);box(restore,x+w-134,12,134,38);
         box(overview,x,62,120,29);box(advanced,x+126,62,146,29);box(toolsTab,x+278,62,172,29);
-        box(feedback,x,495,w,46);
+        box(feedback,x,toolsTab.getToggleState()?573:495,w,46);
         if(toolsTab.getToggleState()){
             box(depthTitle,x,111,w,20);
             box(moduleList,x,138,w,202);layoutModuleList();
             box(wiringTitle,x,365,w,20);
             box(chain,x,392,180,29);box(chainHint,x+190,392,w-190,29);
             box(wire,x,431,180,29);box(wireHint,x+190,431,w-190,29);
+            box(cv,x,470,180,29);box(cvHint,x+190,466,w-190,37);
+            box(repair,x,512,180,29);box(repairHint,x+190,508,w-190,37);
             return;
         }
         if(!details){
@@ -239,9 +247,10 @@ private:
     std::vector<std::unique_ptr<ModuleRow>> moduleRows;
     juce::TextButton generate{"Generate new patch"},overview{"Patch"},advanced{"Family weights"},toolsTab{"Module & wiring"};
     juce::TextButton restore{"Undo last roll"},all{"Vary whole patch"},subset,
-        chain{"Insert processors"},wire{"Connect a free input"},route{"Add modulation routes"},reroll{"Reroll generated LFOs"};
+        chain{"Insert processors"},wire{"Connect a free input"},route{"Add modulation routes"},reroll{"Reroll generated LFOs"},
+        cv{"Patch a CV cable"},repair{"Fix silent movements"};
     juce::ToggleButton perFamily;
-    juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint;
+    juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint,cvHint,repairHint;
 
 
     void updateSubsetLabel(){

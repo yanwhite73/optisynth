@@ -76,7 +76,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
     if(extra.isDirectory())for(const auto& file:extra.findChildFiles(juce::File::findFiles,true,"*.optisynth"))
         try{patches.push_back({file.getFileNameWithoutExtension().toStdString(),readRack(juce::JSON::parse(file))});}catch(...){}
-    struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0; };
+    struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0,rawJudged=0,rawInaudible=0,checkedJudged=0,checkedInaudible=0; };
     std::map<std::string,Tally> tally;
     juce::String csv="patch,mode,seed,legacy_accepted,actual_change_db,silent,checked_accepted,checked_change_db,checked_draws,eased_amount,reason\n";
     juce::String masterLevels="patch,raw_rms,raw_peak,master_rms,device_peak\n";
@@ -92,8 +92,20 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         masterLevels<<juce::String(name).replace(","," ")<<","<<before.rms<<","<<before.peak<<","<<output.rms<<","<<output.peak<<"\n";
         std::vector<std::string> targets;
         for(const auto& node:doc.graph.nodes)if(PatchVariation::canRoll(doc,node))targets.push_back(node.id);
-        for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::chain,Roll::modulation}){
-            const std::string modeName=mode==Roll::module?"module":mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":"modulation";
+        // Request 203: per-edit audibility for targeted rolls, against two takes of the unedited patch.
+        std::map<int,std::pair<std::vector<float>,double>> reference;   // seconds -> (take, take-to-take difference)
+        auto takeFor=[&](int seconds)->const std::pair<std::vector<float>,double>&{
+            auto it=reference.find(seconds);
+            if(it==reference.end()){
+                auto a=rollRender(doc,seconds),b=rollRender(doc,seconds);
+                it=reference.emplace(seconds,std::make_pair(a.samples,rollDifference(a.samples,b.samples))).first;
+            }
+            return it->second;
+        };
+        for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::chain,Roll::modulation,Roll::cv}){
+            const std::string modeName=mode==Roll::module?"module":mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":mode==Roll::cv?"cv cable":"modulation";
+            const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv;
+            const int seconds=mode==Roll::modulation||mode==Roll::cv?6:3;
             for(int seed=1;seed<=rolls;++seed){
                 if(mode==Roll::module && targets.empty())continue;
                 const auto focus=mode==Roll::module?targets[size_t(seed-1)%targets.size()]:std::string{};
@@ -105,6 +117,15 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
                 RollLoudness actual,legacy;
                 try{actual=rollListen(next);legacy=legacyProbe(next);}catch(...){actual={0,0,false};legacy={0,0,false};}
                 const bool legacyOk=legacyAccepts(legacyBefore,legacy);
+                if(targeted){
+                    try{
+                        const auto& ref=takeFor(seconds);
+                        if(ref.second<-15){
+                            ++t.rawJudged;
+                            if(rollDifference(ref.first,rollRender(next,seconds).samples)<std::max(ref.second+6,-36.0))++t.rawInaudible;
+                        }
+                    }catch(...){}
+                }
                 const auto verdict=rollVerdict(before,actual);
                 const bool silent=!actual.finite||verdict.change<-20||actual.rms<std::pow(10.0,-54/20.0);
                 if(legacyOk){++t.legacyAccepted;if(silent)++t.legacySilent;}
@@ -117,7 +138,8 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
                     if(juce::JSON::toString(rackJSON(others))!=juce::JSON::toString(rackJSON(baseline)))
                         throw std::runtime_error("Module die changed another part of "+name);
                 }
-                if(outcome.doc){++t.accepted;t.drawsUsed+=outcome.draws;if(outcome.eased>=0)++t.eased;}else ++t.failed;
+                if(outcome.doc){++t.accepted;t.drawsUsed+=outcome.draws;if(outcome.eased>=0)++t.eased;
+                    if(targeted&&outcome.audibilityJudged){++t.checkedJudged;if(outcome.moved<-36)++t.checkedInaudible;}}else ++t.failed;
                 csv<<juce::String(name).replace(","," ")<<","<<modeName<<","<<seed<<","<<int(legacyOk)<<","<<juce::String(verdict.change,1)<<","<<int(silent)<<","
                    <<int(bool(outcome.doc))<<","<<juce::String(outcome.verdict.change,1)<<","<<outcome.draws<<","<<outcome.eased<<","<<juce::String(outcome.lastReason).replace(","," ")<<"\n";
             }
@@ -130,7 +152,9 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     for(const auto& [mode,t]:tally)
         summary<<mode<<": "<<t.draws<<" draws. Old check accepted "<<t.legacyAccepted<<", of which "<<t.legacySilent<<" were silent or more than 20 dB down. "
                <<"New check: "<<t.accepted<<" sounding results ("<<t.eased<<" with Amount eased), "<<t.failed<<" refused after ten draws, "
-               <<juce::String(t.accepted?double(t.drawsUsed)/t.accepted:0.0,1)<<" draws on average.\n";
+               <<juce::String(t.accepted?double(t.drawsUsed)/t.accepted:0.0,1)<<" draws on average."
+               <<(t.rawJudged?juce::String(" Single draws with no audible change: ")+juce::String(t.rawInaudible)+" of "+juce::String(t.rawJudged)
+                              +"; after the check: "+juce::String(t.checkedInaudible)+" of "+juce::String(t.checkedJudged)+".":juce::String())<<"\n";
     juce::String generations="seed,modules,rms_dbfs,peak,attempts,patch\n";
     constexpr int generationCount=64;
     for(int seed=1;seed<=generationCount;++seed){

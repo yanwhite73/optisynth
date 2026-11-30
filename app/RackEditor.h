@@ -289,6 +289,75 @@ public:
         hit->mouseUp(down);
     }
     // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
+    // Request 203: idle amount knobs, random CV cables, silent-movement repair, the 0% dice range and bypass.
+    void cvCableChecks(const File& directory){
+        auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+        auto node=[](RackDocument& d,const std::string& id)->NodeSpec&{
+            auto it=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id;});
+            if(it==d.graph.nodes.end())throw std::runtime_error("Missing node "+id);return *it;};
+        auto has=[](const std::vector<const Parameter*>& list,const char* id){return std::any_of(list.begin(),list.end(),[&](const Parameter* p){return p->id==id;});};
+        auto strings=starterDocument(43,.25f),aether=starterDocument(45,.25f);
+        // 1. Amount knobs with empty, unnormalled sockets are idle; Halo's FM is normalled and stays.
+        {
+            const auto c=PatchVariation::controls(strings,node(strings,"halo"));
+            require(!has(c,"structure_amt")&&!has(c,"brightness_amt")&&!has(c,"damping_amt")&&!has(c,"position_amt")&&has(c,"fm_amt")&&has(c,"brightness"),
+                    "Halo's idle amount knobs are not rollable; its normalled FM amount is");
+            auto patched=strings;patched.graph.nodes.push_back({"cv_lfo","mod.lfo",{}});patched.graph.connections.push_back({{"cv_lfo","out"},{"halo","struc"}});
+            require(has(PatchVariation::controls(patched,node(patched,"halo")),"structure_amt"),"Patching a socket makes its amount knob rollable");
+            const auto a=PatchVariation::controls(aether,node(aether,"aether"));
+            require(std::none_of(a.begin(),a.end(),[](const Parameter* p){return p->id.size()>4&&p->id.compare(p->id.size()-4,4,"_amt")==0;}),"Aether's unpatched attenuverters are idle");
+        }
+        // 2. A CV cable goes into a free control socket and turns its amount knob up.
+        {
+            PatchVariation g(41);RollSettings s;int linked=0,direct=0;
+            for(int preset:{43,45,42,0})for(int i=0;i<12;++i){
+                auto t=starterDocument(preset,.25f);const auto before=t.graph.connections;
+                try{g.apply(t,Roll::cv,"",s,registry);}catch(const std::exception&){continue;}
+                require(t.graph.connections.size()==before.size()+1,"One CV cable added");
+                const auto& c=t.graph.connections.back();
+                const auto& dest=node(t,c.destination.node);
+                const auto& def=*std::find_if(registry.begin(),registry.end(),[&](const ModuleType& m){return m.id==dest.type;});
+                const auto port=std::find_if(def.inputs.begin(),def.inputs.end(),[&](const Port& p){return p.id==c.destination.port;});
+                require(port!=def.inputs.end()&&cvSocket(*port),"The cable lands on a free control socket that shapes the sound");
+                if(const auto* link=socketLink(dest.type,c.destination.port)){
+                    const auto& ps=panel(dest.type).parameters;
+                    const auto p=std::find_if(ps.begin(),ps.end(),[&](const Parameter& x){return x.id==link->amount;});
+                    float v=p->initial;for(const auto& e:dest.parameters)if(e.first==p->id)v=e.second;
+                    require(std::abs(v)>=.35f*std::max(std::abs(p->minimum),std::abs(p->maximum))-1e-4f,"The socket's amount knob is turned up");
+                    ++linked;
+                }else ++direct;
+                validateRack(t.graph);
+                Runtime r(t.graph);std::array<float,960> l{},rr{};r.render(l.data(),rr.data(),960,{57,.8f,true,true});
+                for(size_t k=0;k<l.size();++k)require(std::isfinite(l[k])&&std::isfinite(rr[k]),"A patched CV cable renders finite");
+            }
+            require(linked>0,"CV cables reach amount-linked sockets");
+            PatchVariation h(43);const auto checked=rollChecked(h,strings,Roll::cv,"",s,registry);
+            require(checked.doc&&(!checked.audibilityJudged||checked.moved>=-36),"A checked CV cable is heard");
+            std::printf("CV cables: %d linked, %d direct; checked cable moved the sound by %.1f dB\n",linked,direct,checked.moved);
+        }
+        // 3. Silent movements move onto the knob itself; a normalled FM movement stays.
+        {
+            auto t=strings;t.graph.nodes.push_back({"movement_9","mod.lfo",{{"rate",.05f}}});
+            t.graph.modulations.push_back({{"movement_9","out"},{"halo","brightness_amt"},.2f});
+            t.graph.modulations.push_back({{"movement_9","out"},{"halo","fm_amt"},.2f});
+            PatchVariation g(47);g.apply(t,Roll::repair,"",RollSettings{},registry);
+            require(std::any_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="brightness";})
+                    &&std::none_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="brightness_amt";})
+                    &&std::any_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="fm_amt";}),
+                    "Repair moves silent movements and keeps audible ones");
+        }
+        // 4. A dice range starting at 0% never fails a draw; a bypassed module says so.
+        {
+            auto t=aether;t.diceRanges["aether"]={0,15,1,1};PatchVariation g(53);int failures=0;
+            for(int i=0;i<40;++i){auto x=t;try{g.apply(x,Roll::module,"aether",RollSettings{},registry);}catch(const std::exception&){++failures;}}
+            require(failures==0,"A 0% dice minimum never fails a draw");
+            auto b=aether;node(b,"aether").bypassed=true;bool said=false;
+            try{g.apply(b,Roll::module,"aether",RollSettings{},registry);}catch(const std::exception& e){said=String(e.what()).contains("bypassed");}
+            require(said,"A die on a bypassed module says it is bypassed");
+        }
+        require(directory.getChildFile("cv-cable-check.txt").replaceWithText(
+            "PASS: idle amount knobs excluded and re-enabled by a cable, CV cables into free control sockets with amount turned up, checked cable heard, silent-movement repair, 0% dice minimum, bypassed die.\n"),"Write CV cable receipt");
+    }
     void rollRangeChecks(const File& directory){
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
         auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
@@ -708,6 +777,7 @@ public:
             }
             require(directory.getChildFile("variation-check.txt").replaceWithText("PASS: module, patch, range, modulation, audio cable, mono/stereo chains 1 through 8, live controls, sequencer continuity, recall and undo.\n"),"Write variation receipt");
             rollRangeChecks(directory);
+            cvCableChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -2291,7 +2361,7 @@ private:
             if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
             auto accepted=std::move(outcome.doc);
             auto next=std::move(*accepted);
-            const bool structural=generating || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll;
+            const bool structural=generating || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll || mode==Roll::cv || mode==Roll::repair;
             auto before=document;const auto previousKey=presetKey;const bool dirty=presetDirty;
             if(structural){
                 if(!commit(std::move(next),generating?"voice":selected,{},!generating))return status.getText();

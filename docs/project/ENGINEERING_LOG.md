@@ -1871,3 +1871,24 @@ Delivered 0.0.56 to the Release app. Candidate and installed executable share SH
 - Weft and the standalone filters appear only or mostly among the unfavourited.
 
 The earlier "tonal over atonal" rule rested on one pair and is withdrawn; atonal material stays in scope. Lessons: check an origin claim against the tags and the code that writes them before stating it, and do not turn a single pair into a preference rule.
+
+## 30 November 2026 — Random CV cables and heard edits (requests 202–204)
+
+Yan asked whether rolls make random connections such as FM (202). They did not touch control sockets, and could move knobs that do nothing. He approved the build (203). The engine records each amount knob's socket and whether the socket is normalled. Rolls, dice and new movements skip idle knobs and bypassed modules. A new CV-cable roll patches a free control socket and sets its amount knob in the same step. Targeted rolls must produce a heard change, measured against the patch's own take-to-take variation. A repair moves existing silent movements onto the knob itself. A 0% dice minimum now draws from 1%.
+
+**Audit evidence** (`build/studies/cv-203/`).
+- **Default settings, 3 draws per mode on 62 patches.** Before the audibility check, single draws with no audible change were: CV cables 35 of 129, movements 15 of 138, dice 4 of 162 (idle knobs already excluded). After the check, none.
+- **The pads.** On that first pass, 15 cable rolls on the polyphonic pads found nothing audible in ten draws. Their only free control socket was the VCO's PWM, and those oscillators play saw only. PWM is now treated as unheard without a pulse wave, so those patches report "No free control socket" instead.
+- **Yan's settings (Amount 11%, Controls 12–16, Modules 5–8).** Every cable roll succeeded, and no checked edit was inaudible. Two dice rolls found nothing audible in ten draws at 11% and said so.
+
+**Yan's library.** It holds 29 silent movements in 17 presets, 12 of them favourites. The repair moves 25. The 4 on Aether's FM have no knob to move to, and the repair message names them.
+
+**Native checks:**
+- idle knobs are excluded and become rollable when patched;
+- 48 CV cables land on free sound-shaping sockets with the amount turned up, and render finite;
+- a checked cable is heard;
+- the repair works and keeps the normalled FM route;
+- the 0% minimum never fails a draw;
+- a bypassed die says so.
+
+The mod-matrix view (204) is next.

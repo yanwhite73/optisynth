@@ -1846,3 +1846,11 @@ ok go
 ```
 
 Approves request 202 follow-up. Claude adds a CV-cable roll that patches a free control socket and sets its amount knob. Rolls stop choosing amount knobs with empty sockets. Claude adds a repair for existing silent movements, a per-edit audibility check, and the fix for the 0% dice-range failure.
+
+## 204 — A modulation matrix view of the connections
+
+```text
+would be good to also have a mod matrix view for showing the cable connections a different way
+```
+
+Sent during request 203. Queued after the CV-cable release (0.0.57).
