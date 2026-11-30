@@ -1898,3 +1898,5 @@ Delivered as 0.0.57 from the main checkout (executable SHA-256 `1cd9f329d0fb…`
 ## 30 November 2026 — Patch matrix (request 204)
 
 Yan asked for a mod-matrix view that shows the cable connections another way. The existing Matrix window was a list of knob movements. It now has two tabs. **Cables** (`app/PatchMatrix.h`) is a pin grid: outputs as rows, inputs as columns, and a rack-output column. Pins are coloured by signal type and modules by family. Rings show compatible empty cells: same signal type, matching channels for audio, and a different module. A click patches or unplugs through the normal commit path, so invalid voice-group wiring is refused as elsewhere. **Movements** keeps the earlier editor. A native check confirms that every cable has a pin, that a click unplugs and re-patches, and that the grid follows the patch. The capture is `patch-matrix.png`.
+
+Delivered as 0.0.58 from the main checkout (executable SHA-256 `7d5201e1c95d…`) after 667 optimised modular checks and the native suite passed there. Capture: `build/reviews/matrix-0.0.58/patch-matrix.png`.
