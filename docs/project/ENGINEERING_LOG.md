@@ -1976,3 +1976,5 @@ This time I compared each view that shows routing. The Last roll mini matrix, ad
 
 **Prevention.** When a report says something "appears" to happen, capture every view that shows it, before and after the action, including the action that should change nothing, and compare them before changing code. A new view must be captured after each kind of action that updates it.
 
+Delivered as 0.0.61 from the main checkout (executable SHA-256 `74e4ec8398aa…`) after 669 optimised modular checks and the native suite passed there. Captures: `build/reviews/matrix-0.0.61/`.
+
