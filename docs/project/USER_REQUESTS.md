@@ -1938,3 +1938,11 @@ vary patch seems to nuke the mod matrix connections
 ```
 
 Sent during requests 210–212, about 0.0.59. To be reproduced and fixed.
+
+## 214 — Vary patch option to reroll routing
+
+```text
+vary patch should have AN OPTION to reroll routing
+```
+
+Sent during request 213. Add an option, off by default, that makes Vary patch reroll the routes from earlier rolls (or add routes from the LFO range when there are none). With the option off, Vary patch must not touch cables or movements (request 213).
