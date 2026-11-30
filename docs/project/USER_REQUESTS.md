@@ -1894,3 +1894,11 @@ what is ominous voice? its not intuitive
 ```
 
 Sent during requests 205–207. The Aether switch takes its name from the source firmware's hidden mode. When on, it replaces the exciter and resonator with two FM oscillators with feedback, through a pair of resonant filters and a stereo spatialiser. The label and tooltip should say this.
+
+## 209 — Research an advanced sample and granular engine
+
+```text
+I also need some research for an advanced sample / granular engine
+```
+
+Sent during requests 205–208. Research only at this stage: source studies, techniques, the existing Cumulus and sample-bank code, and a proposed module design filed in `docs/research`.
