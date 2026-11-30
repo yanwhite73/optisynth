@@ -1892,3 +1892,5 @@ Yan asked whether rolls make random connections such as FM (202). They did not t
 - a bypassed die says so.
 
 The mod-matrix view (204) is next.
+
+Delivered as 0.0.57 from the main checkout (executable SHA-256 `1cd9f329d0fb…`) after 667 optimised modular checks and the native suite passed there.
