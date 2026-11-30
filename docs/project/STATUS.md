@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.61 — Vary patch no longer looks like it disconnects the matrix
+
+Request 215. The **Last roll** mini matrix drew every connection a roll left alone in a dim colour. A Vary patch leaves the routing alone, so afterwards the whole matrix went dim and looked disconnected. Every active connection is now drawn in full colour. New, depth-changed and removed connections carry a ring or cross, explained by a legend, and the summary says "routing unchanged" when nothing moved. The **Matrix** window also refreshes after every roll and undo; before, it could show the routes from before the last roll until it was reopened.
+
 ## 0.0.60 — Header redesign
 
 The header has three rows that stay in the same place in every view (request 210):

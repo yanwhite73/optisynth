@@ -475,7 +475,26 @@ public:
                 for(const auto& m:x.graph.modulations)w+=m.source.node+"."+m.source.port+"~"+m.destination.node+"."+m.destination.port+"="+std::to_string(m.amount)+";";
                 return w;};
             require(loadFactory(42),"Routing fixture loads");drain();
+            showVariations("halo");showMatrix();
             RollSettings routes;routes.routesMin=routes.routesMax=3;rollPatch(Roll::modulation,"",routes);drain();
+            // Request 215: the open matrix follows the roll; the mini matrix marks the new routes.
+            require(matrixWindow->editor->routeRows()==int(document.graph.modulations.size())&&matrixWindow->cables->cableCount()==int(document.graph.connections.size()),
+                    "The open Matrix window shows the routes a roll added");
+            require(variations&&variations->lastChanges().addedCount()>=3,"Last roll marks the added routes");
+            {
+                RollSettings keep;keep.share=true;keep.amount=50;
+                rollPatch(Roll::patch,"",keep);drain();
+                const auto& last=variations->lastChanges();
+                require(!last.changedRouting()&&last.keptCount()==last.linkCount()&&last.linkCount()==int(document.graph.connections.size()+document.graph.modulations.size()),
+                        "After Vary patch, Last roll shows every connection as active and says routing is unchanged");
+                require(matrixWindow->editor->routeRows()==int(document.graph.modulations.size())&&matrixWindow->cables->cableCount()==int(document.graph.connections.size()),
+                        "After Vary patch, the Matrix window keeps every route and cable");
+                auto save=[&](Component& c,const char* file){FileOutputStream stream(directory.getChildFile(file));stream.setPosition(0);stream.truncate();
+                    require(PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()),stream),"Vary patch capture");};
+                save(*variations,"roll-changes-vary.png");
+                matrixWindow->tabs->show(false);save(*matrixWindow->tabs,"matrix-movements-after-vary.png");
+                matrixWindow->tabs->show(true);save(*matrixWindow->tabs,"matrix-cables-after-vary.png");
+            }
             require(std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),[](const Modulation& m){return PatchVariation::rollMovement(m.source.node);})>=1,"Routing fixture has rolled routes");
             for(int i=0;i<6;++i){
                 RollSettings keep;keep.share=true;keep.amount=60;keep.modulesMin=1;keep.modulesMax=RollSettings::kAllModules;keep.varyRoutes=false;
@@ -492,6 +511,8 @@ public:
                 rerouted|=wiring(document)!=before;
             }
             require(rerouted,"Vary patch with routing gives routes new targets");
+            matrixWindow->setVisible(false);
+            if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
         }
         // 6. Request 207: a + tile in the next slot of the rack and of the synth panel opens the module browser.
         {
@@ -2590,6 +2611,7 @@ private:
             }
             current.parameters=desired.parameters;
         }
+        if(matrixWindow&&matrixWindow->isVisible())matrixWindow->refresh(document);
     }
     // Requests 172, 179, 180: the roll ranges persist in the app preferences; locks travel with the patch.
     RollSettings rollSettings() const {
@@ -3309,6 +3331,7 @@ private:
         player.tempo.store(document.tempo);tempo.setValue(document.tempo,dontSendNotification);
         if(!presetLoad.empty()){presetKey=presetLoad;presetDirty=false;}else presetDirty=true;
         refresh(target);if(!presetLoad.empty())applyViewPolicy();
+        if(matrixWindow&&matrixWindow->isVisible())matrixWindow->refresh(document);   // request 215: the open matrix follows every change
         if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
         if(matrixWindow)matrixWindow->refresh(document);
         message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");updatePresetDisplay();

@@ -65,12 +65,12 @@ Shared parts:
 - **Real-time constraints:** stereo assets in the existing bounded sample bank; a preallocated grain pool (for example 64 per voice); no allocation, file I/O or locking on the audio thread; a benchmark of the dense-cloud case before calling it real-time ready.
 - **Randomisation:** roll ranges for position, size, density, spray and scan, and a roll audit across every factory and library patch (lesson 187).
 
-## 5. Open questions for Yan
+## 5. Scope and open questions for Yan
+
+**Answered (request 215):** multi-sample, zone-mapped instruments belong to Optistate. This engine covers everything else: the sampler, slices, grains, time and pitch, and live capture. SFZ and sfizz are out of scope here.
 
 1. Which reference is closest to what you want: Pigments' sample engine, Granulator III, Morphagene, or a mix?
-2. Are multi-sample instruments (key and velocity zones, SFZ import) in scope, or is it one recording at a time?
-3. Should live capture from the rack input be part of the first version?
-4. Should the sound quality target be clean time-stretching for loops, or textures first?
+2. Should the sound quality target be clean time-stretching for loops, or textures first?
 
 ## 6. Next research steps
 

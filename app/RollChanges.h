@@ -3,8 +3,9 @@
 #include "Theme.h"
 
 // Request 205: what the last roll changed. A mini matrix of the patch's active connections (cables into
-// sockets and movements onto knobs): new ones bright with a ring, depth changes amber, removed ones as a
-// red cross, unchanged ones dim. Below it, the controls changed on each module.
+// sockets and movements onto knobs). Every active connection is a full-colour dot; a white ring marks a
+// new one, an amber ring a depth change, a red cross a removed one. Request 215: unchanged connections
+// were drawn dim, so after a Vary patch (no routing change) the whole matrix looked disconnected.
 class RollChanges final : public juce::Component, public juce::SettableTooltipClient {
 public:
     void clear(const juce::String& note={}){links.clear();sources.clear();destinations.clear();controls.clear();summary=note;repaint();}
@@ -55,11 +56,16 @@ public:
             if(old==before.graph.nodes.end()){++newModules;controls.add(juce::String(n.id)+": new "+juce::String(panel(n.type).name));continue;}
             if(!names.isEmpty()){controlCount+=names.size();++changedModules;controls.add(juce::String(n.id)+": "+names.joinIntoString(", "));}
         }
+        routingChanged=added+changed+removed>0;
         summary=juce::String(controlCount)+" control"+(controlCount==1?"":"s")+" on "+juce::String(changedModules)+" module"+(changedModules==1?"":"s")
-               +(newModules?", "+juce::String(newModules)+" new module"+(newModules==1?"":"s"):juce::String())+"   |   "+juce::String(added)+" new, "+juce::String(changed)+" deeper or shallower, "+juce::String(removed)+" removed";
+               +(newModules?", "+juce::String(newModules)+" new module"+(newModules==1?"":"s"):juce::String())+"   |   "
+               +(routingChanged?juce::String(added)+" new, "+juce::String(changed)+" deeper or shallower, "+juce::String(removed)+" removed"
+                               :"routing unchanged: "+juce::String(int(links.size()))+" active connections");
         setSize(getWidth(),preferredHeight());repaint();
     }
-    int preferredHeight() const {return 40+(links.empty()?0:top()+int(sources.size())*cell+8)+int(controls.size())*16;}
+    int preferredHeight() const {return 40+(links.empty()?0:top()+int(sources.size())*cell+26)+int(controls.size())*16;}
+    int keptCount() const {return int(std::count_if(links.begin(),links.end(),[](const Link& l){return l.state==State::kept;}));}
+    bool changedRouting() const {return routingChanged;}
     int linkCount() const {return int(links.size());}
     int addedCount() const {return int(std::count_if(links.begin(),links.end(),[](const Link& l){return l.state==State::added;}));}
     void paint(juce::Graphics& g) override {
@@ -89,11 +95,22 @@ public:
                 const auto colour=l.knob?juce::Colour(0xffa78bfa):l.type==optisynth::SignalType::Audio?juce::Colour(0xff86b9c7):l.type==optisynth::SignalType::Event?juce::Colour(0xffe86fa5):juce::Colour(0xffe6b450);
                 const auto dot=juce::Rectangle<float>(10,10).withCentre(centre);
                 if(l.state==State::removed){g.setColour(juce::Colour(0xffe8503c));g.drawLine(dot.getX(),dot.getY(),dot.getRight(),dot.getBottom(),1.6f);g.drawLine(dot.getRight(),dot.getY(),dot.getX(),dot.getBottom(),1.6f);continue;}
-                g.setColour(colour.withAlpha(l.state==State::kept?.35f:1.f));g.fillEllipse(dot);
+                g.setColour(colour);g.fillEllipse(dot);
                 if(l.state==State::added){g.setColour(theme::text);g.drawEllipse(dot.expanded(3),1.4f);}
                 if(l.state==State::changed){g.setColour(juce::Colour(0xffe6b450));g.drawEllipse(dot.expanded(3),1.4f);}
             }
-            y=t+int(sources.size())*cell+8;
+            y=t+int(sources.size())*cell+6;
+            // Legend: what the marks mean.
+            float x=float(labelWidth);g.setFont(juce::Font(juce::FontOptions(10.5f)));
+            auto item=[&](int kind,const char* text){
+                const auto d=juce::Rectangle<float>(x,float(y)+4,8,8);
+                g.setColour(juce::Colour(0xffa78bfa));g.fillEllipse(d);
+                if(kind==1){g.setColour(theme::text);g.drawEllipse(d.expanded(2.5f),1.2f);}
+                if(kind==2){g.setColour(juce::Colour(0xffe6b450));g.drawEllipse(d.expanded(2.5f),1.2f);}
+                if(kind==3){g.setColour(theme::surface);g.fillEllipse(d.expanded(1));g.setColour(juce::Colour(0xffe8503c));g.drawLine(d.getX(),d.getY(),d.getRight(),d.getBottom(),1.4f);g.drawLine(d.getRight(),d.getY(),d.getX(),d.getBottom(),1.4f);}
+                g.setColour(theme::dim);g.drawText(text,int(x)+14,y,90,16,juce::Justification::centredLeft);x+=float(juce::GlyphArrangement::getStringWidth(g.getCurrentFont(),text))+34;};
+            item(0,"active");item(1,"new");item(2,"depth changed");item(3,"removed");
+            y+=20;
         }
         g.setFont(juce::Font(juce::FontOptions(11.5f)));g.setColour(theme::text.withAlpha(.8f));
         for(const auto& line:controls){g.drawText(line,0,y,getWidth(),16,juce::Justification::centredLeft,true);y+=16;}
@@ -113,7 +130,7 @@ private:
     enum class State { added, kept, changed, removed };
     struct Link { juce::String from,to; bool knob; optisynth::SignalType type; State state; float depth; };
     static constexpr int cell=16,labelWidth=170;
-    std::vector<Link> links;std::vector<juce::String> sources,destinations;juce::StringArray controls;juce::String summary;
+    std::vector<Link> links;std::vector<juce::String> sources,destinations;juce::StringArray controls;juce::String summary;bool routingChanged=false;
     int top() const {int longest=0;for(const auto& d:destinations)longest=std::max(longest,d.length());return std::clamp(longest*6+10,40,130);}
     static bool same(const optisynth::Connection& a,const optisynth::Connection& b){return a.source.node==b.source.node&&a.source.port==b.source.port&&a.destination.node==b.destination.node&&a.destination.port==b.destination.port;}
     static bool sameRoute(const optisynth::Modulation& a,const optisynth::Modulation& b){return a.source.node==b.source.node&&a.source.port==b.source.port&&a.destination.node==b.destination.node&&a.destination.port==b.destination.port;}

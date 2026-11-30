@@ -17,6 +17,7 @@ public:
         help.setColour(Label::textColourId,paper);help.setFont(font(13));
     }
     ~ModulationEditor() override {viewport.setViewedComponent(nullptr,false);}
+    int routeRows() const {return int(controls.size());}
     void editDepth(int index,float depth){if(index>=0&&index<int(controls.size()))controls[size_t(index)]->depth.setValue(depth,sendNotificationSync);}
     void refresh(const RackDocument& d){
         const auto oldSource=source.getText(),oldTarget=target.getText();source.clear(dontSendNotification);target.clear(dontSendNotification);sources.clear();targets.clear();

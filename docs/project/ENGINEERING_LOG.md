@@ -1964,3 +1964,15 @@ Still unread: the Pigments 6 manual chapter, the full Morphagene manual and Benc
 
 Delivered as 0.0.60 from the main checkout (executable SHA-256 `2d95d913c014…`) after 669 optimised modular checks and the native suite passed there. Captures: `build/reviews/header-0.0.60/`.
 
+## 30 November 2026 — Vary patch "disconnects" the matrix: the actual cause (request 215)
+
+Yan, about 0.0.60: "vary patch still disconnects (or appears to) all mod matrix". The 0.0.60 change for request 213, which left roll-made LFOs out of Vary patch, rested on a hypothesis drawn from the code and audits. I never looked at the screens after a Vary patch.
+
+This time I compared each view that shows routing. The Last roll mini matrix, added in 0.0.59 (request 205), drew unchanged connections at 35% opacity. Vary patch changes no routing, so afterwards every dot was dim, which reads as "disconnected". The 0.0.59 capture was taken after Add routes, where new routes stood out against dim ones, and never after a roll that leaves routing alone. A second, real fault turned up: the open Matrix window was refreshed only when opened or when a depth was edited, so after a roll or undo it showed the old routes.
+
+**Correction.** Active connections are drawn in full colour, with rings for new and depth-changed ones, a cross for removed ones, a legend, and "routing unchanged" in the summary. The Matrix window refreshes on every install and on roll values. The native check now runs Add routes, then Vary patch with the Randomise panel and Matrix window open. It asserts the route and cable counts in both views and the mini matrix states, and saves `roll-changes-vary.png`, `matrix-movements-after-vary.png` and `matrix-cables-after-vary.png` in `build/reviews/matrix-215/`.
+
+**Cost.** Yan had to report the problem twice, and 0.0.60 shipped a change aimed at the wrong cause.
+
+**Prevention.** When a report says something "appears" to happen, capture every view that shows it, before and after the action, including the action that should change nothing, and compare them before changing code. A new view must be captured after each kind of action that updates it.
+
