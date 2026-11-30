@@ -1838,3 +1838,11 @@ Claude had said none of the saved variations came from Generate new patch. Its s
 ```text
 does roll make random connections, eg fm?
 ```
+
+## 203 — Build random CV cables
+
+```text
+ok go
+```
+
+Approves request 202 follow-up. Claude adds a CV-cable roll that patches a free control socket and sets its amount knob. Rolls stop choosing amount knobs with empty sockets. Claude adds a repair for existing silent movements, a per-edit audibility check, and the fix for the 0% dice-range failure.
