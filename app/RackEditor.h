@@ -289,6 +289,27 @@ public:
         hit->mouseUp(down);
     }
     // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
+    // Request 204: the Cables view shows every connection as a pin and patches or unplugs on a click.
+    void patchMatrixChecks(const File& directory){
+        auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
+        require(loadFactory(42),"Matrix fixture loads");drain();
+        showMatrix();matrixWindow->tabs->show(true);
+        auto* grid=matrixWindow->cables;
+        require(matrixWindow->tabs->showingCables()&&grid->cableCount()==int(document.graph.connections.size()),"Every cable has a pin");
+        const Endpoint source{"halo","out"},destination{"cumulus","in"};
+        const auto at=grid->cellCentre(source,destination);
+        require(at.x>=0,"The Halo to Cumulus cable has a cell");
+        const auto before=document.graph.connections.size();
+        require(grid->click(at)&&document.graph.connections.size()==before-1,"Clicking a pin unplugs the cable");drain();
+        require(grid->click(grid->cellCentre(source,destination))&&document.graph.connections.size()==before,"Clicking the ring patches it again");drain();
+        require(grid->cableCount()==int(document.graph.connections.size()),"The grid follows the patch");
+        auto image=matrixWindow->tabs->createComponentSnapshot(matrixWindow->tabs->getLocalBounds());
+        FileOutputStream stream(directory.getChildFile("patch-matrix.png"));stream.setPosition(0);stream.truncate();
+        require(PNGImageFormat().writeImageToStream(image,stream),"Patch matrix capture");
+        matrixWindow->setVisible(false);
+        require(directory.getChildFile("patch-matrix-check.txt").replaceWithText("PASS: every cable has a pin; clicking unplugs and re-patches; the grid follows the patch.\n"),"Write patch matrix receipt");
+    }
     // Request 203: idle amount knobs, random CV cables, silent-movement repair, the 0% dice range and bypass.
     void cvCableChecks(const File& directory){
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
@@ -778,6 +799,7 @@ public:
             require(directory.getChildFile("variation-check.txt").replaceWithText("PASS: module, patch, range, modulation, audio cable, mono/stereo chains 1 through 8, live controls, sequencer continuity, recall and undo.\n"),"Write variation receipt");
             rollRangeChecks(directory);
             cvCableChecks(directory);
+            patchMatrixChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -1053,6 +1075,7 @@ public:
         auto* spectralPanel=hardware.find("spectral");require(spectralPanel&&spectralPanel->jacks.size()==19&&spectralPanel->presetName.getText().contains("Spectral"),"Contextual full-engine panel");
         spectralPanel->section.setSelectedId(2,sendNotificationSync);capture("spectral-stereo.png");
         showMatrix();matrixWindow->editor->editDepth(0,.23f);require(document.graph.modulations[0].amount==.23f&&routeHandles->amounts[0].load()==.23f,"Live depth updates stored route");
+        matrixWindow->tabs->show(false);
         {auto image=matrixWindow->editor->createComponentSnapshot(matrixWindow->editor->getLocalBounds());FileOutputStream stream(directory.getChildFile("spectral-matrix.png"));require(stream.openedOk(),"Matrix snapshot file");stream.setPosition(0);stream.truncate();require(PNGImageFormat().writeImageToStream(image,stream),"Matrix screenshot");}
         matrixWindow->setVisible(false);
         spectralPanel->knobs[3]->slider.setValue(2500,sendNotificationSync);
@@ -2772,7 +2795,7 @@ private:
         document.graph.modulations[i].amount=v;
         if(routeHandles&&!bypassedRoutes.count(link.route))routeHandles->amounts[i]=v;
         if(flow.isVisible())flow.updateDepth(link.route,v);
-        if(matrixWindow&&matrixWindow->isVisible())matrixWindow->editor->refresh(document);
+        if(matrixWindow&&matrixWindow->isVisible())matrixWindow->refresh(document);
         if(!presetDirty){presetDirty=true;updatePresetDisplay();}
         rebindMovement();
     }
@@ -2841,11 +2864,14 @@ private:
     }
     void showMatrix(){
         if(!matrixWindow){matrixWindow=std::make_unique<MatrixWindow>();auto* m=matrixWindow->editor;
+            matrixWindow->cables->connect=[this](const Endpoint& destination,const Endpoint& source){
+                auto next=document;setRackConnection(next.graph,destination,source);return commit(std::move(next),destination.node);};
+            matrixWindow->cables->setOutput=[this](const Endpoint& source){auto next=document;next.graph.outputs={source};return commit(std::move(next),source.node);};
             m->addRoute=[this](const Endpoint& source,const Endpoint& destination,float amount){auto next=document;next.graph.modulations.push_back({source,destination,amount});return commit(std::move(next),selected);};
             m->setDepth=[this](int i,float amount){cancelLoading();if(i>=0&&i<int(document.graph.modulations.size())){document.graph.modulations[size_t(i)].amount=amount;if(routeHandles)routeHandles->amounts[size_t(i)]=amount;if(flow.isVisible())flow.updateDepth(i,amount);if(auto* card=hardware.find(document.graph.modulations[size_t(i)].destination.node))updateVcoActivity(*card);rebindMovement();}};
             m->removeRoute=[this](int i){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),i]{if(!safe)return;auto next=safe->document;if(i>=0&&i<int(next.graph.modulations.size())){next.graph.modulations.erase(next.graph.modulations.begin()+i);safe->commit(std::move(next),safe->selected);}});};
         }
-        matrixWindow->editor->refresh(document);matrixWindow->setVisible(true);matrixWindow->toFront(true);
+        matrixWindow->refresh(document);matrixWindow->setVisible(true);matrixWindow->toFront(true);
     }
     void loadSpectral(const std::string& id,const File& file){
         if(std::none_of(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id&&n.type=="spectral.engine";}))return;
@@ -3017,7 +3043,7 @@ private:
         if(!presetLoad.empty()){presetKey=presetLoad;presetDirty=false;}else presetDirty=true;
         refresh(target);if(!presetLoad.empty())applyViewPolicy();
         if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
-        if(matrixWindow)matrixWindow->editor->refresh(document);
+        if(matrixWindow)matrixWindow->refresh(document);
         message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");updatePresetDisplay();
     }
     void cancelLoading(){if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}

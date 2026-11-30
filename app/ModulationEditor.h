@@ -1,6 +1,7 @@
 #pragma once
 #include "Panel.h"
 #include "PatchIO.h"
+#include "PatchMatrix.h"
 
 namespace {
 class ModulationEditor final:public juce::Component {
@@ -59,10 +60,39 @@ private:
     ComboBox source,target;Slider amount;TextButton add{"Add route"};Label help;Viewport viewport;juce::Component rows;
     std::vector<Endpoint> sources,targets;std::vector<std::unique_ptr<Row>> controls;
 };
+// Request 204: the patch matrix has two views of the same patch. Cables shows every socket connection
+// as a pin grid; Movements lists the routes that move knobs.
+class MatrixTabs final:public juce::Component {
+public:
+    ModulationEditor movements;PatchMatrix grid;
+    MatrixTabs(){
+        for(auto* b:{&cablesTab,&movementsTab}){b->setClickingTogglesState(true);b->setRadioGroupId(204);
+            b->setColour(TextButton::buttonOnColourId,teal);b->setColour(TextButton::textColourOnId,ink);addAndMakeVisible(b);}
+        cablesTab.onClick=[this]{show(true);};movementsTab.onClick=[this]{show(false);};
+        view.setViewedComponent(&grid,false);view.setScrollBarsShown(true,true);addAndMakeVisible(view);addChildComponent(movements);
+        cablesTab.setToggleState(true,dontSendNotification);
+        setSize(980,620);
+    }
+    ~MatrixTabs() override {view.setViewedComponent(nullptr,false);}
+    void show(bool cables){cablesTab.setToggleState(cables,dontSendNotification);movementsTab.setToggleState(!cables,dontSendNotification);
+        view.setVisible(cables);movements.setVisible(!cables);}
+    bool showingCables() const {return cablesTab.getToggleState();}
+    void paint(Graphics& g) override {g.fillAll(Colour(0xff222426));}
+    void resized() override {
+        cablesTab.setBounds(20,12,110,30);movementsTab.setBounds(136,12,130,30);
+        view.setBounds(10,52,getWidth()-20,getHeight()-62);movements.setBounds(0,48,getWidth(),getHeight()-48);
+    }
+private:
+    TextButton cablesTab{"Cables"},movementsTab{"Movements"};Viewport view;
+};
 class MatrixWindow final:public DocumentWindow {
 public:
-    ModulationEditor* editor;
-    MatrixWindow():DocumentWindow("Optisynth modulation",ink,DocumentWindow::closeButton){setUsingNativeTitleBar(true);editor=new ModulationEditor;setContentOwned(editor,true);centreWithSize(960,560);}
+    ModulationEditor* editor;PatchMatrix* cables;MatrixTabs* tabs;
+    MatrixWindow():DocumentWindow("Optisynth patch matrix",ink,DocumentWindow::closeButton){
+        setUsingNativeTitleBar(true);tabs=new MatrixTabs;editor=&tabs->movements;cables=&tabs->grid;
+        setContentOwned(tabs,true);setResizable(true,false);centreWithSize(980,620);
+    }
+    void refresh(const RackDocument& d){editor->refresh(d);cables->refresh(d);}
     void closeButtonPressed() override {setVisible(false);}
 };
 }

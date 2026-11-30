@@ -8,6 +8,16 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.58 — Patch matrix: cables as a grid
+
+In the Modular view, **Matrix** now opens on **Cables**.
+- **The grid:** every output runs down the side and every input across the top, grouped by module with the family colours. A filled pin is a cable: teal for audio, amber for control, pink for notes.
+- **Patching:** a ring shows where a cable would fit; click it to patch. Click a pin to unplug.
+- **Rack output:** the last column sets which output is heard.
+- **Hover:** a highlight follows the row and column, and a tooltip names both ends.
+
+**Movements** is the earlier list of routes that move knobs.
+
 ## 0.0.57 — Random CV cables, and rolls that are heard
 
 Open **Randomise → Module & wiring**.
