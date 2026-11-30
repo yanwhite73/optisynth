@@ -1864,3 +1864,11 @@ every time 34 params are rolled. shouldnt there be a proportion of params level 
 a list of what connections were changed/made would be good, like a mini matrix showing only active connections per roll
 I think lfo could be a separate range to modules
 ```
+
+## 206 — Analog pad voices in generated patches
+
+```text
+I'm also not seeing the regular synth voices that are great for pads much
+```
+
+Sent during request 205. Generate new patch only chose Weft, modal percussion, the bass drum, Aether or Halo as its voice. The analog polyphonic voices (VCOs, filter and envelopes into the voice mixer) never appeared.
