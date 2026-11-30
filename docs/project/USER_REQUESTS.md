@@ -1823,3 +1823,12 @@ also review the generated favourites I have saved for pointers on what I like
 ```
 
 Asked of Claude. The pasted reply says a roll can change an inactive control and still pass the whole-patch audio check.
+
+## 201 — Corrections to the favourites review
+
+```text
+they're all rolled variations of generated patches
+dont assume atonal is out of bounds
+```
+
+Claude had said none of the saved variations came from Generate new patch. Its script looked for description text the generator does not write. 38 of 61 user presets carry the `generated` tag. Claude had also turned one favourited/unfavourited pair ("stairway" / "stairway atonal") into a tonality rule. Atonal material stays in scope.
