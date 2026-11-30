@@ -8,6 +8,25 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.60 — Header redesign
+
+The header has three rows that stay in the same place in every view (request 210):
+- **Patch:** the preset arrows, favourite, preset field ("edited" when changed), Browse, Save and **Randomise**. Then one **Panel | Modular | Flow** switch (Signal flow is now Flow) and the settings gear.
+- **Playing:**
+  - Transport: Play, Restart, a tempo field (drag sideways or click to type) and Roll seq. The position reads bar.beat.sixteenth.
+  - Audio: **Audio** shows on, off or stalled. It is on only while the device is actually delivering audio.
+  - A **DSP** meter.
+  - **Silence** stops the sequencers and releases every note, but now leaves audio on. Before, it closed the device like Stop audio.
+- **View toolbar:** the rack tools in Modular (Add module, Remove, Cables, Output, Matrix, Focus) and the panel summary in Panel, with zoom always at the right end.
+
+Messages moved from the header to the status bar under the rack or panel; errors are orange and the full text is in the tooltip. At narrow windows Browse, Save and Silence become icons. Design and checks: `docs/ui/HEADER_REDESIGN.md`.
+
+**Routes** (requests 212–214), in Randomise → LFO movement:
+- **Add routes** adds routes from the LFOs range.
+- **Reroll routes** gives the routes made by rolls new targets, keeping their number. Routes onto locked controls, CV cables and the patch's own movements stay.
+- **Reroll rates & depths** (formerly "Reroll generated LFOs") keeps the targets and changes the speed, shape and depth.
+- **Vary patch rerolls routes too** is an option beside Variation range, off by default. With it off, Vary patch changes controls only. It never touches cables, routes or the LFOs that rolls added; before, it could turn those LFOs' depth down or slow them until the movement seemed gone (request 213).
+
 ## 0.0.59 — Clearer rolls, analog pads, Add module tiles
 
 **Randomise** (requests 205–206):

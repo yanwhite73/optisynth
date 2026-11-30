@@ -110,3 +110,9 @@ A sequencer uses its existing Keep-mode generator. With custom limits enabled, t
 - **Audition.** `Player::applyAudition` sends key events alongside the mono note, so voice groups hear the three audition notes. The key is released on the gate, on a new step, at the end and on cancel.
 - **Change list.** `RollChanges` (`app/RollChanges.h`) compares the patch before and after a roll. It lists connections and movements as new, kept, depth changed or removed, and the panel controls that changed on each module.
 
+## Rerolling routes (requests 212–214, 0.0.60)
+
+- **`Roll::rerollRoutes`.** This removes the unlocked routes whose source is a roll-made LFO (`movement_N`). It drops those LFOs if nothing else uses them, then adds the same number of routes with `modulation(..., movementsOnly=true)`. New routes draw only from roll-made LFOs, new or existing, so they can be rerolled again. Before this, 35% of new routes reused the patch's own envelopes and LFOs, and those routes could not be told apart from the patch's own routes. The roll is judged like movements: level, plus audibility over 6 s.
+- **`RollSettings::varyRoutes`.** With it on, `Roll::patch` also runs the reroll, or adds routes from the LFO range when the patch has no rolled routes, and the editor commits the roll as structural. With it off, the audit asserts that module and patch rolls leave every cable, route and depth unchanged (request 213).
+- **Roll-made LFOs and Vary patch (request 213).** An audit of 117 patches at Yan's settings found no Vary patch or module-dice draw that changed a cable, route or depth. Vary patch did roll the roll-made LFO modules (`movement_N`), though. Their depth scales every route they feed and their rate decides whether movement is heard, so in effect it reshaped the routing. Without `varyRoutes`, `Roll::patch` now skips those LFOs. The audit guard and the native check include their parameters. The patch's own LFOs still vary as ordinary modules.
+

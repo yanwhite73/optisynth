@@ -17,6 +17,25 @@
 #include <fstream>
 
 namespace {
+// Request 210: DSP load of the rendered audio, shown only while device callbacks arrive.
+struct LoadMeter final : juce::Component, juce::SettableTooltipClient {
+    bool on=false;float load=0;
+    LoadMeter(){setTooltip("DSP: time spent rendering the patch, as a share of real time");}
+    void set(bool flowing,float value){
+        const float shown=flowing?std::clamp(value,0.f,9.99f):0.f;
+        if(flowing==on&&std::abs(shown-load)<.005f)return;on=flowing;load=shown;repaint();
+    }
+    void paint(Graphics& g) override {
+        auto r=getLocalBounds().toFloat().reduced(.5f);
+        g.setColour(Colour(0xff111416));g.fillRoundedRectangle(r,4);g.setColour(Colour(0xff3c4449));g.drawRoundedRectangle(r,4,1);
+        g.setColour(paper.withAlpha(.6f));g.setFont(font(10.5f));g.drawText("DSP",8,0,28,getHeight(),Justification::centredLeft);
+        const auto bar=Rectangle<float>(36,getHeight()*.5f-3,float(getWidth()-80),6);
+        g.setColour(Colour(0xff2b3338));g.fillRoundedRectangle(bar,3);
+        if(on){g.setColour(load>.7f?Colour(0xffffb180):teal);g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*std::min(1.f,load)),3);}
+        g.setColour(on?paper:paper.withAlpha(.4f));g.setFont(font(12));
+        g.drawText(on?String(int(std::lround(load*100)))+"%":String::fromUTF8("\xe2\x80\x94"),getWidth()-42,0,36,getHeight(),Justification::centredRight);
+    }
+};
 // Header preset display: name, modified mark, category and tags; click to browse.
 struct PresetDisplay final : Button {
     String title="Untitled",detail;bool modified=false;
@@ -25,7 +44,9 @@ struct PresetDisplay final : Button {
         auto r=getLocalBounds().toFloat().reduced(.5f);
         g.setColour(Colour(0xff111416));g.fillRoundedRectangle(r,4);
         g.setColour(getToggleState()||over?teal:Colour(0xff3c4449));g.drawRoundedRectangle(r,4,1.2f);
-        g.setColour(Colour(0xff8fd0c2));g.setFont(font(15));g.drawText(title+(modified?"  *":""),12,3,getWidth()-46,19,Justification::centredLeft,true);
+        g.setColour(Colour(0xff8fd0c2));g.setFont(font(15));g.drawText(title,12,3,getWidth()-(modified?104:46),19,Justification::centredLeft,true);
+        if(modified){const auto tag=Rectangle<float>(float(getWidth()-90),6,54,15);g.setColour(Colour(0xffe0a458).withAlpha(.2f));g.fillRoundedRectangle(tag,7);
+            g.setColour(Colour(0xffe0a458));g.setFont(font(10));g.drawText("edited",tag,Justification::centred);}
         g.setColour(paper.withAlpha(.55f));g.setFont(font(10.5f));g.drawText(detail,12,21,getWidth()-46,14,Justification::centredLeft,true);
         Path arrow;const float x=float(getWidth()-24),y=getHeight()*.5f;
         if(getToggleState())arrow.addTriangle(x,y+3,x+10,y+3,x+5,y-3);else arrow.addTriangle(x,y-3,x+10,y-3,x+5,y+3);
@@ -38,13 +59,13 @@ public:
     RackSynth(const File& settingsFile,const File& libraryFolder) : prefs(settingsFile), browser(prefs,libraryFolder),
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
-        for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,
+        for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,&dspMeter,&outputLabel,&viewHint,
             &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&browseButton,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
         addChildComponent(flow);
         addAndMakeVisible(flowButton);flowButton.setClickingTogglesState(true);
         flowButton.setColour(TextButton::buttonOnColourId,teal);
         flowButton.setColour(TextButton::textColourOnId,ink);
-        flowButton.setTooltip("Trace audio, note and modulation connections in this patch");
+        flowButton.setTooltip("Flow: trace audio, note and modulation connections in this patch");
         flowButton.onClick=[this]{
             if(flowButton.getToggleState()){showBrowser(false);flow.rebuild(document.graph,registry,selected);}
             resized();repaint();
@@ -84,6 +105,12 @@ public:
         for(auto* b:{&panelViewButton,&modularViewButton}){b->setRadioGroupId(71);b->setClickingTogglesState(true);
             b->setColour(TextButton::buttonOnColourId,teal);b->setColour(TextButton::textColourOnId,ink);}
         panelViewButton.onClick=[this]{setView("panel",true);};modularViewButton.onClick=[this]{setView("modular",true);};
+        // Request 210: Panel, Modular and Flow are one segmented switch.
+        panelViewButton.setConnectedEdges(Button::ConnectedOnRight);modularViewButton.setConnectedEdges(Button::ConnectedOnLeft|Button::ConnectedOnRight);
+        flowButton.setConnectedEdges(Button::ConnectedOnLeft);flowButton.setButtonText("Flow");
+        prevPreset.setConnectedEdges(Button::ConnectedOnRight);nextPreset.setConnectedEdges(Button::ConnectedOnLeft);
+        zoomOut.setConnectedEdges(Button::ConnectedOnRight);zoomLabel.setConnectedEdges(Button::ConnectedOnLeft|Button::ConnectedOnRight);zoomIn.setConnectedEdges(Button::ConnectedOnLeft);
+        variationButton.setColour(TextButton::buttonColourId,Colour(0xff2f8a7c));variationButton.setColour(TextButton::textColourOffId,Colours::white);
         panelViewButton.setTooltip("Synth panel: the patch's playing controls on one front panel");modularViewButton.setTooltip("Modular rack: every module, socket and route");
         variationButton.setTooltip("Vary a module, a patch, or its connections");
         seqRollButton.setTooltip("Roll a sequencer pattern, keep its mode or choose a new one");
@@ -93,10 +120,10 @@ public:
         {
             using optiui::Icon;using optiui::HeaderLook;
             for(auto [b,icon]:std::initializer_list<std::pair<TextButton*,Icon>>{{&prevPreset,Icon::prev},{&nextPreset,Icon::next},{&browseButton,Icon::browse},
-                    {&savePreset,Icon::save},{&variationButton,Icon::dice},{&seqRollButton,Icon::dice},{&viewMenu,Icon::gear},{&audio,Icon::speaker},
+                    {&savePreset,Icon::save},{&variationButton,Icon::dice},{&seqRollButton,Icon::dice},{&viewMenu,Icon::gear},{&audio,Icon::power},{&add,Icon::plus},
                     {&silence,Icon::mute},{&play,Icon::play},{&restart,Icon::restart},{&flowButton,Icon::flow},{&cablesButton,Icon::cables},
                     {&zoomOut,Icon::minus},{&zoomIn,Icon::plus},{&zoomFit,Icon::fit},{&matrixButton,Icon::matrix}})HeaderLook::set(*b,icon);
-            for(auto* b:{&prevPreset,&nextPreset,&viewMenu,&zoomOut,&zoomIn})b->setButtonText({});
+            for(auto* b:{&prevPreset,&nextPreset,&viewMenu,&zoomOut,&zoomIn,&restart})b->setButtonText({});
             browseButton.setClickingTogglesState(false);browseButton.setColour(TextButton::buttonOnColourId,teal);browseButton.setColour(TextButton::textColourOnId,ink);
             browseButton.setTooltip("Browse presets: collections, categories, tags, favourites and search");
             browseButton.onClick=[this]{showBrowser(!browser.isVisible());};
@@ -155,13 +182,25 @@ public:
             auto next=document;next.graph.outputs={outputPorts[size_t(index)]};commit(std::move(next),selected);
         };
         matrixButton.onClick=[this]{showMatrix();};
-        audio.onClick=[this]{toggleAudio();};silence.onClick=[this]{stopAudio();};
+        audio.onClick=[this]{toggleAudio();};silence.onClick=[this]{silenceNotes();};
+        audio.setColour(TextButton::buttonOnColourId,Colour(0xff2f5d57));audio.setColour(TextButton::textColourOnId,paper);
+        audio.setTooltip("Audio: open or close the output device. On only while the device is delivering audio.");
+        silence.setTooltip("Silence: stop the sequencers and release every note. Audio stays on and effect tails ring out; switch Audio off to stop everything.");
+        outputLabel.setText("Output",dontSendNotification);outputLabel.setFont(font(12));outputLabel.setColour(Label::textColourId,paper.withAlpha(.75f));outputLabel.setJustificationType(Justification::centredRight);
+        viewHint.setFont(font(12));viewHint.setColour(Label::textColourId,paper.withAlpha(.6f));viewHint.setMinimumHorizontalScale(1.f);
         play.onClick=[this]{if(!running)toggleAudio();if(running){player.cancelAudition();player.playing.store(!player.playing.load());updateTransport();}};
-        restart.onClick=[this]{player.restart();};restart.setTooltip("Return all sequencers to beat zero; keep current play/stop state");
-        tempo.setScrollWheelEnabled(false);tempo.setSliderStyle(Slider::LinearHorizontal);tempo.setRange(20,300,.1);tempo.setValue(120);
-        tempo.setTextBoxStyle(Slider::TextBoxRight,false,82,24);tempo.setTextValueSuffix(" BPM");
+        restart.onClick=[this]{player.restart();};restart.setTooltip("Restart: return all sequencers to beat one; keep the play/stop state");
+        // Request 210: tempo is a drag field. Drag sideways to change it, click to type a value.
+        tempo.setScrollWheelEnabled(false);tempo.setSliderStyle(Slider::LinearBar);tempo.setRange(20,300,.1);tempo.setValue(120);
+        tempo.setTextBoxStyle(Slider::TextBoxLeft,false,112,32);tempo.setTextValueSuffix(" BPM");
+        tempo.setSliderSnapsToMousePosition(false);tempo.setVelocityBasedMode(true);tempo.setVelocityModeParameters(.35,1,.02,false);
+        tempo.setColour(Slider::trackColourId,Colours::transparentBlack);tempo.setColour(Slider::textBoxBackgroundColourId,Colour(0xff111416));
+        tempo.setColour(Slider::textBoxOutlineColourId,Colour(0xff3c4449));tempo.setColour(Slider::textBoxTextColourId,paper);
+        tempo.setTooltip("Tempo: drag sideways to change, click to type");
         tempo.onValueChange=[this]{cancelLoading();document.tempo=float(tempo.getValue());player.tempo.store(document.tempo);};
-        position.setFont(font(12));position.setColour(Label::textColourId,paper);
+        position.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(),13.f,Font::plain)));position.setColour(Label::textColourId,Colour(0xff8fd0c2));
+        position.setJustificationType(Justification::centred);position.setTooltip("Position: bar . beat . sixteenth");
+        position.setColour(Label::backgroundColourId,Colour(0xff111416));position.setColour(Label::outlineColourId,Colour(0xff3c4449));
         gain.setScrollWheelEnabled(false);gain.setSliderStyle(Slider::LinearHorizontal);gain.setRange(0,1,.001);gain.setValue(document.gain);
         gain.setTextBoxStyle(Slider::TextBoxRight,false,55,24);gain.setColour(Slider::trackColourId,teal);
         gain.onValueChange=[this]{cancelLoading();document.gain=float(gain.getValue());player.gain.store(document.gain);};
@@ -170,7 +209,7 @@ public:
         routes.setMultiLine(true);routes.setReadOnly(true);routes.setScrollbarsShown(true);
         routes.setColour(TextEditor::backgroundColourId,Colour(0xff243238));routes.setColour(TextEditor::textColourId,paper);
         routes.setColour(TextEditor::outlineColourId,Colours::transparentBlack);routes.setFont(font(12));
-        status.setFont(font(13));status.setColour(Label::textColourId,paper);
+        status.setFont(font(12.5f));status.setColour(Label::textColourId,paper);status.setMinimumHorizontalScale(1.f);
         keyboardHelp.setFont(font(12));keyboardHelp.setColour(Label::textColourId,paper.withAlpha(.8f));
         loadFactory(0);startTimerHz(60);
     }
@@ -182,18 +221,29 @@ public:
     void showReferenceDemo(){openReferenceWhenReady=true;loadFactory(17);}
     void showSequencerDemo(){openPerformanceWhenReady=true;loadFactory(13);}
     void getNextAudioBlock(const AudioSourceChannelInfo& block) override {
+        callbacks.fetch_add(1,std::memory_order_relaxed);   // request 211: the Audio state follows real callbacks
         if(block.buffer->getNumChannels()<1)return;
         if(block.buffer->getNumChannels()>1)converter.render(player,block.buffer->getWritePointer(0,block.startSample),block.buffer->getWritePointer(1,block.startSample),block.numSamples);
         else converter.render(player,block.buffer->getWritePointer(0,block.startSample),block.numSamples);
         for(int c=2;c<block.buffer->getNumChannels();++c)block.buffer->clear(c,block.startSample,block.numSamples);
     }
     void paint(Graphics& g) override {
-        g.fillAll(Colour(0xff222426));g.setColour(paper);g.setFont(font(29));g.drawText("OPTISYNTH",24,14,200,35,Justification::centredLeft);
-        g.setFont(font(12));g.setColour(teal);g.drawText("MODULAR INSTRUMENT  /  "+JUCEApplication::getInstance()->getApplicationVersion(),25,50,200,18,Justification::centredLeft);
+        g.fillAll(Colour(0xff222426));
+        // Request 210: a band for the patch and playing rows, a toolbar strip for the view, raised wells for groups.
+        const int width=getWidth();const bool narrow=width<1300;
+        g.setColour(Colour(0xff1a1c1e));g.fillRect(0,0,width,rowThree-7);
+        g.setColour(Colour(0xff33383c));g.drawHorizontalLine(rowThree-7,0.f,float(width));
+        g.setColour(Colour(0xff2a2e31));g.fillRoundedRectangle(Rectangle<float>(24.f,float(rowThree-3),float(width-48),float(rowHeight+6)),5);
+        auto well=[&](Component& a,Component& b){
+            if(!a.isVisible()||!b.isVisible())return;
+            const auto r=a.getBounds().getUnion(b.getBounds()).toFloat().expanded(5,4);
+            g.setColour(Colour(0xff24282b));g.fillRoundedRectangle(r,6);g.setColour(Colour(0xff30363a));g.drawRoundedRectangle(r,6,1);};
+        well(prevPreset,savePreset);well(play,position);well(audio,silence);
+        g.setColour(paper);g.setFont(font(narrow?19.f:23.f));g.drawText("OPTISYNTH",24,rowOne-4,170,26,Justification::centredLeft);
+        g.setFont(font(10.5f));g.setColour(teal);g.drawText("MODULAR  /  "+JUCEApplication::getInstance()->getApplicationVersion(),25,rowOne+21,170,14,Justification::centredLeft);
         const int right=getWidth()-324,top=bodyTop();
         g.setColour(paper);g.setFont(font(12));
         if(currentView!="panel" && !flow.isVisible()){
-            g.drawText("OUTPUT",414,110,58,30,Justification::centredLeft);
             if(focusMode.getToggleState()){
                 g.drawText("INPUTS  /  "+String(selected),right,top+5,300,20,Justification::centredLeft);
                 g.drawText("CONNECTIONS",right,top+173,300,20,Justification::centredLeft);
@@ -203,39 +253,50 @@ public:
         const float peak=player.peak.load(std::memory_order_relaxed);
         g.setColour(Colour(0xff34464c));g.fillRoundedRectangle(340.f,float(getHeight()-150),160,8,4);
         g.setColour(peak>.9f?orange:teal);g.fillRoundedRectangle(340.f,float(getHeight()-150),160*std::min(1.f,peak),8,4);
-        g.setColour(paper.withAlpha(.6f));g.setFont(font(11));
+        g.setColour(paper.withAlpha(.5f));g.setFont(font(11));
+        // The status bar holds messages; in the Modular view the rack summary sits at its right.
+        if(currentView=="panel"||flow.isVisible())return;
         const String summary=flow.isVisible()?"Select a module to trace its input and output connections.":currentView=="panel"
             ?String(int(synthPanel.controlCount()))+" panel controls in "+String(int(synthPanel.sectionCount()))+" sections  |  "+(synthPanel.isCurated()?"layout saved with the patch":"automatic layout: one section per module")+"   |   Patching and module changes are in the Modular view."
             :String(activeCount)+" active / "+String(int(document.graph.nodes.size()))+" modules  |  Drag a patched input to another jack to reroute, or onto empty rack space to unplug.   |   Right-click a module (or its dots button) for rows.   |   Size: Cmd - / = / 0 or pinch.";
-        g.drawText(summary,24,bodyBottom()+2,getWidth()-48,20,Justification::centredLeft);
+        const int left=status.getRight()+16;
+        g.drawText(summary,left,bodyBottom()+2,getWidth()-24-left,20,Justification::centredRight,true);
     }
     void resized() override {
         const int w=getWidth(),right=w-324,bottom=bodyBottom(),top=bodyTop();
         const bool tracing=flowButton.getToggleState();
         const bool modular=currentView!="panel" && !tracing,focused=modular&&focusMode.getToggleState();
-        // Preset bar, view switch, audio.
-        const int y1=16;
-        audio.setBounds(w-258,y1,145,34);silence.setBounds(w-105,y1,81,34);
-        viewMenu.setBounds(w-258-14-36,y1,36,34);modularViewButton.setBounds(viewMenu.getX()-86,y1,86,34);panelViewButton.setBounds(modularViewButton.getX()-72,y1,72,34);
-        prevPreset.setBounds(230,y1,30,34);nextPreset.setBounds(262,y1,30,34);favouriteButton.setBounds(298,y1,34,34);
-        variationButton.setBounds(panelViewButton.getX()-16-118,y1,118,34);
-        savePreset.setBounds(variationButton.getX()-16-82,y1,82,34);
-        browseButton.setBounds(savePreset.getX()-6-98,y1,98,34);
-        presetDisplay.setBounds(340,y1-2,std::max(100,browseButton.getX()-6-340),38);
-        // Transport and status.
-        const int y2=64;flowButton.setBounds(24,74,120,26);
-        cablesButton.setVisible(modular&&!focused);cablesButton.setBounds(150,74,73,26);
-        play.setBounds(230,y2,102,32);restart.setBounds(338,y2,94,32);tempo.setBounds(440,y2+1,176,30);seqRollButton.setBounds(622,y2,102,32);position.setBounds(730,y2,80,32);
-        status.setBounds(816,y2-6,std::max(100,w-816-24),44);
-        // Rack tools (modular view only).
-        const int y3=110;
-        for(auto* c:std::initializer_list<juce::Component*>{&add,&remove,&output,&matrixButton,&focusMode})c->setVisible(modular);
-        add.setBounds(24,y3,146,30);remove.setBounds(176,y3,84,30);output.setBounds(474,y3,200,30);
-        const int zoomY=modular?y3:y2;
-        zoomFit.setBounds(w-24-48,zoomY,48,30);zoomIn.setBounds(zoomFit.getX()-6-30,zoomY,30,30);zoomLabel.setBounds(zoomIn.getX()-76,zoomY,76,30);zoomOut.setBounds(zoomLabel.getX()-30,zoomY,30,30);
+        // Request 210: three rows laid out by FlexBox. Row 1 is the patch, row 2 playing, row 3 the current view.
+        const bool narrow=w<1300;
+        panelViewButton.setToggleState(currentView=="panel"&&!tracing,dontSendNotification);
+        modularViewButton.setToggleState(currentView!="panel"&&!tracing,dontSendNotification);
+        browseButton.setButtonText(narrow?"":"Browse");savePreset.setButtonText(narrow?"":"Save");silence.setButtonText(narrow?"":"Silence");
+        auto fixed=[](Component& c,float width,float left=0,float height=float(rowHeight)){
+            return FlexItem(c).withWidth(width).withHeight(height).withFlex(0,0).withMargin(FlexItem::Margin(0,0,0,left));};
+        auto gap=[](float width){return FlexItem().withWidth(width).withHeight(1).withFlex(0,0);};
+        auto space=[]{return FlexItem().withHeight(1).withFlex(1,1);};
+        auto lay=[&](int y,std::initializer_list<FlexItem> items){
+            FlexBox box;box.flexWrap=FlexBox::Wrap::noWrap;box.alignItems=FlexBox::AlignItems::center;
+            for(const auto& i:items)box.items.add(i);
+            box.performLayout(Rectangle<float>(24.f,float(y),float(w-48),float(rowHeight)));};
+        lay(rowOne,{gap(narrow?132.f:168.f),fixed(prevPreset,30),fixed(nextPreset,30),fixed(favouriteButton,34,8),
+            FlexItem(presetDisplay).withHeight(38).withMinWidth(240).withMaxWidth(560).withFlex(1,1).withMargin(FlexItem::Margin(0,0,0,6)),
+            fixed(browseButton,narrow?36.f:100.f,6),fixed(savePreset,narrow?36.f:84.f,6),fixed(variationButton,132,16),space(),
+            fixed(panelViewButton,narrow?66.f:74.f),fixed(modularViewButton,narrow?86.f:94.f),fixed(flowButton,narrow?62.f:74.f),fixed(viewMenu,36,14)});
+        lay(rowTwo,{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,110,6),fixed(position,96,10),space(),
+            fixed(audio,narrow?124.f:132.f),fixed(dspMeter,118,6),fixed(silence,narrow?36.f:106.f,6)});
+        for(auto* c:std::initializer_list<juce::Component*>{&add,&remove,&output,&outputLabel,&matrixButton,&focusMode,&cablesButton})c->setVisible(modular);
+        viewHint.setVisible(!modular);
         for(auto* b:{&zoomOut,&zoomIn,&zoomLabel,&zoomFit})b->setVisible(!tracing);
-        if(!modular&&!tracing)status.setBounds(816,y2-6,std::max(0,zoomOut.getX()-824),44);
-        focusMode.setBounds(zoomOut.getX()-16-124,y3,124,30);matrixButton.setBounds(focusMode.getX()-6-80,y3,80,30);
+        if(modular)lay(rowThree,{fixed(add,132),fixed(remove,88,6),fixed(cablesButton,96,16),fixed(outputLabel,56,10),fixed(output,190,6),
+            fixed(matrixButton,92,14),fixed(focusMode,130,6),space(),fixed(zoomOut,30),fixed(zoomLabel,76),fixed(zoomIn,30),fixed(zoomFit,58,6)});
+        else if(!tracing)lay(rowThree,{FlexItem(viewHint).withHeight(float(rowHeight)).withFlex(1,1).withMargin(FlexItem::Margin(0,0,0,12)),
+            fixed(zoomOut,30),fixed(zoomLabel,76),fixed(zoomIn,30),fixed(zoomFit,58,6)});
+        else lay(rowThree,{FlexItem(viewHint).withHeight(float(rowHeight)).withFlex(1,1).withMargin(FlexItem::Margin(0,0,0,12))});
+        viewHint.setText(tracing?"Flow: select a module to trace its input and output connections.":
+            String(int(synthPanel.controlCount()))+" panel controls in "+String(int(synthPanel.sectionCount()))+" sections   |   "
+            +(synthPanel.isCurated()?"layout saved with the patch":"automatic layout: one section per module")+"   |   Patching and module changes are in the Modular view",dontSendNotification);
+        status.setBounds(24,bodyBottom()+2,(w-48)*(modular?3:5)/5,20);
         // Body.
         rack.setBounds(24,top+5,220,bottom-top-5);editor.setBounds(260,top+5,right-276,bottom-top-5);
         rack.setVisible(focused);editor.setVisible(focused);routes.setVisible(focused);rackView.setVisible(modular&&!focused);
@@ -244,7 +305,7 @@ public:
         rackView.setBounds(24,top,w-48,bottom-top);arrangeRack();
         flow.setVisible(tracing);flow.setBounds(24,top,w-48,bottom-top);
         synthPanel.setVisible(!modular&&!tracing);synthPanel.setBounds(24,top,w-48,bottom-top);
-        browser.setBounds(24,106,w-48,bottom-106);
+        browser.setBounds(24,rowThree,w-48,bottom-rowThree);
         gain.setBounds(98,getHeight()-158,220,27);keyboardHelp.setBounds(525,getHeight()-163,getWidth()-549,38);
         keyboard.setBounds(24,getHeight()-113,getWidth()-48,89);keyboard.setKeyWidth(float(getWidth()-48)/43.f);
     }
@@ -281,6 +342,59 @@ public:
         if(auto* panel=hit->findParentComponentOfClass<ModulePanel>())panel->mouseDown(down);
         if((!down.mods.isPopupMenu() && !button.isDown()) || window->getComponentAt(pos)!=hit)throw std::runtime_error("Module die lost the pointer before release");
         hit->mouseUp(down);
+    }
+    // Request 210: the header at the minimum and normal window sizes (docs/ui/HEADER_REDESIGN.md).
+    void headerChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
+        const std::vector<std::pair<Component*,const char*>> header{{&prevPreset,"previous"},{&nextPreset,"next"},{&favouriteButton,"favourite"},{&presetDisplay,"preset"},
+            {&browseButton,"browse"},{&savePreset,"save"},{&variationButton,"randomise"},{&panelViewButton,"panel"},{&modularViewButton,"modular"},{&flowButton,"flow"},
+            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&audio,"audio"},
+            {&dspMeter,"dsp"},{&silence,"silence"},{&add,"add"},{&remove,"remove"},{&cablesButton,"cables"},{&outputLabel,"output label"},{&output,"output"},
+            {&matrixButton,"matrix"},{&focusMode,"focus"},{&zoomOut,"zoom out"},{&zoomLabel,"zoom"},{&zoomIn,"zoom in"},{&zoomFit,"fit"},{&viewHint,"hint"}};
+        auto verify=[&](const std::string& where){
+            for(size_t i=0;i<header.size();++i){
+                auto* a=header[i].first;if(!a->isVisible())continue;
+                require(a->getX()>=24&&a->getRight()<=getWidth()-24&&a->getY()>=0&&a->getBottom()<=bodyTop()&&a->getWidth()>0,
+                        std::string("Header control outside the header (")+where+"): "+header[i].second);
+                for(size_t j=i+1;j<header.size();++j){auto* b=header[j].first;
+                    if(b->isVisible()&&a->getBounds().intersects(b->getBounds()))
+                        throw std::runtime_error(std::string("Header controls overlap (")+where+"): "+header[i].second+" and "+header[j].second);}
+            }
+            require(presetDisplay.getWidth()>=240,"The preset field keeps at least 240 pt ("+where+")");
+            require(status.isVisible()&&status.getY()>=bodyBottom(),"Messages sit in the status bar ("+where+")");
+        };
+        auto capture=[&](const String& name){
+            FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"Header capture");};
+        require(loadFactory(0),"Header fixture loads");
+        const auto savedView=currentView;
+        for(auto [w,h]:std::initializer_list<std::pair<int,int>>{{1120,800},{1440,940}}){
+            setSize(w,h);
+            for(const char* view:{"panel","modular"}){
+                setView(view,true);resized();verify(std::string(view)+" "+std::to_string(w));
+                require(zoomFit.isVisible()&&zoomFit.getRight()==getWidth()-24&&zoomFit.getY()>=rowThree-1,"Zoom ends row 3 in every view");
+                capture("header-"+String(view)+"-"+String(w)+".png");
+            }
+            flowButton.setToggleState(true,sendNotificationSync);resized();verify("flow "+std::to_string(w));
+            require(!panelViewButton.getToggleState()&&!modularViewButton.getToggleState()&&flow.isVisible()&&viewHint.isVisible(),"Flow is the third view of the switch");
+            panelViewButton.onClick();
+            require(!flowButton.getToggleState()&&panelViewButton.getToggleState()&&!flow.isVisible()&&synthPanel.isVisible(),"Panel leaves Flow");
+        }
+        // Request 211: the Audio state follows device callbacks, not the Start audio flag.
+        {
+            const bool wasRunning=running;running=true;
+            callbacks.fetch_add(1);updateTransport();require(audio.getButtonText()=="Audio on"&&dspMeter.on,"Audio on while callbacks arrive");
+            lastCallbackAt=Time::getMillisecondCounterHiRes()-1000;updateTransport();require(audio.getButtonText()=="Audio stalled"&&!dspMeter.on,"Stalled when callbacks stop");
+            running=wasRunning;updateTransport();require(audio.getButtonText()=="Audio off"&&!audio.getToggleState(),"Audio off when the device is closed");
+        }
+        player.playing.store(true);silenceNotes();require(!player.playing.load()&&running==false&&status.getText().startsWith("Silenced"),"Silence stops sequencers and leaves the device alone");
+        require(!tempo.isScrollWheelEnabled()&&tempo.getSliderStyle()==Slider::LinearBar,"Tempo is a drag field without wheel editing");
+        tempo.setValue(93.5,sendNotificationSync);require(std::abs(document.tempo-93.5f)<1e-4f,"The tempo field sets the patch tempo");
+        player.beat.store(10.6);updateTransport();require(position.getText()=="3.3.3","Position reads bar.beat.sixteenth");
+        message("Route unchanged: test",true);require(status.getTooltip()=="Route unchanged: test"&&status.findColour(Label::textColourId)==Colour(0xffffb180),"Errors show orange in the status bar");
+        setSize(1440,940);setView(savedView,false);resized();
+        require(directory.getChildFile("header-check.txt").replaceWithText(
+            "PASS: header rows at 1120 x 800 and 1440 x 940 in Panel, Modular and Flow without overlap or clipping; one view switch; zoom ends row 3; Audio on, stalled and off from callbacks; Silence keeps the device; tempo field; bar.beat.sixteenth; status bar.\n"),"Header receipt");
     }
     // Requests 179 and 180: the acceptance checks in docs/architecture/ROLL_RANGES.md.
     // Requests 205 and 206: control shares, Vary patch with Modules or All, LFOs outside the module
@@ -352,6 +466,32 @@ public:
             undoRoll();drain();
             require(variations->lastChanges().linkCount()==0,"Undo clears the change list");
             if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
+        }
+        // 6a. Requests 213-214: Vary patch keeps every cable and route unless its routing option is on.
+        {
+            auto wiring=[](const RackDocument& x){std::string w;
+                for(const auto& n:x.graph.nodes)if(PatchVariation::rollMovement(n.id))for(const auto& p:n.parameters)w+=n.id+"."+p.first+"="+std::to_string(p.second)+";";
+                for(const auto& c:x.graph.connections)w+=c.source.node+"."+c.source.port+">"+c.destination.node+"."+c.destination.port+";";
+                for(const auto& m:x.graph.modulations)w+=m.source.node+"."+m.source.port+"~"+m.destination.node+"."+m.destination.port+"="+std::to_string(m.amount)+";";
+                return w;};
+            require(loadFactory(42),"Routing fixture loads");drain();
+            RollSettings routes;routes.routesMin=routes.routesMax=3;rollPatch(Roll::modulation,"",routes);drain();
+            require(std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),[](const Modulation& m){return PatchVariation::rollMovement(m.source.node);})>=1,"Routing fixture has rolled routes");
+            for(int i=0;i<6;++i){
+                RollSettings keep;keep.share=true;keep.amount=60;keep.modulesMin=1;keep.modulesMax=RollSettings::kAllModules;keep.varyRoutes=false;
+                const auto before=wiring(document);rollPatch(Roll::patch,"",keep);drain();
+                require(wiring(document)==before,"Vary patch without its routing option keeps every cable, route and roll-made LFO");
+            }
+            bool rerouted=false;
+            for(int i=0;i<6;++i){
+                RollSettings reroute;reroute.share=true;reroute.amount=40;reroute.varyRoutes=true;
+                const auto generated=[&]{return std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),[](const Modulation& m){return PatchVariation::rollMovement(m.source.node);});};
+                const auto count=generated();const auto before=wiring(document);
+                rollPatch(Roll::patch,"",reroute);drain();
+                require(generated()==count,"Vary patch with routing rerolls as many routes");
+                rerouted|=wiring(document)!=before;
+            }
+            require(rerouted,"Vary patch with routing gives routes new targets");
         }
         // 6. Request 207: a + tile in the next slot of the rack and of the synth panel opens the module browser.
         {
@@ -567,9 +707,9 @@ public:
                 require(value(t,"aether",play)==0,"PLAY never rolls");}
             require(resonator,"Model change reaches Aether's resonator");
         }
-        // 5. Routes: count, side split, rate and depth ranges, and Reroll movements.
+        // 5. Routes: count, side split, rate and depth ranges, Reroll movements and Reroll routes.
         {
-            PatchVariation g(19);
+            PatchVariation g(19);bool rerollMoved=false;
             for(int share:{0,100}){
                 RollSettings s;s.routesMin=3;s.routesMax=5;s.soundShare=share;s.rateMin=.05f;s.rateMax=.2f;s.depthMin=10;s.depthMax=20;
                 for(int i=0;i<10;++i){
@@ -588,8 +728,28 @@ public:
                     for(const auto& m:again.graph.modulations)if(PatchVariation::rollMovement(m.source.node)){
                         require(std::abs(m.amount)>=.4f-1e-5f&&std::abs(m.amount)<=.5f+1e-5f,"Reroll redraws depth inside the new range");
                         const auto rate=value(again,m.source.node,spec("mod.lfo","rate"));require(rate>=.3f-1e-5f&&rate<=.4f+1e-4f,"Reroll redraws rate inside the new range");}
+                    // Request 212: Reroll routes replaces generated routes with as many new ones; a locked target keeps its route.
+                    {
+                        std::vector<Modulation> generated;for(const auto& m:t.graph.modulations)if(PatchVariation::rollMovement(m.source.node))generated.push_back(m);
+                        auto fresh=t;const auto kept=generated.front();fresh.rollLocks.insert(kept.destination.node+"."+kept.destination.port);
+                        if(!attempt(g,fresh,Roll::rerollRoutes,"",s))continue;
+                        std::vector<Modulation> after;for(const auto& m:fresh.graph.modulations)if(PatchVariation::rollMovement(m.source.node))after.push_back(m);
+                        require(after.size()==generated.size(),"Reroll routes keeps the number of generated routes");
+                        require(std::any_of(after.begin(),after.end(),[&](const Modulation& m){return m.source.node==kept.source.node&&m.destination.node==kept.destination.node&&m.destination.port==kept.destination.port&&m.amount==kept.amount;}),
+                                "Reroll routes keeps a route onto a locked control");
+                        for(const auto& m:fresh.graph.modulations)if(!PatchVariation::rollMovement(m.source.node))
+                            require(std::any_of(t.graph.modulations.begin(),t.graph.modulations.end(),[&](const Modulation& o){return o.source.node==m.source.node&&o.destination.node==m.destination.node&&o.destination.port==m.destination.port;}),
+                                    "Reroll routes leaves the patch's own movements");
+                        for(const auto& node:fresh.graph.nodes)if(PatchVariation::rollMovement(node.id))
+                            require(std::any_of(fresh.graph.modulations.begin(),fresh.graph.modulations.end(),[&](const Modulation& m){return m.source.node==node.id;})
+                                    ||std::any_of(fresh.graph.connections.begin(),fresh.graph.connections.end(),[&](const Connection& c){return c.source.node==node.id;}),"Reroll routes removes LFOs left unused");
+                        bool moved=false;
+                        for(const auto& m:after)moved|=std::none_of(generated.begin(),generated.end(),[&](const Modulation& o){return o.destination.node==m.destination.node&&o.destination.port==m.destination.port;});
+                        rerollMoved|=moved;
+                    }
                 }
             }
+            require(rerollMoved,"Reroll routes reaches new targets");
         }
         // 6. Chains reach the whole module catalogue and respect family Chance.
         {
@@ -657,9 +817,9 @@ public:
                 throw std::runtime_error("Missing roll button: "+name.toStdString());
             };
             const auto original=JSON::toString(rackJSON(document)),key=String(presetKey);
-            require(!variations->moduleRow("aether")->isShowing() && button("Add modulation routes").isVisible(),"Main actions have distinct scopes");
+            require(!variations->moduleRow("aether")->isShowing() && button("Add routes").isVisible(),"Main actions have distinct scopes");
             button("Module & wiring").setToggleState(true,sendNotificationSync);
-            require(variations->moduleRow("aether")->isShowing() && button("Connect a free input").isVisible() && !button("Add modulation routes").isVisible(),"Tools show module and wiring scopes");
+            require(variations->moduleRow("aether")->isShowing() && button("Connect a free input").isVisible() && !button("Add routes").isVisible(),"Tools show module and wiring scopes");
             auto* aetherRow=variations->moduleRow("aether");
             require(aetherRow && !aetherRow->lock.getToggleState(),"Aether starts unlocked");
             clickVisibleDie(aetherRow->die,ModifierKeys::rightButtonModifier);
@@ -895,6 +1055,7 @@ public:
             cvCableChecks(directory);
             patchMatrixChecks(directory);
             rollClarityChecks(directory);
+            headerChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -2246,7 +2407,9 @@ private:
     Component::SafePointer<ModuleBrowser> moduleBrowser;std::vector<Endpoint> outputPorts;
     std::vector<int> held;std::set<int> sustained;bool sustain=false;std::string selected;int activeCount=0;
     ComboBox output;
-    TextButton add{"Add module"},remove{"Remove"},audio{"Start audio"},silence{"Silence"};
+    TextButton add{"Add module"},remove{"Remove"},audio{"Audio off"},silence{"Silence"};
+    LoadMeter dspMeter;Label outputLabel,viewHint;
+    std::atomic<uint64_t> callbacks{0};uint64_t lastCallbacks=0;double lastCallbackAt=0;
     PresetDisplay presetDisplay;
     TextButton prevPreset{String::fromUTF8("\xe2\x80\xb9")},nextPreset{String::fromUTF8("\xe2\x80\xba")},favouriteButton{starOff},savePreset{"Save"};
     TextButton panelViewButton{"Panel"},modularViewButton{"Modular"},viewMenu{"Settings"};
@@ -2259,7 +2422,9 @@ private:
     bool refreshing=false,running=false,openPatternWhenReady=false,openPerformanceWhenReady=false,openReferenceWhenReady=false;
     int bodyBottom() const {return getHeight()-185;}
     SignalFlow flow;TextButton flowButton{"Signal flow"},cablesButton{"Cables"};
-    int bodyTop() const {return flowButton.getToggleState()||currentView=="panel"?106:152;}
+    // Request 210: header rows, the same in every view.
+    static constexpr int rowOne=12,rowTwo=58,rowThree=104,rowHeight=32;
+    int bodyTop() const {return rowThree+rowHeight+10;}
     // Request 71: presets, views and zoom.
     void showBrowser(bool show){
         if(show){browser.rescan();browser.setCurrent(presetKey);}
@@ -2479,7 +2644,7 @@ private:
             if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
             auto accepted=std::move(outcome.doc);
             auto next=std::move(*accepted);
-            const bool structural=generating || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll || mode==Roll::cv || mode==Roll::repair;
+            const bool structural=generating || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll || mode==Roll::cv || mode==Roll::repair || mode==Roll::rerollRoutes || (mode==Roll::patch&&settings.varyRoutes);
             auto before=document;const auto previousKey=presetKey;const bool dirty=presetDirty;
             if(structural){
                 if(!commit(std::move(next),generating?"voice":selected,{},!generating))return status.getText();
@@ -2726,7 +2891,7 @@ private:
         }
     }
     const ModuleType& type(const std::string& id) const {for(const auto& t:registry)if(t.id==id)return t;throw std::invalid_argument("Unknown type");}
-    void message(const String& text,bool error=false){status.setColour(Label::textColourId,error?Colour(0xffffb180):paper);status.setText(text,dontSendNotification);}
+    void message(const String& text,bool error=false){status.setColour(Label::textColourId,error?Colour(0xffffb180):paper);status.setText(text,dontSendNotification);status.setTooltip(text);}
     void updateVcoActivity(ModulePanel& card){
         if(card.current!="analog.vco")return;
         const auto& id=card.instance;
@@ -3317,9 +3482,16 @@ private:
         // Hardware MIDI opens only with audio: every available input, notes merged to channel 1.
         for(const auto& device:MidiInput::getAvailableDevices())deviceManager.setMidiInputDeviceEnabled(device.identifier,true);
         deviceManager.removeMidiInputDeviceCallback({},this);deviceManager.addMidiInputDeviceCallback({},this);
-        audio.setButtonText(running?"Stop audio":"Start audio");message(running?"Audio on - play the keyboard":"Could not open audio output",!running);grabKeyboardFocus();
+        lastCallbackAt=Time::getMillisecondCounterHiRes();updateTransport();
+        message(running?"Audio on - play the keyboard":"Could not open audio output",!running);grabKeyboardFocus();
     }
-    void stopAudio() {player.playing.store(false);updateTransport();deviceManager.removeMidiInputDeviceCallback({},this);sustained.clear();sustain=false;typing.release([this](int n){keys.noteOff(1,n,0);});keys.allNotesOff(1);held.clear();player.note(48,false);player.releaseAll();shutdownAudio();running=false;audio.setButtonText("Start audio");message("Audio stopped");}
+    void stopAudio() {player.playing.store(false);updateTransport();deviceManager.removeMidiInputDeviceCallback({},this);sustained.clear();sustain=false;typing.release([this](int n){keys.noteOff(1,n,0);});keys.allNotesOff(1);held.clear();player.note(48,false);player.releaseAll();shutdownAudio();running=false;updateTransport();message("Audio stopped");}
+    // Request 210: Silence is a panic. Sequencers stop and every note is released; the device stays open.
+    void silenceNotes(){
+        player.playing.store(false);player.cancelAudition();sustained.clear();sustain=false;
+        typing.release([this](int n){keys.noteOff(1,n,0);});keys.allNotesOff(1);held.clear();player.note(48,false);player.releaseAll();
+        updateTransport();message(running?"Silenced: sequencers stopped and every note released. Audio stays on.":"Silenced: sequencers stopped and every note released.");
+    }
     void updateTransport(){
         const bool active=player.playing.load();play.setButtonText(active?"Stop seq":"Play seq");
         if(editor.sequence)editor.sequence->setTransportActive(active);
@@ -3328,7 +3500,16 @@ private:
         for(auto& panel:hardware.modules)if(panel->sequence)panel->sequence->setTransportActive(active);
         for(auto& panel:hardware.modules)if(panel->performance)panel->performance->setActive(active);
         for(auto& panel:hardware.modules)if(panel->referenceSequence)panel->referenceSequence->setActive(active);
-        const double beat=player.beat.load();position.setText(String(int(beat/4)+1)+" : "+String(std::fmod(beat,4)+1,1)+(running?" / DSP "+String(int(std::lround(player.load.load()*100)))+"%":" / audio off"),dontSendNotification);
+        const double beat=std::max(0.0,player.beat.load());
+        position.setText(String(int(beat/4)+1)+"."+String(int(std::fmod(beat,4.0))+1)+"."+String(int(std::fmod(beat,1.0)*4)+1),dontSendNotification);
+        // Request 211: on only while the device delivers callbacks; stalled if they stop for half a second.
+        const double now=Time::getMillisecondCounterHiRes();const auto count=callbacks.load(std::memory_order_relaxed);
+        if(count!=lastCallbacks){lastCallbacks=count;lastCallbackAt=now;}
+        const bool flowing=running&&now-lastCallbackAt<500;
+        audio.setToggleState(running,dontSendNotification);
+        audio.setButtonText(!running?"Audio off":flowing?"Audio on":"Audio stalled");
+        audio.setColour(TextButton::textColourOnId,flowing?paper:Colour(0xffffb180));
+        dspMeter.set(flowing,player.load.load());
     }
     void handleNoteOn(MidiKeyboardState*,int,int note,float velocity) override {held.erase(std::remove(held.begin(),held.end(),note),held.end());held.push_back(note);player.note(note,true);player.noteEvent(note,velocity,true);}
     void handleNoteOff(MidiKeyboardState*,int,int note,float) override {held.erase(std::remove(held.begin(),held.end(),note),held.end());player.note(held.empty()?note:held.back(),!held.empty());player.noteEvent(note,0,false);}

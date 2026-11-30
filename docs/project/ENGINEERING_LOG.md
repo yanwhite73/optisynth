@@ -1919,3 +1919,46 @@ Delivered as 0.0.58 from the main checkout (executable SHA-256 `7d5201e1c95d…`
 - Single draws with no audible change were 16–22 per mode; none remained after the check.
 
 Delivered as 0.0.59 from the main checkout (executable SHA-256 `050b9aa65514…`) after 669 optimised modular checks and the native suite passed there. Captures: `build/reviews/clarity-0.0.59/` (roll-changes.png, add-tile.png, add-tile-modular.png).
+
+## 30 November 2026 — Header redesign (requests 210–211)
+
+Yan sent the 0.0.58 header with "this really needs a full redesign for ui/ux". The review is in `docs/ui/HEADER_REDESIGN.md`:
+- 23 equal-weight controls placed with pixel constants.
+- Silence duplicating Stop audio, and Browse duplicating the preset field.
+- Signal flow apart from the other views, and zoom moving between rows.
+- A status sentence in the widest slot.
+- "audio off" following a flag rather than the device.
+
+The rebuild lays out three rows with `juce::FlexBox` and reuses the request 184 icon look:
+- **Patch row.**
+- **Playing row:** the transport, then the audio state, a DSP meter and Silence.
+- **View toolbar,** with zoom always at its right end.
+
+Messages go to a status bar. A `getNextAudioBlock` heartbeat drives the Audio state (request 211). Silence became a note panic that leaves the device open. The new native check (`headerChecks`) asserts:
+- No overlap or clipping at 1120 × 800 and 1440 × 940 in all three views.
+- The view switch, and zoom placement.
+- The Audio states on, stalled and off.
+- Silence, the tempo field, the position format and the status bar.
+
+Captures: `build/reviews/header-210/`.
+
+**Mistake caught in review.** The DSP meter's dash was written through a Python string, so the source held the three UTF-8 bytes as separate characters, and the capture showed "â€". It was found by inspecting the capture, not by a check. **Prevention:** write C++ escapes in edit scripts as raw strings (`r"..."` or doubled backslashes), and grep sources for "â" before building.
+
+## 30 November 2026 — Rerolling routes, Vary patch and routing (requests 212–214), sample/granular research (209)
+
+**212.** "Reroll generated LFOs" changed only the speed, shape and depth of LFOs added by rolls, so there was no way to give routes new targets. `Roll::rerollRoutes` replaces the unlocked routes from roll-made LFOs with the same number of new ones. The first native check failed on the count: 35% of new routes reused the patch's own envelopes or LFOs, which made them indistinguishable from the patch's routes and impossible to reroll again. The reroll now draws only on roll-made LFOs (`movementsOnly`).
+
+**213.** Yan: "vary patch seems to nuke the mod matrix connections". The audit gained a guard that stops if a Vary patch or module-dice draw changes any cable, route or depth. Over Yan's library at his settings (117 patches, `build/scratch/wiring-213/`) and the factory defaults (`build/studies/roll-212/defaults/`), no draw did. Vary patch did roll the roll-made LFO modules, though: their depth scales every route they feed, and a lower rate can make movement seem gone. It now leaves them alone unless the routing option is on. **Uncertain:** this is the only routing effect the code and audits show. If Yan saw routes actually disappear from the Matrix window, the cause is still unfound, and a description of what he saw is needed.
+
+**214.** The option "Vary patch rerolls routes too", off by default, rerolls the roll-made routes, or adds routes from the LFO range when there are none, and also varies those LFOs.
+
+**Audit** (defaults, 42 patches, 2 draws per mode): every mode returned sounding results. Reroll routes was refused once in 69 draws, and the module dice twice (the same pair as before). Single draws with no audible change were 4–11 per mode; none remained after the check.
+
+**209.** `docs/research/modules/SAMPLE_GRANULAR_ENGINE.md` records:
+- What the current sample player, Cumulus and Mala cannot do (no file-based grains or slices, mono, linear interpolation).
+- Granulator III and Morphagene as primary references.
+- Signalsmith Stretch (MIT) and Bungee (MPL-2.0) for time and pitch, r8brain for load-time conversion, and SFZ with sfizz (archived, licence review needed).
+- A proposed sampler, slices and grains source, and open questions.
+
+Still unread: the Pigments 6 manual chapter, the full Morphagene manual and Bencina's chapter. Two web searches were refused by the search tool and are noted as gaps.
+

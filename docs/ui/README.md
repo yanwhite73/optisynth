@@ -15,6 +15,7 @@
 - [Sequencer model/source research](../research/sequencers/SEQUENCER_MODELS_RESEARCH.md):
   the musical methods that those editors must explain.
 
+- [Header redesign](HEADER_REDESIGN.md) (request 210): the patch, playing and view rows, the audio state from real callbacks, and the checks at the minimum and normal sizes.
 - [Parameter movement](PARAMETER_MOVEMENT.md) studies instant LFO assignment at a knob, existing CV patches, shared sources and the listening tasks for a first usability review.
 
 ## Collected sequencer visuals

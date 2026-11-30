@@ -8,7 +8,7 @@
 #include <random>
 
 namespace optisynth {
-enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch, cv, repair };
+enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch, cv, repair, rerollRoutes };
 
 // Requests 172, 179, 180: Optimystery-style range controls. See docs/architecture/ROLL_RANGES.md.
 enum RollFamily { kSources, kResonators, kFilters, kEnvelopes, kModulation, kEffects, kSequencers, kRollFamilies };
@@ -46,6 +46,7 @@ struct RollSettings {
     std::array<Family,kRollFamilies> families{};
     int routesMin=1, routesMax=3;        // LFOs: routes per routing roll (at least one), and LFOs in a generated patch (0..16)
     int soundShare=60;                   // % of routes on sound modules rather than effects
+    bool varyRoutes=false;               // request 214: Vary patch also rerolls the routes made by rolls
     float rateMin=.03f, rateMax=.5f;     // Hz, for new movements
     int depthMin=5, depthMax=20;         // % of the target's range
     RollSettings(){families[kSequencers].chance=0;}
@@ -69,7 +70,7 @@ struct RollSettings {
         o->setProperty("share",share);o->setProperty("shareMin",shareMin);o->setProperty("shareMax",shareMax);
         o->setProperty("modulesMin",modulesMin);o->setProperty("modulesMax",modulesMax);
         o->setProperty("modelChance",modelChance);o->setProperty("routesMin",routesMin);o->setProperty("routesMax",routesMax);
-        o->setProperty("soundShare",soundShare);o->setProperty("rateMin",rateMin);o->setProperty("rateMax",rateMax);
+        o->setProperty("soundShare",soundShare);o->setProperty("varyRoutes",varyRoutes);o->setProperty("rateMin",rateMin);o->setProperty("rateMax",rateMax);
         o->setProperty("depthMin",depthMin);o->setProperty("depthMax",depthMax);
         juce::Array<juce::var> fam;
         for(const auto& f:families){auto* e=new juce::DynamicObject;e->setProperty("included",f.included);e->setProperty("chance",f.chance);e->setProperty("warp",f.warp);fam.add(juce::var(e));}
@@ -88,7 +89,7 @@ struct RollSettings {
             r.share=v.hasProperty("share")?bool(v["share"]):true;r.shareMin=num("shareMin",s.shareMin);r.shareMax=num("shareMax",s.shareMax);
             r.modulesMin=num("modulesMin",s.modulesMin);r.modulesMax=num("modulesMax",s.modulesMax);
             r.modelChance=num("modelChance",s.modelChance);r.routesMin=num("routesMin",s.routesMin);r.routesMax=num("routesMax",s.routesMax);
-            r.soundShare=num("soundShare",s.soundShare);
+            r.soundShare=num("soundShare",s.soundShare);r.varyRoutes=v.hasProperty("varyRoutes")&&bool(v["varyRoutes"]);
             r.rateMin=v.hasProperty("rateMin")?float(double(v["rateMin"])):s.rateMin;r.rateMax=v.hasProperty("rateMax")?float(double(v["rateMax"])):s.rateMax;
             r.depthMin=num("depthMin",s.depthMin);r.depthMax=num("depthMax",s.depthMax);
             if(auto* fam=v["families"].getArray();fam&&fam->size()==kRollFamilies)
@@ -240,6 +241,7 @@ public:
         if(mode==Roll::chain) return chain(d,active,registry,s);
         if(mode==Roll::cable) return cable(d.graph,active,registry);
         if(mode==Roll::reroll) return reroll(d,s);
+        if(mode==Roll::rerollRoutes) return rerollRoutes(d,registry,s);
         if(mode==Roll::modulation) return modulation(d,active,registry,s);
         if(mode==Roll::cv) return cvCable(d,active,registry,s);
         if(mode==Roll::repair) return repairSilent(d);
@@ -252,6 +254,9 @@ public:
                 if(n.id!=focus)continue; // An explicit die targets this instance regardless of group inclusion.
             }else{
                 if(family<0 || std::find(active.begin(),active.end(),i)==active.end()) continue;
+                // Request 213: roll-made LFOs belong to the routing. Vary patch leaves them alone unless
+                // its routing option is on; their depth and rate otherwise change every route they feed.
+                if(mode==Roll::patch && !s.varyRoutes && rollMovement(n.id)) continue;
                 if(s.weight(family)==0) continue;
             }
             if(canRoll(d,n)) modules.push_back(i);
@@ -306,8 +311,18 @@ public:
             edits+=vary(d,n,depth(s,rollFamily(n.type)),s,displayed);
             if(!custom && chance(s.modelChance))models+=switchModel(d,n);
         }
-        if(!edits&&!models&&!sequences) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
+        // Request 214: with the option on, Vary patch also rerolls the routes made by rolls, or adds routes
+        // from the LFO range when there are none. Without it, routing is never touched (request 213).
+        std::string routing;
+        if(mode==Roll::patch&&s.varyRoutes){
+            const bool generated=std::any_of(d.graph.modulations.begin(),d.graph.modulations.end(),[&](const Modulation& m){
+                return rollMovement(m.source.node)&&!locked(d,m.source.node)&&!locked(d,m.destination.node,m.destination.port);});
+            try{routing=generated?rerollRoutes(d,registry,s):modulation(d,compileGraph(d.graph,registry).nodes,registry,s,true);}
+            catch(const std::invalid_argument&){}
+        }
+        if(!edits&&!models&&!sequences&&routing.empty()) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
         std::string out="Varied "+std::to_string(edits)+" controls across "+std::to_string(modules.size())+" module(s)";
+        if(!routing.empty())out+="; "+routing;
         if(models)out+=", switched "+std::to_string(models)+" model or mode setting(s)";
         if(sequences)out+=", re-rolled "+std::to_string(sequences)+" sequence(s)";
         return out;
@@ -643,7 +658,8 @@ private:
     float logRate(const RollSettings& s){return std::exp(real(std::log(s.rateMin),std::log(s.rateMax)));}
     int shape(){const int r=integer(1,10);return r<=4?0:r<=7?1:r<=9?2:3;}   // mostly sine and triangle, some ramp, a little pulse
 
-    std::string modulation(RackDocument& d,const std::vector<int>& order,const Registry& registry,const RollSettings& s){
+    // movementsOnly (request 212): sources are roll-made LFOs only, so the routes stay rerollable.
+    std::string modulation(RackDocument& d,const std::vector<int>& order,const Registry& registry,const RollSettings& s,bool movementsOnly=false){
         auto& g=d.graph;
         struct Target { Endpoint destination; int position; };
         std::vector<Target> sound,effects;
@@ -669,6 +685,7 @@ private:
                 const auto& n=g.nodes[size_t(order[size_t(k)])];
                 const bool sequencer=n.type.rfind("seq.",0)==0;
                 if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
+                if(movementsOnly&&!rollMovement(n.id))continue;
                 if(voice.count(n.id)&&!voice.count(target.destination.node))continue;   // a voice cannot reach past the mixer
                 for(const auto& out:definition(registry,n.type).outputs){
                     if(out.type!=SignalType::Control)continue;
@@ -780,6 +797,24 @@ private:
         if(!lfos&&!routes)throw std::invalid_argument("No movements from earlier rolls to reroll");
         return "Rerolled "+std::to_string(lfos)+" movement(s) and "+std::to_string(routes)+" route depth(s)";
     }
+    // Request 212: replace the routes earlier rolls added with the same number of new routes. Routes onto
+    // locked controls, CV cables and the patch's own movements stay. LFOs left without a route or cable go.
+    std::string rerollRoutes(RackDocument& d,const Registry& registry,const RollSettings& s){
+        auto& mods=d.graph.modulations;
+        const auto before=mods.size();
+        mods.erase(std::remove_if(mods.begin(),mods.end(),[&](const Modulation& m){
+            return rollMovement(m.source.node)&&!locked(d,m.source.node)&&!locked(d,m.destination.node,m.destination.port);}),mods.end());
+        const int count=int(before-mods.size());
+        if(!count)throw std::invalid_argument("No routes from earlier rolls to reroll");
+        auto used=[&](const std::string& id){
+            return std::any_of(mods.begin(),mods.end(),[&](const Modulation& m){return m.source.node==id;})
+                ||std::any_of(d.graph.connections.begin(),d.graph.connections.end(),[&](const Connection& c){return c.source.node==id||c.destination.node==id;});};
+        d.graph.nodes.erase(std::remove_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){
+            return rollMovement(n.id)&&n.type=="mod.lfo"&&!locked(d,n.id)&&!used(n.id);}),d.graph.nodes.end());
+        auto lfo=s;lfo.routesMin=lfo.routesMax=std::clamp(count,1,16);
+        const auto added=modulation(d,compileGraph(d.graph,registry).nodes,registry,lfo,true);
+        return "Rerolled "+std::to_string(count)+(count==1?" route: ":" routes: ")+added;
+    }
     std::string cable(GraphSpec& g,const std::vector<int>& active,const Registry& registry){
         std::vector<Connection> options;
         const auto voice=voiceNodes(g,registry);
@@ -866,8 +901,8 @@ struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastRea
 inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry,const std::vector<std::string>& displayed={}){
     RollOutcome out;
     // Request 203: targeted edits must also be heard. Movements and cables are judged over 6 s.
-    const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv;
-    const double seconds=mode==Roll::modulation||mode==Roll::cv?6.0:3.0;
+    const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes;
+    const double seconds=mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes?6.0:3.0;
     const auto beforeTake=rollRender(d,seconds);
     const auto& before=beforeTake.loudness;
     std::optional<double> noise;

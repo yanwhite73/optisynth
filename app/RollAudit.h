@@ -106,24 +106,37 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
             }
             return it->second;
         };
-        for(auto mode:{Roll::module,Roll::patch,Roll::chain,Roll::modulation,Roll::cv}){   // Vary patch covers the old selection roll (request 205)
-            const std::string modeName=mode==Roll::module?"module":mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":mode==Roll::cv?"cv cable":"modulation";
-            const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv;
-            const int seconds=mode==Roll::modulation||mode==Roll::cv?6:3;
+        for(auto mode:{Roll::module,Roll::patch,Roll::chain,Roll::modulation,Roll::cv,Roll::rerollRoutes}){   // Vary patch covers the old selection roll (request 205)
+            const std::string modeName=mode==Roll::module?"module":mode==Roll::patch?"patch":mode==Roll::subset?"selection":mode==Roll::chain?"chain":mode==Roll::cv?"cv cable":
+                mode==Roll::rerollRoutes?"reroll routes":"modulation";
+            const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes;
+            const int seconds=mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes?6:3;
             for(int seed=1;seed<=rolls;++seed){
                 if(mode==Roll::module && targets.empty())continue;
                 const auto focus=mode==Roll::module?targets[size_t(seed-1)%targets.size()]:std::string{};
                 auto baseline=doc;
                 if(localDice && mode==Roll::module)baseline.diceRanges[focus]=*localDice;
+                // Request 212: reroll routes starts from the patch with routes added by an earlier roll.
+                if(mode==Roll::rerollRoutes){PatchVariation pre(uint32_t(seed*6151+3));try{pre.apply(baseline,Roll::modulation,"",s,registry);}catch(...){continue;}}
                 auto next=baseline;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));
                 try{g.apply(next,mode,focus,s,registry);}catch(...){continue;}
+                // Request 213: control rolls never change cables or movements.
+                auto wiring=[mode](const RackDocument& x){std::string w;
+                    if(mode==Roll::patch)for(const auto& n:x.graph.nodes)if(PatchVariation::rollMovement(n.id))for(const auto& p:n.parameters)w+=n.id+"."+p.first+"="+std::to_string(p.second)+";";
+                    for(const auto& c:x.graph.connections)w+=c.source.node+"."+c.source.port+">"+c.destination.node+"."+c.destination.port+";";
+                    for(const auto& m:x.graph.modulations)w+=m.source.node+"."+m.source.port+"~"+m.destination.node+"."+m.destination.port+"="+std::to_string(m.amount)+";";
+                    return w;};
+                if((mode==Roll::module||mode==Roll::patch)&&wiring(next)!=wiring(baseline))
+                    throw std::runtime_error("A "+modeName+" roll changed the cables or movements of "+name);
                 auto& t=tally[modeName];++t.draws;
                 RollLoudness actual,legacy;
                 try{actual=rollListen(next);legacy=legacyProbe(next);}catch(...){actual={0,0,false};legacy={0,0,false};}
                 const bool legacyOk=legacyAccepts(legacyBefore,legacy);
                 if(targeted){
                     try{
-                        const auto& ref=takeFor(seconds);
+                        std::pair<std::vector<float>,double> own;
+                        if(mode==Roll::rerollRoutes){auto a=rollRender(baseline,seconds),b=rollRender(baseline,seconds);own={a.samples,rollDifference(a.samples,b.samples)};}
+                        const auto& ref=mode==Roll::rerollRoutes?own:takeFor(seconds);
                         if(ref.second<-15){
                             ++t.rawJudged;
                             if(rollDifference(ref.first,rollRender(next,seconds).samples)<std::max(ref.second+6,-36.0))++t.rawInaudible;

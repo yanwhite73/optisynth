@@ -44,7 +44,7 @@ public:
         for(const auto& m:before.graph.modulations)
             if(std::none_of(after.graph.modulations.begin(),after.graph.modulations.end(),[&](const Modulation& a){return sameRoute(a,m);})){
                 add(m.source,m.destination,true,SignalType::Control,State::removed,m.amount,before);++removed;}
-        int controlCount=0;
+        int controlCount=0,changedModules=0,newModules=0;
         for(const auto& n:after.graph.nodes){
             const auto old=std::find_if(before.graph.nodes.begin(),before.graph.nodes.end(),[&](const NodeSpec& b){return b.id==n.id;});
             juce::StringArray names;
@@ -52,11 +52,11 @@ public:
                 auto value=[&](const NodeSpec& x){for(const auto& e:x.parameters)if(e.first==p.id)return e.second;return p.initial;};
                 if(old==before.graph.nodes.end()||value(*old)!=value(n))names.add(p.label);
             }
-            if(old==before.graph.nodes.end()){controls.add(juce::String(n.id)+": new "+juce::String(panel(n.type).name));continue;}
-            if(!names.isEmpty()){controlCount+=names.size();controls.add(juce::String(n.id)+": "+names.joinIntoString(", "));}
+            if(old==before.graph.nodes.end()){++newModules;controls.add(juce::String(n.id)+": new "+juce::String(panel(n.type).name));continue;}
+            if(!names.isEmpty()){controlCount+=names.size();++changedModules;controls.add(juce::String(n.id)+": "+names.joinIntoString(", "));}
         }
-        summary=juce::String(controlCount)+" control"+(controlCount==1?"":"s")+" on "+juce::String(controls.size())+" module"+(controls.size()==1?"":"s")
-               +"   |   "+juce::String(added)+" new, "+juce::String(changed)+" deeper or shallower, "+juce::String(removed)+" removed";
+        summary=juce::String(controlCount)+" control"+(controlCount==1?"":"s")+" on "+juce::String(changedModules)+" module"+(changedModules==1?"":"s")
+               +(newModules?", "+juce::String(newModules)+" new module"+(newModules==1?"":"s"):juce::String())+"   |   "+juce::String(added)+" new, "+juce::String(changed)+" deeper or shallower, "+juce::String(removed)+" removed";
         setSize(getWidth(),preferredHeight());repaint();
     }
     int preferredHeight() const {return 40+(links.empty()?0:top()+int(sources.size())*cell+8)+int(controls.size())*16;}

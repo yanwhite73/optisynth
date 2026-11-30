@@ -36,7 +36,12 @@ public:
                    std::function<void(const std::string&,juce::Component*)> locks, std::function<void(const std::string&,juce::Component*)> diceSettings,
                    std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),editDice(std::move(diceSettings)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
         using optisynth::Roll;
-        for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&chain,&wire,&route,&reroll,
+        // Request 214: Vary patch can also reroll the routing.
+        varyRoutes.setButtonText("Vary patch rerolls routes too");varyRoutes.setToggleState(settings.varyRoutes,juce::dontSendNotification);
+        varyRoutes.setTooltip("When on, Vary patch also gives the routes made by rolls new targets, or adds routes from the LFO range if there are none. Off: Vary patch changes controls only.");
+        varyRoutes.setColour(juce::ToggleButton::textColourId,optiui::theme::text);varyRoutes.setColour(juce::ToggleButton::tickColourId,optiui::theme::accent);
+        varyRoutes.onClick=[this]{settings.varyRoutes=varyRoutes.getToggleState();changed();};
+        for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&chain,&wire,&route,&rerollRoutes,&reroll,&varyRoutes,
                 &perFamily,&feedback,&depthTitle,&countTitle,&familyTitle,&movementTitle,&chanceTitle,&wiringTitle,&chainHint,&wireHint,
                 &cv,&repair,&cvHint,&repairHint})addAndMakeVisible(c);
         moduleList.setScrollBarsShown(true,false);
@@ -81,7 +86,7 @@ public:
                             [](int i){return i==optisynth::RollSettings::kAllModules?juce::String("All"):juce::String(i);},settings.modulesMin,settings.modulesMax,
                             [this](int a,int b){settings.modulesMin=std::min(a,8);settings.modulesMax=b;});}
         {std::vector<int> v;for(int i=0;i<=16;++i)v.push_back(i);
-         routesMin=counter("LFOs","LFO movements in a generated patch, and routes added by Add modulation routes (at least one)",v,
+         routesMin=counter("LFOs","LFO movements in a generated patch, and routes added by Add routes (at least one)",v,
                            [](int i){return juce::String(i);},settings.routesMin,std::max(1,settings.routesMax),
                            [this](int a,int b){settings.routesMin=a;settings.routesMax=std::max(1,b);});}
         for(int f=0;f<optisynth::kRollFamilies;++f){
@@ -117,7 +122,7 @@ public:
             b.onClick=[this,run,mode]{feedback.setText(run(mode,{}),juce::dontSendNotification);};
         };
         bind(generate,Roll::newPatch);bind(all,Roll::patch);bind(route,Roll::modulation);
-        bind(wire,Roll::cable);bind(chain,Roll::chain);bind(reroll,Roll::reroll);bind(cv,Roll::cv);bind(repair,Roll::repair);
+        bind(wire,Roll::cable);bind(chain,Roll::chain);bind(reroll,Roll::reroll);bind(rerollRoutes,Roll::rerollRoutes);bind(cv,Roll::cv);bind(repair,Roll::repair);
         cv.setTooltip("Patch a random CV cable into a free control socket and set its amount");
         repair.setTooltip("Retarget silent movements from idle amount knobs to the knobs themselves");
         all.setTooltip("Roll Modules min to max of the included modules, chosen by family Chance (All: every included module)");
@@ -173,7 +178,10 @@ public:
             return optisynth::PatchVariation::rollMovement(m.source.node) && !optisynth::PatchVariation::locked(doc,m.destination.node,m.destination.port);
         });
         reroll.setEnabled(hasGeneratedLfo || hasGeneratedRoute);
-        reroll.setTooltip(reroll.isEnabled()?"Change the speed, shape and depth of LFOs added by rolls.":"This patch has no generated movements available to reroll.");
+        reroll.setTooltip(reroll.isEnabled()?"Keep the targets; change the speed, shape and depth of the LFOs added by rolls.":"This patch has no generated movements available to reroll.");
+        // Request 212: new targets for the routes rolls added.
+        rerollRoutes.setEnabled(hasGeneratedRoute);
+        rerollRoutes.setTooltip(hasGeneratedRoute?"Replace the routes added by rolls with the same number of new targets. Locked controls and CV cables stay.":"This patch has no routes from earlier rolls to reroll.");
     }
     void paint(juce::Graphics& g) override {
         g.fillAll(optiui::theme::surface);
@@ -225,7 +233,7 @@ public:
                 const int width=(w-18)/4;
                 box(families[size_t(i)].include,x+(i%4)*(width+6),132+(i/4)*34,width,29);
             }
-            box(countTitle,x,214,w,23);
+            box(countTitle,x,214,half,23);box(varyRoutes,x+half+12,213,half,24);
             placeCounter(modulesMin,x,241);placeCounter(controlsMin,x+half+12,241);
             place(amount,x,277,half);place(model,x+half+12,277,half);
         }else{
@@ -240,7 +248,7 @@ public:
         place(rateMin,x,347,half);place(rateMax,x+half+12,347,half);
         place(depthMin,x,375,half);place(depthMax,x+half+12,375,half);
         placeCounter(routesMin,x,405);place(share,x+half+12,405,half);
-        box(route,x,441,half,29);box(reroll,x+half+12,441,half,29);
+        {const int third=(w-24)/3;box(route,x,441,third,29);box(rerollRoutes,x+third+12,441,third,29);box(reroll,x+2*third+24,441,w-2*third-24,29);}
     }
 private:
     struct Row { juce::Label label; juce::Slider slider; };
@@ -263,11 +271,11 @@ private:
     std::vector<std::unique_ptr<ModuleRow>> moduleRows;
     juce::TextButton generate{"Generate new patch"},overview{"Patch"},advanced{"Family weights"},toolsTab{"Module & wiring"};
     juce::TextButton restore{"Undo last roll"},all{"Vary patch"},
-        chain{"Insert processors"},wire{"Connect a free input"},route{"Add modulation routes"},reroll{"Reroll generated LFOs"},
+        chain{"Insert processors"},wire{"Connect a free input"},route{"Add routes"},rerollRoutes{"Reroll routes"},reroll{"Reroll rates & depths"},
         cv{"Patch a CV cable"},repair{"Fix silent movements"};
     juce::ToggleButton perFamily;
     juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint,cvHint,repairHint;
-    RollChanges changes;juce::Viewport changesView;
+    RollChanges changes;juce::Viewport changesView;juce::ToggleButton varyRoutes;
 
 
 

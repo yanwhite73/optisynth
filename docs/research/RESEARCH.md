@@ -214,3 +214,8 @@ first-party; incomplete firmware documentation prevented upstream code adoption.
 [Space device programme](modules/SPACE_DEVICES.md) tracks Mutable, 4ms and Make Noise coverage, the Prism tank source adaptation and flagship listening tests.
 
 The [organic percussion study](modules/ORGANIC_PERCUSSION.md) covers bubble synthesis, Compose groove measurements, six local percussion sources and sample rights for recordings and playable instruments.
+
+## Advanced sample and granular engine (request 209)
+
+[SAMPLE_GRANULAR_ENGINE.md](modules/SAMPLE_GRANULAR_ENGINE.md) covers what the sample player, Cumulus and Mala can and cannot do. It also covers Granulator III and Morphagene as references, time and pitch libraries (Signalsmith Stretch, MIT; Bungee, MPL-2.0), interpolation, and SFZ with sfizz (BSD-2-Clause, archived). It proposes a sampler, slices and grains source and lists open questions for Yan. The Pigments sample-engine chapter is still to read.
+
