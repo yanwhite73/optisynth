@@ -1854,3 +1854,13 @@ would be good to also have a mod matrix view for showing the cable connections a
 ```
 
 Sent during request 203. Queued after the CV-cable release (0.0.57).
+
+## 205 — Randomise: what Sound share means, a repeated button, proportional controls, a change list, LFO range
+
+```text
+what is sound share?
+why is roll 5-8 random modules there? isnt it repeating functionality?
+every time 34 params are rolled. shouldnt there be a proportion of params level as well as amount %?
+a list of what connections were changed/made would be good, like a mini matrix showing only active connections per roll
+I think lfo could be a separate range to modules
+```
