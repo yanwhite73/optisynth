@@ -637,6 +637,17 @@ public:
     void rollRangeChecks(const File& directory){
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
         auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
+        {
+            RollTake bass,brighter,louder;
+            for(int i=0;i<48000;++i){
+                const float low=std::sin(i*(2.f*juce::MathConstants<float>::pi*100.f/48000.f));
+                const float high=std::sin(i*(2.f*juce::MathConstants<float>::pi*3200.f/48000.f));
+                for(int ch=0;ch<2;++ch){bass.samples.push_back(low);louder.samples.push_back(2*low);brighter.samples.push_back(high);}
+            }
+            const auto ref=rollProfile(bass);
+            require(rollProfileDistance(ref,rollProfile(louder))<1e-6,"Turning up the same sound cannot satisfy Vary");
+            require(rollProfileDistance(ref,rollProfile(brighter))>.3,"Equal-level tone changes register in Vary");
+        }
         auto node=[](const RackDocument& d,const std::string& id)->const NodeSpec&{
             auto it=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id;});
             if(it==d.graph.nodes.end())throw std::runtime_error("Missing node "+id);return *it;};
@@ -1037,8 +1048,9 @@ public:
             RollSettings fixed;fixed.modulesMin=fixed.modulesMax=2;fixed.routesMin=fixed.routesMax=1;
             for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::modulation,Roll::chain}){
                 const auto count=document.graph.nodes.size();
-                rollPatch(mode,"aether",fixed);
-                require(rollUndo.has_value(),"Variation accepted");
+                variation=PatchVariation(uint32_t(216+int(mode)));
+                const auto result=rollPatch(mode,"aether",fixed);
+                if(!rollUndo)throw std::runtime_error("Aether variation mode "+std::to_string(int(mode))+": "+result.toStdString());
                 require(handles.at("sequence")==sequenceHandle,"Variation retained the playing sequencer");
                 require(JSON::toString(rackJSON(document),true)!=original,"Roll changed saved sound");
                 require(readRack(rackJSON(document)).graph.nodes.size()==document.graph.nodes.size(),"Variation recalls as a patch");
@@ -2644,7 +2656,9 @@ private:
                 outcome.doc=std::move(fresh.doc);
             }else outcome=rollChecked(variation,document,mode,id,settings,registry,displayed);
             if(!outcome.doc){
-                const String refusal=String("Ten draws failed the level check (")+outcome.lastReason+"). Nothing changed: lower Amount or Warp.";
+                const String refusal=outcome.lastReason=="variation within the original patch's take-to-take range"
+                    ?String("Kept current patch. Try a wider Amount or include another sound module.")
+                    :String("Kept current patch: ")+outcome.lastReason+".";
                 message(refusal,true);return refusal;
             }
             std::string result=outcome.result;
@@ -2663,6 +2677,8 @@ private:
                 }
             }
             if(outcome.judged)result+=(String(", level ")+(outcome.verdict.change>=0?"+":"")+String(outcome.verdict.change,1)+" dB").toStdString();
+            if(outcome.uncertainPatch)result+=", within normal take-to-take variation";
+            else if(outcome.subtlePatch)result+=", strongest measured within your ranges";
             if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
             auto accepted=std::move(outcome.doc);
             auto next=std::move(*accepted);

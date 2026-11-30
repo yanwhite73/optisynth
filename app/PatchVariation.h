@@ -136,6 +136,52 @@ inline double rollDifference(const std::vector<float>& a,const std::vector<float
     for(size_t i=0;i<n;++i){const double x=a[i]-b[i];diff+=x*x;ref+=double(a[i])*a[i];}
     return 10*std::log10((diff+1e-20)/(ref+1e-20));
 }
+// Whole-patch comparison on the message thread. Keep stereo and onset/decay
+// information, but normalise total energy so turning up a layer alone cannot win.
+using RollProfile=std::vector<double>;
+inline RollProfile rollProfile(const RollTake& take){
+    constexpr int window=4800; // 100 ms at the rack's internal 48 kHz
+    const std::array<double,4> frequencies{160.,640.,2560.,8000.};
+    std::array<double,4> coefficients{};
+    for(size_t b=0;b<frequencies.size();++b)
+        coefficients[b]=1.-std::exp(-2.*juce::MathConstants<double>::pi*frequencies[b]/48000.);
+    std::array<std::array<double,4>,2> state{};
+    const size_t frames=take.samples.size()/2;
+    RollProfile energy(((frames+window-1)/window)*10);
+    double total=0;
+    for(size_t i=0;i<frames;++i){
+        for(size_t ch=0;ch<2;++ch){
+            const double x=take.samples[i*2+ch];
+            auto* bands=energy.data()+(i/window)*10+ch*5;
+            double previous=0;
+            for(size_t b=0;b<coefficients.size();++b){
+                auto& low=state[ch][b];
+                low+=coefficients[b]*(x-low);
+                const double band=low-previous;
+                bands[b]+=band*band;
+                previous=low;
+            }
+            bands[4]+=(x-previous)*(x-previous);
+        }
+    }
+    for(double e:energy)total+=e;
+    if(total>0)for(auto& e:energy)e=std::sqrt(e/total);
+    return energy;
+}
+inline double rollProfileDistance(const RollProfile& a,const RollProfile& b){
+    if(a.size()!=b.size())throw std::invalid_argument("Mismatched roll takes");
+    double sum=0;
+    for(size_t i=0;i<a.size();++i){const double d=a[i]-b[i];sum+=d*d;}
+    return std::sqrt(.5*sum);
+}
+// A different note pattern can move attacks without changing the underlying voice.
+// Pool band energy across time as a second comparison for layered sounds.
+inline RollProfile rollBandBalance(const RollProfile& profile){
+    RollProfile bands(10,0.);
+    for(size_t i=0;i<profile.size();++i)bands[i%bands.size()]+=profile[i]*profile[i];
+    for(auto& band:bands)band=std::sqrt(band);
+    return bands;
+}
 // Refuse a roll that leaves the patch more than 20 dB quieter or below -54 dBFS, clipping, or over 12 dB louder.
 struct RollVerdict { bool accepted=false; double change=0; std::string reason; };
 inline RollVerdict rollVerdict(const RollLoudness& before,const RollLoudness& after){
@@ -256,7 +302,7 @@ public:
                 if(family<0 || std::find(active.begin(),active.end(),i)==active.end()) continue;
                 // Request 213: roll-made LFOs belong to the routing. Vary patch leaves them alone unless
                 // its routing option is on; their depth and rate otherwise change every route they feed.
-                if(mode==Roll::patch && !s.varyRoutes && rollMovement(n.id)) continue;
+                if(mode==Roll::patch && rollMovement(n.id))continue; // Routing rolls replace these LFOs separately.
                 if(s.weight(family)==0) continue;
             }
             if(canRoll(d,n)) modules.push_back(i);
@@ -308,7 +354,9 @@ public:
                 if(n.parameters!=before||n.performance!=data)++sequences;
                 continue;
             }
-            edits+=vary(d,n,depth(s,rollFamily(n.type)),s,displayed);
+            const int family=rollFamily(n.type);
+            const bool shapeSound=mode==Roll::patch && (family==kSources || family==kResonators || family==kFilters || family==kEffects);
+            edits+=vary(d,n,depth(s,family),s,displayed,shapeSound);
             if(!custom && chance(s.modelChance))models+=switchModel(d,n);
         }
         // Request 214: with the option on, Vary patch also rerolls the routes made by rolls, or adds routes
@@ -567,7 +615,7 @@ private:
     }
 
     // Each chosen control lands uniformly inside +-spread of its range around the saved value.
-    int vary(const RackDocument& d,NodeSpec& n,float spread,const RollSettings& s,const std::vector<std::string>& displayed={}){
+    int vary(const RackDocument& d,NodeSpec& n,float spread,const RollSettings& s,const std::vector<std::string>& displayed={},bool shapeSound=false){
         if(spread<=0)return 0;
         auto targets=controls(d,n);
         if(targets.empty())return 0;
@@ -589,7 +637,16 @@ private:
             float hi=std::min(1.f,n0+spread);const float lo=std::max(0.f,n0-spread);
             if(capped(p->id))hi=std::max(lo,std::min(hi,std::max(kCap,n0)));
             float v=old;
-            for(int attempt=0;attempt<6&&v==old;++attempt)v=denormalise(*p,real(lo,hi));
+            for(int attempt=0;attempt<6&&v==old;++attempt){
+                float lower=lo,upper=hi;
+                if(shapeSound && edits==0){
+                    // Give the first timbre control a deliberate move inside its allowed interval.
+                    const float gap=.5f*std::min(spread,std::max(n0-lo,hi-n0));
+                    if(n0-lo>=gap && (hi-n0<gap || chance(50)))upper=n0-gap;
+                    else lower=n0+gap;
+                }
+                v=denormalise(*p,real(lower,upper));
+            }
             if(v==old)continue;
             store(n,*p,v);++edits;
         }
@@ -897,7 +954,7 @@ private:
 
 // Up to ten draws until one passes the level check. After five refusals each further draw eases
 // Amount (and every Warp) by a quarter, so a bold setting still ends with a sounding patch.
-struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastReason; RollVerdict verdict; bool judged=false; int draws=0,eased=-1; double moved=0; bool audibilityJudged=false; };
+struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastReason; RollVerdict verdict; bool judged=false; int draws=0,eased=-1; double moved=0; bool audibilityJudged=false; bool subtlePatch=false,uncertainPatch=false; };
 inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry,const std::vector<std::string>& displayed={}){
     RollOutcome out;
     // Request 203: targeted edits must also be heard. Movements and cables are judged over 6 s.
@@ -906,10 +963,26 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
     const auto beforeTake=rollRender(d,seconds);
     const auto& before=beforeTake.loudness;
     std::optional<double> noise;
+    bool layered=false;
+    if(mode==Roll::patch){
+        const auto active=compileGraph(d.graph,registry).nodes;
+        int voicesAndProcessors=0;
+        for(int i:active){
+            const auto& n=d.graph.nodes[size_t(i)];
+            const int f=rollFamily(n.type);
+            if(!n.bypassed && (f==kSources || f==kResonators || f==kFilters || f==kEffects))++voicesAndProcessors;
+        }
+        layered=voicesAndProcessors>=4;
+    }
+    RollProfile reference,repeat,referenceBands,repeatBands;
+    double naturalVariation=0,bestImpact=0;
+    int safePatchDraws=0,unsafePatchDraws=0;
+    RollOutcome best;
+
     out.judged=before.finite&&before.rms>1e-4;   // a patch silent before the roll cannot be judged
     std::optional<RollLoudness> repeatBefore;
     for(int draw=0;draw<10;++draw){
-        if(draw>=5 && !(mode==Roll::module && d.diceRanges.count(focus))){
+        if((mode==Roll::patch?unsafePatchDraws:draw)>=5 && !(mode==Roll::module && d.diceRanges.count(focus))){
             s.amount=std::max(1,s.amount*3/4);for(auto& f:s.families)f.warp=std::max(1,f.warp*3/4);
             out.eased=s.perFamily?-1:s.amount;
         }
@@ -943,9 +1016,55 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
             out.audibilityJudged=*noise<-15;
             if(out.audibilityJudged&&out.moved<std::max(*noise+6,-36.0)){out.verdict.accepted=false;out.verdict.reason="no audible change";}
         }
+        if(mode==Roll::patch && out.verdict.accepted){
+            if(reference.empty()){
+                reference=rollProfile(beforeTake);
+                repeat=rollProfile(rollRender(d,seconds));
+                naturalVariation=rollProfileDistance(reference,repeat);
+                if(layered){
+                    referenceBands=rollBandBalance(reference);
+                    repeatBands=rollBandBalance(repeat);
+                    naturalVariation=.45*naturalVariation+.55*rollProfileDistance(referenceBands,repeatBands);
+                }
+            }
+            const auto profile=rollProfile(afterTake);
+            const double measured=std::min(rollProfileDistance(reference,profile),rollProfileDistance(repeat,profile));
+            double impact=measured;
+            if(layered){
+                const auto bands=rollBandBalance(profile);
+                impact=.45*measured+.55*std::min(rollProfileDistance(bands,referenceBands),rollProfileDistance(bands,repeatBands));
+            }
+            impact-=naturalVariation;
+            // Use the depth of the families actually edited, including any safety easing.
+            int amount=s.amount;
+            if(s.perFamily){
+                amount=0;
+                for(const auto& edited:next.graph.nodes){
+                    const int family=rollFamily(edited.type);
+                    if(family<0)continue;
+                    const auto original=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const auto& n){return n.id==edited.id;});
+                    if(original==d.graph.nodes.end() || original->parameters!=edited.parameters || original->performance!=edited.performance)
+                        amount=std::max(amount,s.families[size_t(family)].warp);
+                }
+            }
+            const double target=layered?.53*std::sqrt(std::max(1,amount)/100.):.003*std::max(1,amount);
+            if(impact>=target){out.doc=std::move(next);return out;}
+            // Three level-safe candidates bound interactive cost. Preserve a smaller measurable
+            // change when locks or narrow ranges restrict what the player asked us to vary.
+            const double difference=impact+naturalVariation;
+            if(difference>std::max(1e-6,bestImpact) && (impact>1e-6 || naturalVariation>=.04)){
+                bestImpact=difference;best=out;best.doc=std::move(next);best.subtlePatch=true;
+                best.uncertainPatch=impact<=0;
+            }
+            out.lastReason="variation within the original patch's take-to-take range";
+            if(++safePatchDraws==3)break;
+            continue;
+        }
+        if(mode==Roll::patch)++unsafePatchDraws;
         if(out.verdict.accepted){out.doc=std::move(next);return out;}
         out.lastReason=out.verdict.reason;
     }
+    if(best.doc){best.draws=out.draws;return best;}
     return out;
 }
 // New patch: up to twelve candidates until one sounds (above -45 dBFS, finite, not clipping); then the

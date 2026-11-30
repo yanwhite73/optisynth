@@ -1955,3 +1955,9 @@ multi-sample instruments is more likely to be covered by optistate, so everythin
 ```
 
 About 0.0.60. The first line reopens request 213: the change in 0.0.60 (roll-made LFOs left alone) did not fix what Yan sees. The second answers research question 2 from request 209: multi-sample, zone-mapped instruments belong to Optistate. The Optisynth engine should cover the rest: sampler, slices, grains and live capture.
+
+## 216 — Sonic impact of Vary on deeper patches
+
+```text
+on deeper patches the vary seems to make very little sonic impact
+```

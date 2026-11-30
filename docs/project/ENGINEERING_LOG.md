@@ -1978,3 +1978,26 @@ This time I compared each view that shows routing. The Last roll mini matrix, ad
 
 Delivered as 0.0.61 from the main checkout (executable SHA-256 `74e4ec8398aa…`) after 669 optimised modular checks and the native suite passed there. Captures: `build/reviews/matrix-0.0.61/`.
 
+
+## 30 November 2026 — Vary patch on layered sounds (request 216)
+
+In 0.0.61 the targeted module die compared before-and-after waveforms. Whole-patch Vary only applied the level check. A safe draw could make little difference to the mix. Another concrete issue affected the saved Desert pads. Each had 32 output-reachable modules, including 13 roll-generated LFOs. With route rerolling enabled, those LFOs could absorb parameter edits just before their routes and unused sources were replaced.
+
+Whole-patch Vary now measures normalised stereo time/band energy against two performances of the original. For patches containing at least four active sources, resonators, filters or effects, pooled band balance accounts for 55% of the comparison, and the time-varying profile for 45%. The natural variation between the two reference takes is subtracted. The three-second internal probe is a practical limit, particularly for slow attacks and delay tails. Direct dice and sequencer rolls retain their existing behaviour. See the [roll ranges contract](../architecture/ROLL_RANGES.md).
+
+Replayed the checked Vary path from commit `80d26ab` and the revised implementation with copies of four saved patches and the saved 23% Amount, 10–30% control share, 8–All modules, 27% model chance and route rerolling on. Eight seeds per patch were the same in both versions. Independent eight-second renders measured stereo band and envelope distance after removing overall gain. The median rose on each patch.
+
+| Saved patch | 0.0.61 | 0.0.62 |
+| --- | ---: | ---: |
+| Analog desert pad | 0.297 | 0.323 |
+| Analog desert pad 1 | 0.169 | 0.196 |
+| Analog heaven pad | 0.266 | 0.278 |
+| Analog pad space | 0.327 | 0.354 |
+
+These scores measure audio differences, not listener preference. The first attempt used a low target and improved only one of the four medians. Adding pooled band balance and a stronger layered-patch target brought all four up. Keep a same-seed comparison against the previous release and an independent longer render for changes to Vary. The audit now accepts `impact=1` and an optional saved RollSettings JSON via `profile=<path>`. It records raw and accepted distances, refusal reasons, actual edited controls and counts. The 32 paired replays and profiles are under `build/studies/vary-impact-216/`; the three WAVs for the first seed use the app’s default stereo master compressor/limiter and are under `build/auditions/Vary - Analog desert pad/`.
+
+All three audition WAVs are eight seconds of 48 kHz, 24-bit stereo, with peaks at the app’s −1 dBFS ceiling. Measured on those files after the compressor/limiter, the distance from the original was 0.143 for the old roll and 0.268 for the new one. Both files use seed 1.
+
+The initial native smoke check assumed every Aether draw would succeed and used a random seed, so a refusal only reported “Variation accepted”. It now exercises fixed seeds and includes the mode and refusal reason if a roll fails. For inherently variable patches, a level-safe draw can still be used when the reference performances differ substantially; the UI explicitly reports that the difference fell within normal take-to-take variation.
+
+Installed 0.0.62 at the canonical Release path and verified the candidate and installed executable share SHA-256 `0a56f0bec42f2f61e69af053fba40f1fa760fdfddb666b747614f6192c628227`. Native UI and CoreAudio checks passed, as did 669 optimised modular checks and 655 sanitizer checks. The final four profiles covered 496 Vary requests across 62 factory and library patches. All 472 eligible requests applied a variation. The other 24 had no eligible controls with the sequencer family excluded. Receipts are in `build/studies/vary-impact-216/final/` and `build/reviews/vary-impact-0.0.62/`.

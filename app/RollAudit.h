@@ -54,14 +54,68 @@ inline RollLoudness auditOutput(const RackDocument& doc,bool audition){
     l.rms=std::sqrt(sum/(2*441*300));l.finite=std::isfinite(l.rms);
     return l;
 }
+// Compare the first raw Vary draw with the checked result from the same seed.
+inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings& settings,int rolls,
+                                    std::vector<std::pair<std::string,RackDocument>>& patches){
+    juce::String csv="patch,nodes,seed,raw_level_safe,raw_distance,accepted,checked_distance,repeat_distance,draws,subtle,first_edits,checked_edits\n";
+    const auto registry=moduleRegistry();
+    auto edits=[](const RackDocument& original,const RackDocument& candidate){
+        juce::StringArray changed;
+        for(const auto& n:candidate.graph.nodes){
+            auto old=std::find_if(original.graph.nodes.begin(),original.graph.nodes.end(),[&](const auto& x){return x.id==n.id;});
+            if(old==original.graph.nodes.end()){changed.add(n.id+" added");continue;}
+            for(const auto& p:panel(n.type).parameters){
+                if(nodeParameter(original.graph,n.id,p.id,p.initial)!=nodeParameter(candidate.graph,n.id,p.id,p.initial))
+                    changed.add(n.id+"."+p.id);
+            }
+            if(n.performance!=old->performance)changed.add(n.id+" score");
+        }
+        return changed.joinIntoString(" ");
+    };
+    int accepted=0,total=0;
+    for(auto& [name,doc]:patches){
+        prepareSamples(doc);
+        const auto before=rollRender(doc);
+        const auto profile=rollProfile(before),repeat=rollProfile(rollRender(doc));
+        const auto natural=rollProfileDistance(profile,repeat);
+        auto distance=[&](const RollTake& t){auto p=rollProfile(t);return std::min(rollProfileDistance(profile,p),rollProfileDistance(repeat,p));};
+        for(int seed=1;seed<=rolls;++seed){
+            PatchVariation first(seed*104729+7),checked(seed*104729+7);
+            auto raw=doc;juce::String rawEdits,checkedEdits;
+            bool safe=false;double initial=0,final=0;RollOutcome outcome;
+            try{
+                first.apply(raw,Roll::patch,"",settings,registry);
+                auto take=rollRender(raw);safe=rollVerdict(before.loudness,take.loudness).accepted;
+                initial=distance(take);rawEdits=edits(doc,raw);
+            }catch(const std::invalid_argument& e){rawEdits=e.what();}
+            try{outcome=rollChecked(checked,doc,Roll::patch,"",settings,registry);}
+            catch(const std::invalid_argument& e){outcome.lastReason=e.what();}
+            if(outcome.doc){
+                ++accepted;final=distance(rollRender(*outcome.doc));checkedEdits=edits(doc,*outcome.doc);
+            }else checkedEdits=outcome.lastReason;
+            ++total;
+            csv<<juce::String(name).replace(","," ")<<","<<int(doc.graph.nodes.size())<<","<<seed<<","<<int(safe)<<","<<initial<<","
+               <<int(bool(outcome.doc))<<","<<final<<","<<natural<<","<<outcome.draws<<","<<int(outcome.subtlePatch)<<","
+               <<rawEdits.replace(","," ")<<","<<checkedEdits.replace(","," ")<<"\n";
+        }
+    }
+    if(!folder.getChildFile("vary-impact.csv").replaceWithText(csv))throw std::runtime_error("Cannot save Vary audit");
+    return juce::String(accepted)+" of "+juce::String(total)+" Vary rolls applied across "+juce::String(int(patches.size()))+" patches.\n";
+}
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
     // The panel's defaults since request 205: controls as a 10-30% share. controls=a-b switches to fixed counts.
-    RollSettings s;s.share=true;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;
+    RollSettings s;s.share=true;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;bool impact=false;
     for(const auto& a:args){
         const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
         auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
         if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
         else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
+        else if(key=="impact")impact=value.getIntValue()!=0;
+        else if(key=="profile"){
+            auto data=juce::JSON::parse(juce::File(value.unquoted()));
+            if(!data.isObject())throw std::invalid_argument("Invalid audit settings file");
+            s=RollSettings::fromVar(data);
+        }
         else if(key=="patches")extra=juce::File(value.unquoted());
         else if(key=="controls"){range(s.controlsMin,s.controlsMax);s.share=false;}else if(key=="share"){range(s.shareMin,s.shareMax);s.share=true;}
         else if(key=="modules"){if(value.endsWith("all")){s.modulesMin=value.upToFirstOccurrenceOf("-",false,false).getIntValue();s.modulesMax=RollSettings::kAllModules;}else range(s.modulesMin,s.modulesMax);}
@@ -79,6 +133,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
     if(extra.isDirectory())for(const auto& file:extra.findChildFiles(juce::File::findFiles,true,"*.optisynth"))
         try{patches.push_back({file.getFileNameWithoutExtension().toStdString(),readRack(juce::JSON::parse(file))});}catch(...){}
+    if(impact)return varyImpactAudit(folder,s,rolls,patches);
     struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0,rawJudged=0,rawInaudible=0,checkedJudged=0,checkedInaudible=0; };
     std::map<std::string,Tally> tally;
     juce::String csv="patch,mode,seed,legacy_accepted,actual_change_db,silent,checked_accepted,checked_change_db,checked_draws,eased_amount,reason\n";

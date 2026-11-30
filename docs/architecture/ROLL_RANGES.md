@@ -116,3 +116,13 @@ A sequencer uses its existing Keep-mode generator. With custom limits enabled, t
 - **`RollSettings::varyRoutes`.** With it on, `Roll::patch` also runs the reroll, or adds routes from the LFO range when the patch has no rolled routes, and the editor commits the roll as structural. With it off, the audit asserts that module and patch rolls leave every cable, route and depth unchanged (request 213).
 - **Roll-made LFOs and Vary patch (request 213).** An audit of 117 patches at Yan's settings found no Vary patch or module-dice draw that changed a cable, route or depth. Vary patch did roll the roll-made LFO modules (`movement_N`), though. Their depth scales every route they feed and their rate decides whether movement is heard, so in effect it reshaped the routing. Without `varyRoutes`, `Roll::patch` now skips those LFOs. The audit guard and the native check include their parameters. The patch's own LFOs still vary as ordinary modules.
 
+
+## Whole-patch variation and sonic impact
+
+Vary patch compares three-second stereo performances. It measures energy in five frequency bands per channel over successive 100 ms windows, normalises the energy of each take, then measures the distance between profiles. Two performances of the original give a reference for the patch's own variability. This captures changes in attack, decay, stereo balance and tone. A uniform change in gain gives the same profile.
+
+For patches with four or more active sources, resonators, filters or effects, the comparison also measures the overall frequency balance across the phrase. Those patches use a higher target distance so changing the timing alone carries less weight.
+
+Amount sets both the maximum knob displacement and the desired profile distance. On each rolled source, resonator, filter or effect, the first eligible continuous control draws from the outer half of the available displacement on its chosen side, subject to caps. Other controls use the usual distribution. Generated LFOs belong to the routing operation and do not consume the Vary module count.
+
+Vary accepts the first level-safe draw reaching the target. It compares up to three level-safe draws before keeping a smaller measurable change and identifying it as the strongest measured within the ranges. When the original itself varies substantially between takes, the best level-safe change can carry a “within normal take-to-take variation” status. A repeatable patch with no measurable change stays as it was. This is an offline proxy for sound change. Changes that emerge only in a long delay tail can fall outside the comparison.

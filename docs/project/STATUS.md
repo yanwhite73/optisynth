@@ -8,6 +8,12 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.62 — Vary patch on layered sounds
+
+Vary patch compares the stereo output of the original and rolled rack. On layered patches it gives extra weight to changes in tone across the phrase. An eligible source, resonator, filter or effect makes one more decisive knob move inside the selected Amount. Up to three level-safe candidates compete within the existing ranges. Generated LFOs no longer consume module slots when their routes are about to be rerolled.
+
+[Original Analog desert pad 1](../../build/auditions/Vary%20-%20Analog%20desert%20pad/01%20-%20Original.wav) · [0.0.62 Vary](../../build/auditions/Vary%20-%20Analog%20desert%20pad/03%20-%200.0.62%20Vary.wav)
+
 ## 0.0.61 — Vary patch no longer looks like it disconnects the matrix
 
 Request 215. The **Last roll** mini matrix drew every connection a roll left alone in a dim colour. A Vary patch leaves the routing alone, so afterwards the whole matrix went dim and looked disconnected. Every active connection is now drawn in full colour. New, depth-changed and removed connections carry a ring or cross, explained by a legend, and the summary says "routing unchanged" when nothing moved. The **Matrix** window also refreshes after every roll and undo; before, it could show the routes from before the last roll until it was reopened.
