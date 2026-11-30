@@ -126,3 +126,7 @@ For patches with four or more active sources, resonators, filters or effects, th
 Amount sets both the maximum knob displacement and the desired profile distance. On each rolled source, resonator, filter or effect, the first eligible continuous control draws from the outer half of the available displacement on its chosen side, subject to caps. Other controls use the usual distribution. Generated LFOs belong to the routing operation and do not consume the Vary module count.
 
 Vary accepts the first level-safe draw reaching the target. It compares up to three level-safe draws before keeping a smaller measurable change and identifying it as the strongest measured within the ranges. When the original itself varies substantially between takes, the best level-safe change can carry a “within normal take-to-take variation” status. A repeatable patch with no measurable change stays as it was. This is an offline proxy for sound change. Changes that emerge only in a long delay tail can fall outside the comparison.
+
+### Playback during Vary and Undo
+
+When a variation changes routing, matching module instances keep their processors and receive the new base controls and score. The sequencer clock, held notes and delay tails continue through the edit. Run the impact audit with `impact=1 reroute=1` to check the accepted values after the audio handover across the patch library.

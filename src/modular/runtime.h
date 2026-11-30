@@ -95,7 +95,8 @@ public:
     // keys: optional keyboard note events for a voice group, applied in the first quantum.
     void render(float* left,float* right,int frames,Note note,const ClockFrame* clockFrames=nullptr,const NoteEventBlock* keys=nullptr) noexcept;
     // Called on the UI thread for a movement edit within the same patch.
-    void prepareMovementEdit(const std::map<std::string,std::shared_ptr<Controls>>& existing);
+    void prepareMovementEdit(const std::map<std::string,std::shared_ptr<Controls>>& existing,
+                             const GraphSpec& previous);
     // Called once at the audio block boundary. All lookup/storage was prepared off-thread.
     void continueMovementFrom(Runtime& previous) noexcept;
     SampleClock clock; // offline default; Player supplies the shared transport

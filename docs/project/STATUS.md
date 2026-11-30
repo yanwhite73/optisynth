@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.64 — Vary during playback
+
+With **Vary patch rerolls routes too** enabled, the playing rack now takes the accepted knob values and sequencer score along with the new routing. Undo restores the previous values on the same running processors.
+
 ## 0.0.63 — Writable factory presets
 
 Open a factory preset, edit it, then use **⌘S → Save to library → Replace** with the same name. Its sound, routing and panel save under the existing browser entry. Favourites and date sorting follow that entry. Use **Save details** to rename or retag the selected preset, or enter an unused name in the sound save form to keep a separate variation.

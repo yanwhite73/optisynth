@@ -94,13 +94,16 @@ void sequencerChecks(){
         auto original=std::make_unique<Runtime>(graph);
         std::map<std::string,std::shared_ptr<Controls>> handles;
         for(const auto& node:graph.nodes)handles[node.id]=original->controls(node.id);
-        edited.publish(std::move(original));baseline.publish(std::make_unique<Runtime>(graph));
+        auto referenceRuntime=std::make_unique<Runtime>(graph);
+        auto referenceFilter=referenceRuntime->controls("filter");
+        edited.publish(std::move(original));baseline.publish(std::move(referenceRuntime));
         edited.playing=true;baseline.playing=true;
         std::array<float,480> actual{},expected{};
         for(int i=0;i<79;++i){edited.render(actual.data(),480);baseline.render(expected.data(),480);}
+        const auto unwired=graph;
         graph.nodes.push_back({"movement","mod.lfo",{}});
         graph.modulations.push_back({{"movement","out"},{"source","shape"},0});
-        auto updated=std::make_unique<Runtime>(graph);updated->prepareMovementEdit(handles);
+        auto updated=std::make_unique<Runtime>(graph);updated->prepareMovementEdit(handles,unwired);
         edited.publish(std::move(updated),true);
         bool identical=true;allocations=0;watchAllocations=true;
         for(int i=0;i<127;++i){
@@ -110,6 +113,32 @@ void sequencerChecks(){
         watchAllocations=false;
         check(allocations==0,"Movement handover and following render allocate nothing on the audio thread");
         check(identical,"Held sequencer notes and oscillator state are sample-identical across a zero-depth movement edit");
+        // Change the patch while its sequencer and filter are already sounding.
+        // Match a direct knob edit on a second, phase-aligned player through roll and undo.
+        const auto prior=graph;
+        const auto& params=panel("mutable.lowpass").parameters;
+        const size_t cutoff=size_t(std::find_if(params.begin(),params.end(),
+            [](const auto& p){return p.id=="cutoff_hz";})-params.begin());
+        const float oldCutoff=referenceFilter->values.at(cutoff).load();
+        for(auto& node:graph.nodes)if(node.id=="filter")
+            for(auto& p:node.parameters)if(p.first=="cutoff_hz")p.second=140.f;
+        auto compareEdit=[&](const GraphSpec& next,const GraphSpec& previous,float value){
+            auto replacement=std::make_unique<Runtime>(next);
+            replacement->prepareMovementEdit(handles,previous);
+            edited.publish(std::move(replacement),true);
+            referenceFilter->values[cutoff]=value;
+            bool matches=true;double power=0;
+            allocations=0;watchAllocations=true;
+            for(int i=0;i<40;++i){
+                edited.render(actual.data(),480);baseline.render(expected.data(),480);
+                matches=matches&&actual==expected;
+                for(float sample:expected)power+=sample*sample;
+            }
+            watchAllocations=false;
+            return matches&&power>.01&&allocations==0;
+        };
+        check(compareEdit(graph,prior,140.f),"Live Vary with rerouting sounds identical to applying the rolled cutoff during playback");
+        check(compareEdit(prior,graph,oldCutoff),"Live Vary undo restores the cutoff without losing the sequencer or filter state");
     }
     auto dormant=removed;dormant.nodes.push_back({"unpatched","seq.stage",{}});Runtime unused(dormant);
     check(!unused.controls("unpatched"),"Unrouted sequencer is not constructed");

@@ -91,6 +91,29 @@ inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings&
             try{outcome=rollChecked(checked,doc,Roll::patch,"",settings,registry);}
             catch(const std::invalid_argument& e){outcome.lastReason=e.what();}
             if(outcome.doc){
+                if(settings.varyRoutes){
+                    Runtime playing(doc.graph,sampleBank(doc),doc.spectral);
+                    std::map<std::string,std::shared_ptr<Controls>> live;
+                    for(const auto& n:doc.graph.nodes)live[n.id]=playing.controls(n.id);
+                    std::array<float,quantum> block{};
+                    playing.render(block.data(),quantum,{57,.8f,true,true});
+                    const auto& result=*outcome.doc;
+                    Runtime updated(result.graph,sampleBank(result),result.spectral);
+                    std::map<std::string,std::vector<float>> expected;
+                    for(const auto& n:result.graph.nodes)if(auto h=updated.controls(n.id)){
+                        for(size_t k=0;k<panel(n.type).parameters.size();++k)
+                            expected[n.id].push_back(h->values[k].load());
+                    }
+                    updated.prepareMovementEdit(live,doc.graph);
+                    updated.continueMovementFrom(playing);
+                    updated.render(block.data(),quantum,{57,.8f,true,false});
+                    for(const auto& [id,values]:expected){
+                        auto h=updated.controls(id);
+                        for(size_t k=0;k<values.size();++k)
+                            if(h->values[k].load()!=values[k])
+                                throw std::runtime_error("Live Vary mismatch in "+name+" / "+id+" control "+std::to_string(k));
+                    }
+                }
                 ++accepted;final=distance(rollRender(*outcome.doc));checkedEdits=edits(doc,*outcome.doc);
             }else checkedEdits=outcome.lastReason;
             ++total;
@@ -111,6 +134,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
         else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
         else if(key=="impact")impact=value.getIntValue()!=0;
+        else if(key=="reroute")s.varyRoutes=value.getIntValue()!=0;
         else if(key=="profile"){
             auto data=juce::JSON::parse(juce::File(value.unquoted()));
             if(!data.isObject())throw std::invalid_argument("Invalid audit settings file");

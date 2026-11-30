@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "analog.h"
+#include "performance.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -230,14 +231,30 @@ void Runtime::render(float* out, int frames, Note note) noexcept {
     while(frames>0){const int n=std::min(frames,quantum);render(out,right.data(),n,note);note.trigger=false;out+=n;frames-=n;}
 }
 
-void Runtime::prepareMovementEdit(const std::map<std::string,std::shared_ptr<Controls>>& existing){
+void Runtime::prepareMovementEdit(const std::map<std::string,std::shared_ptr<Controls>>& existing,
+                                  const GraphSpec& previous){
     for(size_t i=0;i<nodes_.size();++i){
-        const auto& id=spec_.nodes[size_t(graph_.plan.nodes[i])].id;
-        const auto found=existing.find(id);
+        auto& node=nodes_[i];
+        const auto& next=spec_.nodes[size_t(graph_.plan.nodes[i])];
+        auto found=existing.find(next.id);
         if(found==existing.end()||!found->second)continue;
-        nodes_[i].module->controls=found->second;
-        if(voiceNode_[i])for(auto& copy:voiceCopies_[i])copy.module->controls=found->second;
-        continuingNodes_.emplace(found->second.get(),int(i));
+        const auto old=std::find_if(previous.nodes.begin(),previous.nodes.end(),
+            [&](const NodeSpec& n){return n.id==next.id&&n.type==next.type;});
+        if(old==previous.nodes.end())continue;
+        auto& live=found->second;
+        // Reuse the processor and its UI handles, but apply the edits that accompanied the wiring.
+        if(old->performance!=next.performance&&live->performance)
+            live->performance->publish(next.performance?*next.performance:defaultPerformance());
+        if(old->parameters!=next.parameters){
+            live->editRevision.fetch_add(1);
+            for(size_t k=0;k<node.parameters.size();++k)
+                live->values[k].store(node.module->controls->values[k].load());
+            live->editRevision.fetch_add(1);
+        }
+        if(old->bypassed!=next.bypassed)live->bypassed.store(next.bypassed);
+        node.module->controls=live;
+        if(voiceNode_[i])for(auto& copy:voiceCopies_[i])copy.module->controls=live;
+        continuingNodes_.emplace(live.get(),int(i));
     }
 }
 

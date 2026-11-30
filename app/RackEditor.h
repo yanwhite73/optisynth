@@ -501,15 +501,28 @@ public:
                 const auto before=wiring(document);rollPatch(Roll::patch,"",keep);drain();
                 require(wiring(document)==before,"Vary patch without its routing option keeps every cable, route and roll-made LFO");
             }
-            bool rerouted=false;
+            bool rerouted=false,liveKnobsChanged=false;
             for(int i=0;i<6;++i){
-                RollSettings reroute;reroute.share=true;reroute.amount=40;reroute.varyRoutes=true;
+                RollSettings reroute;reroute.share=true;reroute.amount=81;reroute.varyRoutes=true;
                 const auto generated=[&]{return std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),[](const Modulation& m){return PatchVariation::rollMovement(m.source.node);});};
                 const auto count=generated();const auto before=wiring(document);
+                const auto previous=document.graph;
                 rollPatch(Roll::patch,"",reroute);drain();
                 require(generated()==count,"Vary patch with routing rerolls as many routes");
                 rerouted|=wiring(document)!=before;
+                Runtime expected(document.graph,sampleBank(document),document.spectral);
+                for(const auto& node:document.graph.nodes){
+                    auto want=expected.controls(node.id),live=handles.at(node.id);
+                    if(!want)continue;
+                    require(bool(live),"Rerolled active module has live controls");
+                    for(size_t k=0;k<panel(node.type).parameters.size();++k)
+                        require(live->values[k].load()==want->values[k].load(),"Playing control matches accepted Vary patch");
+                    for(const auto& old:previous.nodes)
+                        if(old.id==node.id&&old.parameters!=node.parameters&&!PatchVariation::rollMovement(node.id))
+                            liveKnobsChanged=true;
+                }
             }
+            require(liveKnobsChanged,"Vary and reroute exercised existing module controls");
             require(rerouted,"Vary patch with routing gives routes new targets");
             matrixWindow->setVisible(false);
             if(auto* box=variations->findParentComponentOfClass<CallOutBox>()){box->setVisible(false);box->dismiss();}
@@ -3387,7 +3400,7 @@ private:
                 }
             };
             excludeChanges(document,next);excludeChanges(next,document);
-            runtime->prepareMovementEdit(continuing);
+            runtime->prepareMovementEdit(continuing,document.graph);
         }
         std::map<std::string,std::shared_ptr<Controls>> controls;for(const auto& n:next.graph.nodes)controls[n.id]=runtime->controls(n.id);
         routeHandles=runtime->routeControls();document=std::move(next);handles=std::move(controls);activeCount=int(runtime->activeModules());bypassedRoutes.clear();

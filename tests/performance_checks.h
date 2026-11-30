@@ -82,6 +82,21 @@ void performanceChecks(){
     check(allocations==0&&std::any_of(sound.begin(),sound.end(),[](float v){return std::abs(v)>.001f;}),"Fourth event output reaches oscillator/envelope without render allocation");
     auto exchange=runtime.controls("performance")->performance;auto next=plainPerformance();next.tracks[3].patterns[0].steps[0].pitch=83;exchange->publish(next);
     allocations=0;watchAllocations=true;runtime.render(sound.data(),sound.size(),{});watchAllocations=false;check(allocations==0,"Immutable bank handoff allocates nothing in callback");exchange->collect();
+    {
+        auto varied=g;
+        auto score=plainPerformance();
+        score.tracks[3].patterns[0].steps[0].pitch=52;
+        varied.nodes.back().performance=std::make_shared<const PerformanceData>(score);
+        varied.nodes.front().bypassed=true;
+        std::map<std::string,std::shared_ptr<Controls>> live;
+        for(const auto& n:g.nodes)live[n.id]=runtime.controls(n.id);
+        Runtime rewired(varied);
+        rewired.prepareMovementEdit(live,g);
+        rewired.continueMovementFrom(runtime);
+        check(rewired.controls("performance")->performance==exchange&&exchange->consume()==score,
+              "Vary with routing publishes the accepted score to the playing sequencer");
+        check(rewired.controls(varied.nodes.front().id)->bypassed.load(),"Bypass follows a structural patch edit");
+    }
     auto invalid=plainPerformance();invalid.tracks[1].patterns[7].steps[63].slide=std::numeric_limits<float>::quiet_NaN();bool rejected=false;try{validatePerformance(invalid);}catch(const std::exception&){rejected=true;}check(rejected,"Dormant banks reject invalid values");
 }
 }

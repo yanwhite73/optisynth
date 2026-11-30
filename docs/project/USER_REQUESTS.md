@@ -1967,3 +1967,9 @@ on deeper patches the vary seems to make very little sonic impact
 ```text
 allow me to overwrite factory patches. actually i dislike even the concept of unwriteable factory opatches
 ```
+
+## 218 — Vary patch still has little audible effect
+
+```text
+why is vary patch hardly having any effect?
+```
