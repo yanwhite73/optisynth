@@ -1961,3 +1961,9 @@ About 0.0.60. The first line reopens request 213: the change in 0.0.60 (roll-mad
 ```text
 on deeper patches the vary seems to make very little sonic impact
 ```
+
+## 217 — Overwrite factory patches
+
+```text
+allow me to overwrite factory patches. actually i dislike even the concept of unwriteable factory opatches
+```

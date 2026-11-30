@@ -2421,6 +2421,45 @@ public:
             card->mixMeter.clear.onClick();tickMixerMeters();require(!editor.mixMeter.clear.isEnabled(),"Clip reset synchronized");
             require(directory.getChildFile("roll-meter-check.txt").replaceWithText("PASS: eight sequencer models, live Performance score and undo, rack and focus meters and clear.\n"),"Roll/meter receipt");
         }
+        {
+            browser.setKeepSequence(false);browser.filter=PresetFilter{};browser.applyFilter();
+            require(loadFactory(16),"Open factory pad for replacement");drain();
+            const auto key=presetKey;
+            const auto seed=document;
+            const auto originalAudio=padAudio(seed);
+            // Older versions could already have a user copy with the same display name.
+            const auto userCopy=presetFileFor(browser.userFolder(),seed.info.name);
+            writePresetFile(userCopy,rackJSON(seed));const auto originalCopy=userCopy.loadFileAsString();
+            browser.rescan();
+            if(!browser.isFavourite(key))browser.toggleFavourite(key);
+            setParameter("filter","cutoff_hz",160.f);
+            const auto expectedAudio=padAudio(document);
+            require(expectedAudio!=originalAudio,"Factory overwrite fixture changes the sound");
+            const auto factoryFile=browser.entry(key)->file;
+            showSaveForm();
+            require(saveToLibrary(document.info,true,false)=="exists" && !factoryFile.exists(),"First factory overwrite uses the replace prompt");
+            require(browser.saveFromForm(true).empty() && presetKey==key && !presetDirty,"Save replaces the current factory entry");
+            require(userCopy.loadFileAsString()==originalCopy,"A same-named user copy survives factory replacement");
+            PresetBrowser reopened(prefs,browser.libraryFolder());
+            const auto* stored=reopened.entry(key);
+            require(stored && stored->factory() && reopened.isFavourite(key) && stored->updated==factoryFile.getLastModificationTime() &&
+                    !reopened.entry("user:"+factoryFile.getFullPathName().toStdString()),"Reopened library retains one factory entry, its favourite and save time");
+            require(loadFactory(15),"Switch away before recalling replacement");drain();
+            loadPreset(*stored);drain();
+            require(presetKey==key && padAudio(document)==expectedAudio,"Browser recall plays the overwritten sound");
+            showSaveForm();browser.setFormFields("Separate variation","Pad","separate","Independent copy");
+            require(browser.saveFromForm(false).empty() && presetKey!=key && padAudio(readLibraryPatch(*stored))==expectedAudio,"A different name saves a separate preset");
+            // Edit details of an untouched factory entry while another sound is loaded.
+            browser.selectKey("factory:15");const auto playing=presetKey;
+            browser.setFormFields("Edited swell","Pad","slow","Updated details");
+            require(browser.saveFromForm(false).empty() && presetKey==playing,"Edit factory details without loading the selected preset");
+            const auto* renamed=browser.entry("factory:15");
+            require(renamed && renamed->info.name=="Edited swell" && padAudio(readLibraryPatch(*renamed))==padAudio(factoryDocument(15,.25f)),
+                    "First metadata write preserves the selected factory sound");
+            require(loadUserFile(factoryFile) && presetKey==key,"Importing the saved factory file preserves its identity");
+            require(directory.getChildFile("factory-overwrite-check.txt").replaceWithText(
+                "PASS: replace, rename, favourite, updated time, separate copy, same-name collision, fresh catalogue, import and rendered recall."),"Factory save receipt");
+        }
         require(directory.getChildFile("ui-check.txt").replaceWithText("PASS: independent controls; rack/focus synchronization; JSON/audio recall; invalid-edit preservation; dormant add/remove; typed routing and cycle rejection; contextual replacement; 26 panel layouts; legacy rack import; background sample and Spectral loading/recall/cancellation; contextual sequencer editing and transport. No audio device opened.\n"),"Write UI receipt");
     }
 private:
@@ -2516,27 +2555,36 @@ private:
         }
     }
     bool loadFactory(int index){
-        try{auto next=chooseStarter(document,index,browser.keepCurrentSequence());
+        try{
+            const auto* entry=browser.entry("factory:"+std::to_string(index));
+            if(!entry)throw std::runtime_error("Unknown factory preset");
+            auto next=withCurrentSequence(document,readLibraryPatch(*entry),browser.keepCurrentSequence());
             return commit(std::move(next),index==25?"gate":index==24?"prism":index==21?"gate":index==22||index==23?"delay":index==15||index==16||index==19||index==20?"filter":index>=8?"sequence":"source","factory:"+std::to_string(index));
         }catch(const std::exception& e){message(e.what(),true);return false;}
     }
     bool loadUserFile(const File& file){
-        try{if(file.getSize()>2*1024*1024)throw std::runtime_error("Patch file too large");
-            auto next=readRack(JSON::parse(file));if(next.info.name.empty())next.info.name=file.getFileNameWithoutExtension().toStdString();
-            if(!commit(std::move(next),"","user:"+file.getFullPathName().toStdString()))return false;
+        try{
+            PresetEntry imported{"user:"+file.getFullPathName().toStdString(),{},{},-1,file,{}};
+            const auto* listed=browser.entryForFile(file);
+            const auto& entry=listed?*listed:imported;
+            if(!commit(readLibraryPatch(entry),"",entry.key))return false;
             if(!loading)message("Opened "+file.getFileName());return true;
         }catch(const std::exception& e){message(String(file.getFileName())+": "+e.what(),true);return false;}
     }
     void loadPreset(const PresetEntry& e){if(e.factory())loadFactory(e.starter);else loadUserFile(e.file);}
     void stepPreset(int delta){if(const auto* e=browser.step(presetKey,delta)){const auto copy=*e;loadPreset(copy);}}
     std::string saveToLibrary(const PresetInfo& info,bool panelView,bool overwrite){
-        const auto file=presetFileFor(browser.userFolder(),info.name);
-        if(file.exists()&&!overwrite)return "exists";
+        if(loading)return "Wait for the patch to finish loading";
+        const auto* loaded=browser.entry(presetKey);
+        const bool samePreset=loaded && String(info.name).equalsIgnoreCase(String(loaded->info.name));
+        const auto file=samePreset?loaded->file:presetFileFor(browser.userFolder(),info.name);
+        const auto key=samePreset?loaded->key:"user:"+file.getFullPathName().toStdString();
+        if((samePreset || file.exists()) && !overwrite)return "exists";
         try{auto saved=document;saved.info=info;saved.view=panelView?"panel":"modular";writePresetFile(file,rackJSON(saved));
             rollUndo.reset();
-            document.info=info;document.view=saved.view;presetKey="user:"+file.getFullPathName().toStdString();presetDirty=false;
+            document.info=info;document.view=saved.view;presetKey=key;presetDirty=false;
             browser.rescan();synthPanel.build(document);refreshVcoActivity();updatePresetDisplay();
-            message("Saved "+file.getFileName()+" to the preset library"+(document.samples.empty()?"":" - WAV files remain external"));return {};
+            message("Saved "+String(info.name)+" to the preset library"+(document.samples.empty()?"":" - WAV files remain external"));return {};
         }catch(const std::exception& e){return e.what();}
     }
     // byHand: the user chose the view, so the patch remembers it for the next save.

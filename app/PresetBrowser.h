@@ -71,7 +71,7 @@ public:
         saveNew.onClick=[this]{if(requestSaveForm)requestSaveForm();};
         folderLabel.setFont(font(11));folderLabel.setColour(Label::textColourId,paper.withAlpha(.55f));
         addFolder.onClick=[this]{chooseFolder();};
-        reveal.onClick=[this]{const auto* e=selectedEntry();(e&&!e->factory()?e->file:library).revealToUser();};
+        reveal.onClick=[this]{const auto* e=selectedEntry();(e&&e->file.existsAsFile()?e->file:library).revealToUser();};
         importButton.onClick=[this]{if(importFile)importFile();};exportButton.onClick=[this]{if(exportFile)exportFile();};
         keepSequence.setButtonText("Keep current sequence");keepSequence.setColour(ToggleButton::textColourId,paper);keepSequence.setColour(ToggleButton::tickColourId,paper);
         keepSequence.setToggleState(prefs.flag("keepSequence",true),dontSendNotification);
@@ -128,6 +128,10 @@ public:
     size_t visibleCount() const {return visibleRows.size();}
     const PresetEntry& visibleEntry(size_t i) const {return entries[visibleRows[i]];}
     const PresetEntry* entry(const std::string& key) const {for(const auto& e:entries)if(e.key==key)return &e;return nullptr;}
+    const PresetEntry* entryForFile(const juce::File& file) const {
+        for(const auto& e:entries)if(e.file==file)return &e;
+        return nullptr;
+    }
     // Previous / next through the filtered, sorted list; wraps. When the current preset is
     // not in that list (or the list is empty) it steps through every preset instead.
     const PresetEntry* step(const std::string& from,int delta){
@@ -212,7 +216,7 @@ private:
     TextEditor search;TextButton clearFilters{"Clear filters"};TableListBox table{"Presets"};
     std::vector<std::unique_ptr<TextButton>> tagChips;
     Label title,meta,description,note,nameLabel,categoryLabel,tagsLabel,notesLabel,folderLabel;
-    TextButton loadButton{"Load"},favouriteButton{starOff+" Favourite"},apply{"Save changes"},cancel{"Cancel"},saveNew{"Save current sound..."};
+    TextButton loadButton{"Load"},favouriteButton{starOff+" Favourite"},apply{"Save details"},cancel{"Cancel"},saveNew{"Save current sound..."};
     TextEditor nameEdit,tagsEdit,notesEdit;ComboBox categoryBox;ToggleButton panelToggle;
     TextButton addFolder{"Add folder..."},reveal{"Reveal"},importButton{"Import file..."},exportButton{"Export file..."},closeButton{"Close"};ToggleButton keepSequence;
     std::unique_ptr<FileChooser> chooser;
@@ -268,13 +272,13 @@ private:
         meta.setText(e?String(e->factory()?"Factory":"User")+"  /  "+String(e->category())+(e->view=="panel"?"  /  opens in panel view":""):String(),dontSendNotification);
         description.setText(e?String(e->info.description)+(e->factory()?"":"\n\n"+e->file.getFileName()):String("Choose a preset from the list. Double-click or press Return to load it."),dontSendNotification);
         favouriteButton.setButtonText(e&&isFavourite(e->key)?starOn+" Favourite":starOff+" Favourite");
-        if(e&&!e->factory()){nameEdit.setText(e->info.name,false);setCategory(e->info.category);tagsEdit.setText(joinTags(e->info.tags),false);notesEdit.setText(e->info.description,false);}
-        note.setText(e&&e->factory()?"Factory presets are read-only. Load one and use Save to keep an editable copy with your own tags.":"",dontSendNotification);
+        if(e){nameEdit.setText(e->info.name,false);setCategory(e->info.category);tagsEdit.setText(joinTags(e->info.tags),false);notesEdit.setText(e->info.description,false);}
+        note.setText({},dontSendNotification);
         layoutDetails();
     }
     void layoutDetails(){
         const int x=getWidth()-detailWidth,w=detailWidth-14,bottom=getHeight()-footer-8;const auto* e=selectedEntry();
-        const bool editable=saving||(e&&!e->factory());
+        const bool editable=saving||e!=nullptr;
         title.setBounds(x,8,w,30);
         meta.setVisible(!saving);description.setVisible(!saving);loadButton.setVisible(!saving&&e);favouriteButton.setVisible(!saving&&e);
         int y=40;
@@ -282,7 +286,7 @@ private:
             loadButton.setBounds(x,y,90,30);favouriteButton.setBounds(x+98,y,118,30);y+=42;}
         for(auto* c:std::initializer_list<juce::Component*>{&nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit})c->setVisible(editable);
         panelToggle.setVisible(saving);cancel.setVisible(saving);apply.setVisible(editable);note.setVisible(!editable);
-        apply.setButtonText(saving?"Save to library":"Save changes");
+        apply.setButtonText(saving?"Save to library":"Save details");
         if(editable){
             nameLabel.setBounds(x,y,w,16);nameEdit.setBounds(x,y+16,w,28);y+=50;
             categoryLabel.setBounds(x,y,w,16);categoryBox.setBounds(x,y+16,w,28);y+=50;
@@ -308,10 +312,14 @@ private:
                     return result;
                 }
                 if(!result.empty())throw std::runtime_error(result);
-                saving=false;rescan();return {};
+                saving=false;rescan();selectKey(current);return {};
             }
-            const auto* e=selectedEntry();if(!e||e->factory())return "Factory presets are read-only";
-            const auto key=e->key;updatePresetInfo(e->file,info);rescan();selectKey(key);if(infoEdited)infoEdited(key,info);return {};
+            const auto* e=selectedEntry();if(!e)return "Choose a preset to edit";
+            const auto key=e->key;
+            if(e->factory() && !e->file.exists()){
+                auto patch=readLibraryPatch(*e);patch.info=info;writePresetFile(e->file,rackJSON(patch));
+            }else updatePresetInfo(e->file,info);
+            rescan();selectKey(key);if(infoEdited)infoEdited(key,info);return {};
         }catch(const std::exception& error){note.setText(error.what(),dontSendNotification);note.setVisible(true);return error.what();}
     }
     void chooseFolder(){

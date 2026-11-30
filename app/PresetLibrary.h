@@ -39,10 +39,31 @@ inline PresetEntry readPresetEntry(const juce::File& file) {
     if(e.info.name.empty())e.info.name=file.getFileNameWithoutExtension().toStdString();
     return e;
 }
+inline RackDocument readLibraryPatch(const PresetEntry& entry){
+    if(entry.factory() && !entry.file.exists())return factoryDocument(entry.starter,RackDocument{}.gain);
+    if(entry.file.getSize()>2*1024*1024)throw std::runtime_error("Patch file too large");
+    auto patch=readRack(juce::JSON::parse(entry.file));
+    if(patch.info.name.empty())patch.info.name=entry.file.getFileNameWithoutExtension().toStdString();
+    return patch;
+}
 inline std::vector<PresetEntry> scanPresets(const std::vector<juce::File>& folders,std::vector<std::string>* problems=nullptr) {
     std::vector<PresetEntry> list;
-    for(const auto& f:factoryPresets())list.push_back({"factory:"+std::to_string(f.starter),f.info,f.view,f.starter,{},juce::Time(f.updatedSeconds*1000)});
-    std::set<std::string> seen;std::vector<PresetEntry> user;
+    std::set<std::string> seen;
+    for(const auto& f:factoryPresets()){
+        PresetEntry e{"factory:"+std::to_string(f.starter),f.info,f.view,f.starter,{},juce::Time(f.updatedSeconds*1000)};
+        if(!folders.empty()){
+            e.file=folders.front().getChildFile("Factory").getChildFile(juce::String(f.starter)+".optisynth");
+            seen.insert(e.file.getFullPathName().toStdString());
+            if(e.file.existsAsFile()){
+                try{
+                    const auto stored=readPresetEntry(e.file);
+                    e.info=stored.info;e.view=stored.view;e.updated=stored.updated;
+                }catch(const std::exception& error){if(problems)problems->push_back(e.file.getFileName().toStdString()+": "+error.what());}
+            }
+        }
+        list.push_back(std::move(e));
+    }
+    std::vector<PresetEntry> user;
     for(const auto& folder:folders){
         if(!folder.isDirectory())continue;
         auto files=folder.findChildFiles(juce::File::findFiles,true,"*.optisynth");files.sort();
@@ -83,9 +104,11 @@ inline juce::File presetFileFor(const juce::File& folder,const std::string& name
 // Writes through a temporary sibling so a failed write leaves the old file intact.
 inline void writePresetFile(const juce::File& file,const juce::var& json) {
     readRack(json);   // never write a file this app cannot open again
+    const auto text=juce::JSON::toString(json);
+    if(text.getNumBytesAsUTF8()>2*1024*1024)throw std::runtime_error("Patch file too large");
     file.getParentDirectory().createDirectory();
     juce::TemporaryFile temporary(file);
-    if(!temporary.getFile().replaceWithText(juce::JSON::toString(json))||!temporary.overwriteTargetFileWithTemporary())
+    if(!temporary.getFile().replaceWithText(text)||!temporary.overwriteTargetFileWithTemporary())
         throw std::runtime_error("Could not write "+file.getFullPathName().toStdString());
 }
 // Changes only the browser fields of a user preset; everything else is kept as written.

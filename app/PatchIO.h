@@ -800,8 +800,7 @@ inline RackDocument factoryDocument(int which,float gain) {
 // Each factory sound brings its own level, as a saved user preset does: its trim applies to the
 // default document gain, not to the previous sound's gain, so browsing cannot compound the trims
 // (request 165: Bowed resonance x3 then Halo into Cumulus x1.3 played at x3.9).
-inline RackDocument chooseStarter(const RackDocument& current, int index, bool keepSequence) {
-    auto next = factoryDocument(index, RackDocument{}.gain);
+inline RackDocument withCurrentSequence(const RackDocument& current, RackDocument next, bool keepSequence) {
     auto isSequence = [](const NodeSpec& n) { return n.type.rfind("seq.", 0) == 0; };
     if (!keepSequence || std::any_of(next.graph.nodes.begin(), next.graph.nodes.end(), isSequence))
         return next;
@@ -832,6 +831,9 @@ inline RackDocument chooseStarter(const RackDocument& current, int index, bool k
     if(auto it=current.diceRanges.find(seq->id);it!=current.diceRanges.end())next.diceRanges.emplace(*it);
     next.tempo = current.tempo;
     return next;
+}
+inline RackDocument chooseStarter(const RackDocument& current,int index,bool keepSequence){
+    return withCurrentSequence(current,factoryDocument(index,RackDocument{}.gain),keepSequence);
 }
 inline const NodeSpec* sampleOwner(const GraphSpec& graph,const std::string& key){
     for(const auto& n:graph.nodes){

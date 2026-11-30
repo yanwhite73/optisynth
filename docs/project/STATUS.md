@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.63 — Writable factory presets
+
+Open a factory preset, edit it, then use **⌘S → Save to library → Replace** with the same name. Its sound, routing and panel save under the existing browser entry. Favourites and date sorting follow that entry. Use **Save details** to rename or retag the selected preset, or enter an unused name in the sound save form to keep a separate variation.
+
 ## 0.0.62 — Vary patch on layered sounds
 
 Vary patch compares the stereo output of the original and rolled rack. On layered patches it gives extra weight to changes in tone across the phrase. An eligible source, resonator, filter or effect makes one more decisive knob move inside the selected Amount. Up to three level-safe candidates compete within the existing ranges. Generated LFOs no longer consume module slots when their routes are about to be rerolled.

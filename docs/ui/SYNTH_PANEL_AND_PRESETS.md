@@ -79,10 +79,8 @@ closes with Esc.
   - Clicking the ★ cell toggles favourite.
   - Up/down arrows move the selection.
 - **Right:** details of the selected preset.
-  - Factory presets are read-only; save a copy to change their tags.
-  - User presets have editable name, category, tags and description, written
-    back into the file.
-  - "Save current sound" uses the same fields and writes into the library.
+  - **Save details** edits the selected preset’s name, category, tags and description. It works for factory and user presets, even while another sound is loaded.
+  - To overwrite the sound you opened, use **Save** (⌘S), keep its name, then choose **Save to library → Replace**. Enter an unused name to save a separate preset.
 - **Footer:**
   - library folder;
   - Add folder… (for example the repository's `patches/`);
@@ -102,6 +100,7 @@ Previous / next step through the browser's current filtered and sorted list.
 | Category, tags, description, name | Inside the `.optisynth` file (`info`) | Travels with the patch |
 | Preferred view and curated panel | Inside the file (`view`, `panel`) | "Dependent on patch" |
 | Favourites, zoom, view preference, extra library folders, Keep sequence | `~/Library/Application Support/Optisynth/Optisynth.settings` | Per user, not per patch |
+| Edits to factory presets | `~/Music/Optisynth/Presets/Factory/<starter ID>.optisynth` | The browser keeps the preset’s factory identity and favourite when its name or sound changes. |
 | User library | `~/Music/Optisynth/Presets/` (created on first save) | Ordinary files the user can back up |
 
 **Patch format** version 6 adds three optional fields: `info`, `view` and
