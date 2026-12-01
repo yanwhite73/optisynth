@@ -1997,3 +1997,12 @@ with keep sequence unticked there is now no sound
 ```
 
 About 0.0.65. Offline, the three presets play through the player's keyboard path at rms 0.029–0.030 (`build/studies/roll-216/defaults/master-output.csv`). The likely cause: after relaunching for 0.0.65, audio is off. Play seq starts it, which is why the kept sequencer sounded; playing keys does not, and hardware MIDI only opens with audio. A second possible cause: keyboard focus stays in the browser's search box. Fix: the first played note starts audio, as Play seq does.
+
+## 219 — The grain presets need their own sequences
+
+```text
+The sequencer may not be present in your patch, which is an ommission
+dont tell me to uncheck keep sequencer and then have no alternative seq
+```
+
+Sent during the request 218 fix. The three grain presets (0.0.65) shipped without a sequencer, unlike other factory sounds. The agent then advised unticking Keep sequence without saying that this left nothing to play. Each preset gets its own sequence.
