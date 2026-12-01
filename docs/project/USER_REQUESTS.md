@@ -2118,3 +2118,19 @@ so have a main optisynth folder and put branch versions inside that, its so simp
 
 Branch versions (Git worktrees) now live in `optisynth/branches/<branch-name>`, ignored by Git, instead of `build/worktrees/` from request 225. The old `drums-checkout-135` worktree was moved there with `git worktree move`, with its uncommitted changes intact.
 
+
+## 227 — Start the drum machine: research and a prototype design
+
+```text
+ok start on researching and designing a prototype for the drum machine, UI/UX, sound engines, concept
+```
+
+Starts request 224 (programme item 10). Scope of this step: research and a prototype design covering the concept, sound engines, sequencing and generation, effects and the interface. No engine code yet.
+
+## 228 — The drum machine as a standalone instrument
+
+```text
+dont be too hung up on designing modules for each drum sound, this might be best as a more standalone instrument, though elements could be represented as modules
+```
+
+Sent during the request 227 research. The design treats the drum machine as one instrument with its own voices, sequencer and effects. Parts of it can appear as rack modules, but there is no module for each drum sound.

@@ -227,3 +227,7 @@ The [organic percussion study](modules/ORGANIC_PERCUSSION.md) covers bubble synt
 
 [HALO_STRUCTURE_PITCH.md](modules/HALO_STRUCTURE_PITCH.md) measures how Structure moves Halo's pitch. On the Inharmonic string and String and reverb resonators, the upstream dispersion allpass is not compensated, so notes go sharp by up to about 2.5 semitones (+150 cents at 0.4, +240 at 0.6); Modal keeps its fundamental exactly. It also lists the other pitch sources in the "Halo persistent lithophone" user preset: Mala's random grain pitch, and LFOs on Halo's FM amount, which acts as fine tuning.
 
+## Drum machine (requests 224, 227, 228)
+
+[DRUM_MACHINE_RESEARCH.md](instruments/DRUM_MACHINE_RESEARCH.md) covers Yan's techno sets (layered kicks, hats built from noise-tail and overtone layers, sliced recordings, delay in every set) and his notes. It also draws on study notes from the scanned *Secrets of Techno Production*, the existing Optisynth drum parts, Microtonic, Battery, Grids (GPL, method only), Elektron conditions, tala structure and licences. The design is [DRUM_MACHINE.md](../architecture/DRUM_MACHINE.md).
+
