@@ -366,7 +366,7 @@ The rack card is a launcher like the Performance sequencer's. It shows the kit, 
 
 **Checks.**
 - **Command line:**
-  - The modular suite has 734 checks (up from 695), and make test, the 124 drum checks and the sanitizer runs all pass.
+  - The modular suite has 734 checks (up from 695); make test and the 124 drum checks pass, the drum checks also under ASan and UBSan. Under the sanitizers, the modular suite passes the Optidrummer checks with no errors, then stops at an existing wall-clock benchmark: eight grain voices must render 10 s in under 2.5 s (`tests/grain_checks.h`), which the sanitizers' slowdown defeats.
   - The new modular checks cover: the module's ports and parameter layout; every kit playing in stereo with the transport; playheads and hit counters; silence when stopped while a key still plays lane 1; saved and live patterns; muting; refused out-of-range values; the text round trip for every kit; refused damaged text; and rendering without allocation.
 - **Native suite** (candidate app, no audio device): every receipt passes. The Optidrummer receipt covers:
   - the starter with its launcher and exchange, and the Drums shortcut opening the editor;
