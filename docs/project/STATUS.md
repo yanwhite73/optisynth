@@ -8,9 +8,16 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
-## 0.0.67 — Power switches show On in peach
+## 0.0.67 — Optidrummer, header shortcuts to the sequencer and drum windows, and power switches that show On
 
-Request 221 (logged on its branch as 220). A module's power switch, on its card, in the Randomise module list and on synth-panel sections, used to light peach when the module was *bypassed*. It now lights peach with a dark icon while the module is on. While bypassed it is a mid grey, lighter than the black card furniture, with a light icon. Clicking still switches the module on or off; the tooltip names the action.
+- **Optidrummer** (requests 224, 227–231): a drum machine in the rack, with 12 lanes of sampled, synthesised and modelled drums. Its CC0 samples are inside the app.
+  - **Playback:** it follows the transport, looping the song or one part. Keys or a patched sequencer play its lanes, one octave covering all 12.
+  - **Editor:** kit, part tabs, a 12-lane grid with playheads, a lane inspector (Euclid, role patterns, live Euclid, rotation, density swells, the six sound controls) and a song strip.
+  - **Presets:** six factory presets: Optidrummer / Organic drift, Psychedelic 126, Hypnotic 124, Dub 120, Organic 7-8 and Teentaal.
+  - **Behaviour:** patterns save with the patch, and a kit change loads that kit's patterns. Keep current sequence leaves Optidrummer patches as saved. Design and record: `docs/architecture/DRUM_MACHINE.md`.
+- **Header shortcuts** (request 232): Sequencer and Drums in row two open the first sequencer or Optidrummer window in the patch. They are disabled, with a tooltip, when there is none.
+- **Power switches** (request 221, logged on its branch as 220): A module's power switch, on its card, in the Randomise module list and on synth-panel sections, used to light peach when the module was *bypassed*. It now lights peach with a dark icon while the module is on. While bypassed it is a mid grey, lighter than the black card furniture, with a light icon. Clicking still switches the module on or off; the tooltip names the action.
+- **Set aside:** the unfinished request 220 work (sample folders, saved paths and tags) moved to branch `sample-browser-220-wip` (request 233). It is not in this build.
 
 ## 0.0.66 — Grain presets play their own sequences; a key starts audio
 

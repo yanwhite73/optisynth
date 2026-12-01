@@ -2199,3 +2199,16 @@ Sent during the P1 build (request 231). The header gets two buttons: one opens t
 - **What's built:** Optidrummer is a rack module with its own editor window, six factory presets, CC0 samples inside the app, and Sequencer and Drums shortcuts in the header.
 - **Checks:** the modular suite (734 checks), make test, the drum and sanitizer suites, and the full native suite on the candidate app all pass.
 - **Blocker:** delivery waits on uncommitted request 220 work in the main checkout's `RackEditor.h`, `PatchIO.h` and project files. Its owner is unknown, so Yan decides.
+
+## 233 — Set the request 220 work aside on a branch, then install
+
+```text
+thats for the granular sample player, probably unfnished, move onto a branch and then install
+```
+
+Answers the question in requests 231–232: the uncommitted request 220 work in the main checkout (sample folders, saved paths and tags for the WAV choosers) is probably unfinished.
+- **Set aside:** it moved unchanged to branch `sample-browser-220-wip` (02963f9, also on origin) and was cleared from main.
+- **Merged:** `optidrummer-p1` (fast-forward) and `power-220` (request 221).
+- **Next:** build, check and install 0.0.67.
+
+Delivered as 0.0.67 (executable SHA-256 `59ddd3385db8…`). make test and the native suite passed. The roll audit could not run because the workload launcher stopped it under host memory pressure; it is still owed.
