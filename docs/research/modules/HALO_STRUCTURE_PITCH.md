@@ -25,6 +25,28 @@ The probe is `build/studies/halo-structure-222/probe.cpp`, and its output is `me
 
 The host passes Structure straight through. This is the upstream behaviour, so the hardware should behave the same way.
 
+## "Halo driving dulcimer 1b": the Structure LFO retunes the sympathetic strings (request 223)
+
+This is the patch Yan was playing. Halo is on Sympathetic strings with one voice, Structure 0.637, and an LFO (`move_voice_structure`, sine, 0.0107 Hz, a 93-second cycle) routed to Structure at 28.8%. Structure therefore sweeps between 0.35 and 0.93. FM amount is −0.61 with no LFO and nothing in the FM input, so it acts as a fixed fine tune of about −19 cents; it does not move.
+
+With one voice, Halo runs eight strings. String 0 is the one the sequencer plucks, and it stays on the note. Strings 1 to 4 are sympathetic strings whose tuning comes from Structure (`ComputeSympatheticStringsNotes` in `part.cc`); strings 5 to 7 are copies of strings 0 to 2 detuned by about one cent. Each sympathetic string multiplies Structure by 7 (raising it slightly for each further string) and uses the result as a position on a ladder of intervals: an octave below, a fifth below, unison, a fifth above, an octave, an octave and a fifth, and two octaves. A steep curve (`Squash`) holds the string on one rung most of the time, then slides it to the next.
+
+| Structure | String 1 | String 2 | String 3 | String 4 |
+|---|---|---|---|---|
+| 0.35 | −6.5 | 0 | +7 | +12 |
+| 0.45 | 0 | +7 | +11.3 | +12 |
+| 0.55 | +7 | +8.3 | +12 | +12 |
+| 0.637 (saved) | +7.7 | +12 | +12 | +19 |
+| 0.70 | +12 | +12 | +19 | +19 |
+| 0.80 | +18.9 | +19 | +19 | +19 |
+| 0.925 | +20.1 | +23.9 | +24 | +24 |
+
+Semitones from the played note. Over one LFO cycle the four strings make 23 slides between intervals (5, 8, 6 and 4), each of several semitones; at least one string is bending faster than half a semitone per second for 56 of the 93 seconds. The sympathetic strings keep ringing while they retune, so the slides are heard as pitch bends around a note that is itself steady. Setting the route's amount to 0 should stop the bends and leave the strings on the saved chord (fifth-to-octave, octave, octave, octave and a fifth).
+
+The other routes in this patch do not move pitch. The delay times are fixed; Twin loops' Window only scrolls a held loop, and Hold is off; the chorus mix is 0.002.
+
+**Why bypassing the AHDSFR changes almost nothing here.** The envelope is not on Halo's volume: the sequencer's notes pluck Halo directly, and Damping sets how long each note rings. The envelope only moves five controls (Halo position 28%, Twin loops B mix 12%, chorus rate spread 8%, Twin loops A window 8%, stereo delay low-pass −7%). Its attack is 4.3 s, but each note is a sixteenth at 80 BPM with a gate of 0.48 of the step, about 0.09 s, and the release is 38 ms. The envelope therefore reaches only about 3% before each note ends, so its routes move their controls by less than 1%.
+
 ## Other pitch sources in "Halo persistent lithophone"
 
 The user preset runs Halo on the Inharmonic string at Structure 0.41, so it plays about one and a half semitones above the sequence's written notes.

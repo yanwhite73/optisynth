@@ -2045,3 +2045,17 @@ About 0.0.66 and the user preset "Halo persistent lithophone" (Halo on Inharmoni
 - **Saved sequence.** Preset files are written only by Save, Replace and browser metadata edits (which keep the file's sound), and user presets are read from disk on every load. No mechanism found; asked Yan for the steps.
 - **Undo.** "Undo last roll" is one level and covers rolls only. Saving clears it (`saveToLibrary` resets `rollUndo`), any other edit after the roll blocks it, and knob edits outside the sequencer editors have no Cmd+Z. The lithophone file was saved at 13:46:19.
 
+
+## 223 — Driving dulcimer: where the pitch shifting comes from; envelope bypass does nothing
+
+```text
+Halo driving dulcimer 1b the fm control has no lfo
+you did not mention the structure lfo
+I still dont understand where pitch shifting is coming from
+
+in this patch turning off ahdsr has little to no effect on the sound
+
+Analog pad siren call now opens correctly. It must have been a change seq with patch setting
+```
+
+Follows request 222. The agent's answer described "Halo persistent lithophone", not the patch Yan was playing, and did not name the LFO on Halo's Structure. "Analog pad siren call" resolves the 222 saved-sequence question: it was the Keep current sequence setting, not a fault.

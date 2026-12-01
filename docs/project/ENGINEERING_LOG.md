@@ -2065,3 +2065,13 @@ After trimming, the three presets measure rms 0.0304, 0.0308 and 0.0296 with the
 
 Delivered as 0.0.66 from the main checkout (executable SHA-256 `88201d0ca862…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/keys-0.0.66/`.
 
+## 1 December 2026 — Explaining the wrong patch (requests 222–223)
+
+**What happened.** Yan asked why Structure was causing pitch changes and also mentioned "persistent lithophone" in a separate question about undo. I analysed the lithophone preset and described its LFOs on FM amount. Yan was playing "Halo driving dulcimer 1b": "the fm control has no lfo / you did not mention the structure lfo / I still dont understand where pitch shifting is coming from". In that patch an LFO sweeps Structure on the Sympathetic strings resonator, which slides the sympathetic strings between intervals (`docs/research/modules/HALO_STRUCTURE_PITCH.md`).
+
+**Cost.** One round of explanation that did not answer the question, and a second message from Yan.
+
+**Prevention.**
+- When a question names no patch, find the one being played (the most recently saved user preset with that module is evidence, not proof) or ask, before analysing a different patch.
+- For "where does X come from", list every route that reaches the control in question, starting with the control Yan named.
+- Say which patch the explanation describes in its first line.
