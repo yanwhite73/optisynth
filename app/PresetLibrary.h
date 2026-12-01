@@ -101,15 +101,64 @@ inline juce::File presetFileFor(const juce::File& folder,const std::string& name
     auto base=juce::File::createLegalFileName(juce::String(name).trim());if(base.isEmpty())base="Untitled";
     return folder.getChildFile(base+".optisynth");
 }
+// ----- Request 236: preset backups -----
+// The app points this at its library; with no library set, nothing is backed up (tests, tools).
+inline juce::File& presetBackupLibrary(){static juce::File library;return library;}
+inline juce::File presetBackupRoot(){const auto& l=presetBackupLibrary();return l==juce::File()?juce::File():l.getParentDirectory().getChildFile("Preset backups");}
+inline bool isPresetFile(const juce::File& f){return f.hasFileExtension("optisynth;optisynthset");}
+// Keeps the version a save is about to replace: Preset backups/Replaced/<name> <time>.<ext>.
+inline void keepPreviousVersion(const juce::File& file){
+    const auto root=presetBackupRoot();
+    if(root==juce::File()||!file.existsAsFile()||!isPresetFile(file))return;
+    const auto folder=root.getChildFile("Replaced");folder.createDirectory();
+    const auto stamp=juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M%S");
+    file.copyFileTo(folder.getNonexistentChildFile(file.getFileNameWithoutExtension()+" "+stamp,file.getFileExtension(),false));
+    // Replaced versions older than 90 days go; the library itself is never touched.
+    const auto cutoff=juce::Time::getCurrentTime()-juce::RelativeTime::days(90);
+    for(const auto& old:folder.findChildFiles(juce::File::findFiles,false))
+        if(isPresetFile(old)&&old.getLastModificationTime()<cutoff)old.deleteFile();
+}
+inline juce::File presetBackupDay(){return presetBackupRoot().getChildFile(juce::Time::getCurrentTime().formatted("%Y-%m-%d"));}
+// Copies one library file into today's backup at the same place.
+inline void mirrorIntoBackup(const juce::File& file){
+    const auto& library=presetBackupLibrary();
+    if(library==juce::File()||!file.existsAsFile()||!file.isAChildOf(library)||!isPresetFile(file))return;
+    const auto target=presetBackupDay().getChildFile(file.getRelativePathFrom(library));
+    target.getParentDirectory().createDirectory();file.copyFileTo(target);
+}
+// A dated copy of every preset and set in the library. Once a day unless fresh, which makes a
+// new folder stamped with the time. Keeps the 30 newest dated folders. Returns the folder.
+inline juce::File backupPresetLibrary(bool fresh=false){
+    const auto& library=presetBackupLibrary();const auto root=presetBackupRoot();
+    if(library==juce::File()||!library.isDirectory())return {};
+    auto folder=presetBackupDay();
+    if(folder.isDirectory()&&!fresh)return folder;
+    if(fresh)folder=root.getChildFile(juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M%S"));
+    folder.createDirectory();
+    for(const auto& f:library.findChildFiles(juce::File::findFiles,true))
+        if(isPresetFile(f)){const auto target=folder.getChildFile(f.getRelativePathFrom(library));target.getParentDirectory().createDirectory();f.copyFileTo(target);}
+    // Only folders named by date (YYYY-MM-DD…) are pruned, newest 30 kept.
+    juce::Array<juce::File> dated;
+    for(const auto& d:root.findChildFiles(juce::File::findDirectories,false)){
+        const auto n=d.getFileName();
+        if(n.length()>=10&&n.substring(0,4).containsOnly("0123456789")&&n[4]=='-'&&n.substring(5,7).containsOnly("0123456789")&&n[7]=='-'&&n.substring(8,10).containsOnly("0123456789"))dated.add(d);
+    }
+    std::sort(dated.begin(),dated.end(),[](const juce::File& a,const juce::File& b){return a.getFileName()>b.getFileName();});
+    for(int i=30;i<dated.size();++i)dated[i].deleteRecursively();
+    return folder;
+}
 // Writes through a temporary sibling so a failed write leaves the old file intact.
+// Request 236: the version being replaced is kept, and the new one joins today's backup.
 inline void writePresetFile(const juce::File& file,const juce::var& json) {
     readRack(json);   // never write a file this app cannot open again
     const auto text=juce::JSON::toString(json);
     if(text.getNumBytesAsUTF8()>2*1024*1024)throw std::runtime_error("Patch file too large");
     file.getParentDirectory().createDirectory();
     juce::TemporaryFile temporary(file);
+    backupPresetLibrary();keepPreviousVersion(file);
     if(!temporary.getFile().replaceWithText(text)||!temporary.overwriteTargetFileWithTemporary())
         throw std::runtime_error("Could not write "+file.getFullPathName().toStdString());
+    mirrorIntoBackup(file);
 }
 // Changes only the browser fields of a user preset; everything else is kept as written.
 inline void updatePresetInfo(const juce::File& file,const PresetInfo& info) {

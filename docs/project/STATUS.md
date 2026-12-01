@@ -8,6 +8,14 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.69 — Preset backups
+
+Request 236: `~/Music/Optisynth/Preset backups/` sits beside the library.
+- **Daily copy:** a dated copy of every preset and set is made once a day, the first time the app starts or saves. Later saves that day are added to it, and the 30 newest dated copies are kept.
+- **Replaced versions:** whenever a save, a details edit or a set save replaces a file, the old version goes to `Replaced/`, stamped with the time, and is kept for 90 days.
+- **Settings > Backups:** Back up presets now, and Show preset backups.
+- **Safety:** backups never move or delete anything in the library.
+
 ## 0.0.68 — Layers A–D with a mixer; new categories and tag completion
 
 - **Layers** (request 234): A B C D in the header choose which of four sounds you are editing. All four play together on one transport, so Optidrummer can run in B under a synth in A.

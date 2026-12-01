@@ -128,6 +128,8 @@ public:
         mixButton.setTooltip("Mixer: level, pan, mute, solo and keys for layers A to D");
         mixButton.onClick=[this]{showMixer();};addAndMakeVisible(mixButton);
         layers[0].used=true;
+        // Request 236: back up the preset library once a day.
+        presetBackupLibrary()=browser.libraryFolder();backupPresetLibrary();
         variationButton.onClick=[this]{showVariations(selected);};
         // Request 184: icons, a Browse button, one settings menu, and a browser that closes when you click away.
         {
@@ -468,6 +470,35 @@ public:
             "a step click edits the saved pattern, survives save and load, and undo restores it; the starter plays offline in stereo; "
             "a kit change loads Teentaal and its patterns with the window kept open; the Sequencer shortcut opens a performance sequencer. "
             "Bundled sample check: "+String(sampled>0?"factory samples found":"factory samples NOT found")+" in "+String(drumSampleFolder())+".\n"),"receipt");
+    }
+    // Request 236: preset backups.
+    void presetBackupChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Preset backups: "+why);};
+        const auto root=presetBackupRoot();
+        require(root!=File()&&presetBackupDay().isDirectory(),"today's backup exists from startup");
+        require(loadFactory(1),"fixture");
+        auto save=[&](const char* notes){showSaveForm();browser.setFormFields("Backup check","Percussion","modal",notes);browser.saveFromForm(true);};
+        save("First version.");
+        const auto file=presetFileFor(browser.userFolder(),"Backup check");
+        require(file.existsAsFile(),"the preset is saved");
+        const auto relative=file.getRelativePathFrom(browser.libraryFolder());
+        require(presetBackupDay().getChildFile(relative).existsAsFile(),"the saved preset joins today's backup");
+        const auto first=file.loadFileAsString();
+        save("Second version.");
+        bool kept=false;
+        for(const auto& f:root.getChildFile("Replaced").findChildFiles(File::findFiles,false,"Backup check*"))kept|=f.loadFileAsString()==first;
+        require(kept&&file.loadFileAsString()!=first,"replacing a preset keeps the previous version");
+        for(int i=0;i<35;++i)root.getChildFile("2019-"+String(i<31?1:2).paddedLeft('0',2)+"-"+String(i<31?i+1:i-30).paddedLeft('0',2)).createDirectory();
+        root.getChildFile("Notes").createDirectory();
+        const auto now=backupPresetLibrary(true);
+        require(now.isDirectory()&&now.getChildFile(relative).existsAsFile(),"Back up now copies the library");
+        int dated=0;for(const auto& d:root.findChildFiles(File::findDirectories,false))dated+=d.getFileName().startsWith("20");
+        require(dated==30&&root.getChildFile("Notes").isDirectory()&&presetBackupDay().isDirectory(),"the 30 newest dated backups are kept and nothing else is touched");
+        for(const auto& f:browser.libraryFolder().findChildFiles(File::findFiles,true,"Backup check*"))f.deleteFile();
+        browser.rescan();showBrowser(false);
+        require(directory.getChildFile("preset-backups-check.txt").replaceWithText(
+            "PASS: a dated backup is made at startup; a saved preset joins today's backup; replacing it keeps the previous version in Replaced; "
+            "Back up now copies the library into a time-stamped folder; the 30 newest dated folders are kept and other folders are left alone.\n"),"receipt");
     }
     // Request 235: new categories, and tags that complete as you type.
     void categoryTagChecks(const File& directory){
@@ -1306,6 +1337,7 @@ public:
             optidrummerChecks(directory);
             layerChecks(directory);
             categoryTagChecks(directory);
+            presetBackupChecks(directory);
             grainSamplerChecks(directory);
         }
         TextEditor typingField;
@@ -2752,6 +2784,9 @@ private:
         menu.addSectionHeader("Layers A to D");
         menu.addItem(50,"Save set (all layers and the mixer)...");
         menu.addItem(51,"Open set...");
+        menu.addSectionHeader("Backups");
+        menu.addItem(52,"Back up presets now");
+        menu.addItem(53,"Show preset backups");
         menu.addSectionHeader("Audio");
         menu.addItem(41,"Master compressor / limiter",true,player.masterDynamicsEnabled.load());
         menu.addItem(40,"Audio and MIDI devices...");
@@ -2765,6 +2800,8 @@ private:
         else if(result==29)fitDensity();
         else if(result==30)browser.setKeepSequence(!browser.keepCurrentSequence());
         else if(result==31)browser.libraryFolder().revealToUser();
+        else if(result==52){const auto f=backupPresetLibrary(true);message(f==File()?String("No preset library to back up"):"Presets backed up to "+f.getFullPathName());}
+        else if(result==53){const auto root=presetBackupRoot();root.createDirectory();root.revealToUser();}
         else if(result==50||result==51){
             const auto folder=browser.libraryFolder().getChildFile("Sets");folder.createDirectory();
             setChooser=std::make_unique<FileChooser>(result==50?"Save set":"Open set",folder,"*.optisynthset");
@@ -3651,7 +3688,9 @@ private:
             auto* root=new DynamicObject;
             root->setProperty("format","optisynth-set");root->setProperty("version",1);
             root->setProperty("tempo",tempo.getValue());root->setProperty("selected",layer);root->setProperty("layers",list);
+            backupPresetLibrary();keepPreviousVersion(file);   // request 236
             if(!file.replaceWithText(JSON::toString(var(root),false)))throw std::runtime_error("Could not write the set");
+            mirrorIntoBackup(file);
             return true;
         }catch(const std::exception& e){message(String("Set not saved: ")+e.what(),true);return false;}
     }

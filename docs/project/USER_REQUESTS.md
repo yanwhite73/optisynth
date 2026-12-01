@@ -2251,3 +2251,20 @@ Sent while 0.0.68 was being qualified. Plan for the user preset library:
 - "Back up presets now" and "Show preset backups" in Settings.
 
 Backups never delete or move a preset in the library itself.
+
+## 237 — Module names in the description; tags for descriptive words
+
+```text
+also, can you place module names in the description and leave tags for descriptive names
+```
+```text
+see:
+
+multisample, physical-model, hand-percussion
+
+Five articulations across C D E F G. Two strike zones and three strengths per articulation use local frame-drum WAVs when present.
+```
+
+Yan's example is "Frame drum / Skin and rim": its tags without the module name `frame-drum`. Plan:
+- the preset details show the patch's modules after the description, generated from the patch so they are always right, and searchable;
+- factory tags that only name a module or engine are removed, leaving words that describe the sound or its use.
