@@ -8,6 +8,11 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.66 — Grain presets play their own sequences; a key starts audio
+
+- **Grain presets** (request 219): Vowel cloud, Frozen vowels and Vowel stretch each have their own Memory loom sequence, so Play seq plays them, with or without Keep sequence. Frozen vowels builds slow chords from overlapping half notes across its eight voices.
+- **Starting audio** (request 218): the first key played (computer keyboard or on-screen) switches audio on, as Play seq already did. The keyboard hint says when the open preset browser is blocking typing.
+
 ## 0.0.65 — Grain sampler
 
 A new source module, **Grain sampler** (request 216), plays a stereo recording as grains.

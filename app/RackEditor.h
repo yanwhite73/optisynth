@@ -386,6 +386,11 @@ public:
             require(rollListen(document).rms>1e-3,"The grain sampler plays the dropped WAV");
         }
         setView("panel",false);resized();capture("grain-panel.png");
+        // Request 218: the keyboard hint explains silence; offline checks never open the device from a note.
+        showBrowser(true);timerCallback();require(keyboardHelp.getText().startsWith("Browser open"),"The keyboard hint says the browser blocks typing");
+        showBrowser(false);timerCallback();require(keyboardHelp.getText().contains("a key starts audio"),"The keyboard hint says a key starts audio");
+        keys.noteOn(1,60,.8f);keys.noteOff(1,60,0);require(!running,"Offline checks keep the audio device closed when a note plays");
+        player.note(60,false);player.releaseAll();
         require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
     }
     // Request 210: the header at the minimum and normal window sizes (docs/ui/HEADER_REDESIGN.md).
@@ -1080,6 +1085,7 @@ public:
     }
     // Native smoke checks and screenshots; no audio device is opened.
     void snapshots(const File& directory) {
+        offlineChecks=true;   // request 218: notes in checks must not open the audio device
         stopTimer();directory.createDirectory();
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
         {
@@ -2540,7 +2546,7 @@ private:
     std::vector<int> held;std::set<int> sustained;bool sustain=false;std::string selected;int activeCount=0;
     ComboBox output;
     TextButton add{"Add module"},remove{"Remove"},audio{"Audio off"},silence{"Silence"};
-    LoadMeter dspMeter;Label outputLabel,viewHint;
+    LoadMeter dspMeter;Label outputLabel,viewHint;bool offlineChecks=false,audioStarting=false;
     std::atomic<uint64_t> callbacks{0};uint64_t lastCallbacks=0;double lastCallbackAt=0;
     PresetDisplay presetDisplay;
     TextButton prevPreset{String::fromUTF8("\xe2\x80\xb9")},nextPreset{String::fromUTF8("\xe2\x80\xba")},favouriteButton{starOff},savePreset{"Save"};
@@ -3658,7 +3664,9 @@ private:
         audio.setColour(TextButton::textColourOnId,flowing?paper:Colour(0xffffb180));
         dspMeter.set(flowing,player.load.load());
     }
-    void handleNoteOn(MidiKeyboardState*,int,int note,float velocity) override {held.erase(std::remove(held.begin(),held.end(),note),held.end());held.push_back(note);player.note(note,true);player.noteEvent(note,velocity,true);}
+    void handleNoteOn(MidiKeyboardState*,int,int note,float velocity) override {
+        // Request 218: the first note played starts audio, as Play seq does (not in offline checks).
+        if(!running&&!offlineChecks&&!audioStarting){audioStarting=true;toggleAudio();audioStarting=false;}held.erase(std::remove(held.begin(),held.end(),note),held.end());held.push_back(note);player.note(note,true);player.noteEvent(note,velocity,true);}
     void handleNoteOff(MidiKeyboardState*,int,int note,float) override {held.erase(std::remove(held.begin(),held.end(),note),held.end());player.note(held.empty()?note:held.back(),!held.empty());player.noteEvent(note,0,false);}
     // MIDI thread: continuous controls go straight to atomics; notes are forwarded to the
     // message thread so the on-screen keyboard, mono and voice paths stay consistent.
@@ -3710,7 +3718,8 @@ private:
         std::array<bool,18> down{};for(size_t i=0;i<down.size();++i)down[i]=KeyPress::isKeyCurrentlyDown(TypingKeyboard::keys[i]);
         typing.update(enabled,down,KeyPress::isKeyCurrentlyDown('Z'),KeyPress::isKeyCurrentlyDown('X'),[this](int n){keys.noteOn(1,n,.8f);},[this](int n){keys.noteOff(1,n,0);});
         MidiBuffer discard;keys.processNextMidiBuffer(discard,0,1,false);
-        keyboardHelp.setText(String(enabled?"CAPS LOCK ON":"Caps Lock to play")+"  |  A W S E D F ...   Z/X octave  |  base "+MidiMessage::getMidiNoteName(typing.base,true,true,4),dontSendNotification);
+        // Request 218: say why typing is silent while the preset browser is open, and that a key starts audio.
+        keyboardHelp.setText(String(browser.isVisible()?"Browser open: click outside it to play from the keyboard":enabled?"CAPS LOCK ON":"Caps Lock to play")+(running?"":"  |  a key starts audio")+"  |  A W S E D F ...   Z/X octave  |  base "+MidiMessage::getMidiNoteName(typing.base,true,true,4),dontSendNotification);
         repaint(335,getHeight()-155,170,20);
     }
 };

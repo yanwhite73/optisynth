@@ -2040,3 +2040,26 @@ The measurement probe is `build/studies/character-217/probe.cpp`. The first vers
 
 The research and the proposed order of work are in `docs/research/modules/FILTERS_AND_CHARACTER.md`. Nothing is implemented yet. Yan is asked which patches sound harshest, so the next measurements target them.
 
+## 1 December 2026 — Grain presets without sequences, and advice that left Yan without one (requests 218–219)
+
+**What happened.**
+- *218.* After relaunching for 0.0.65, Yan unticked Keep sequence, as I had suggested, and heard nothing. Offline, the presets play through the player's keyboard path at rms 0.029–0.030, so the engine was fine. The likely live causes:
+  - Audio starts off after a relaunch, and only Play seq switched it on; played keys did not, and hardware MIDI opens only with audio.
+  - The computer keyboard is disabled while the browser is open, and focus was in its search box.
+- *219.* Yan: "The sequencer may not be present in your patch, which is an omission / dont tell me to uncheck keep sequencer and then have no alternative seq". The three grain presets were the only new factory sounds shipped without their own sequence, so unticking Keep sequence left nothing to play them.
+
+**Cost.** Two rounds of Yan testing a preset that could not play as described.
+
+**Correction.**
+- Each grain preset has its own Memory loom sequence, and its description starts with "Press Play seq".
+- The first played note starts audio, except in offline checks.
+- The keyboard hint now says when the open browser is blocking typing, and that a key starts audio.
+- The patch gains were re-measured with the sequences: 0.0304, 0.0385 and 0.0247 before the trims; the final values are in the delivery entry.
+
+**Prevention.**
+- A factory sound ships with its own sequence, so it can be played without the keyboard, unless it is explicitly a keyboard template.
+- Advice to change a setting must say what the user will hear afterwards. If that is nothing, fix the patch instead of giving the advice.
+- A native check renders each new factory sound as shipped, with its sequence.
+
+After trimming, the three presets measure rms 0.0304, 0.0308 and 0.0296 with their sequences. A default audit (45 patches, `build/studies/roll-219/defaults/`) returned sounding results in every mode; the only refusals are the two module dice seen before.
+

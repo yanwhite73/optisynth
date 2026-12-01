@@ -111,9 +111,9 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {45,1795953628,{"Aether / Bow and mallet","Keys","Each key strikes the body and then bows it while held. Bow and Strike set the blend, Contour the swell, Geometry the material and Space the width and room.",{"elements","modal","bowed","keyboard"}},"panel"},
         {44,1795790106,{"Cumulus / Drifting repeats","Texture","Play a few short notes. Position sets the delay, Drift rate moves it slowly, and Freeze holds the captured phrase.",{"clouds","delay","keyboard","movement"}},"panel"},
         {43,1795790105,{"Halo / Open strings","Keys","Play a broken chord and let the strings overlap. Structure retunes the sympathetic strings and Damping sets how long they ring.",{"rings","resonator","strings","keyboard"}},"panel"},
-        {52,1796083200,{"Vowel cloud","Texture","The grain sampler scattering a built-in vowel chord into a long reverb. Drop a WAV on the grain sampler to use your own recording.",{"granular","sample","texture","evolving"}},"modular"},
-        {53,1796083200,{"Frozen vowels","Pad","Eight voices of frozen grains from the built-in vowel recording, the read point drifting slowly.",{"granular","sample","pad","polyphonic"}},"panel"},
-        {54,1796083200,{"Vowel stretch","Keys","Grains read the recording at its own speed at any pitch, so the vowels move in time whatever key you play.",{"granular","sample","time-stretch"}},"panel"},
+        {52,1796083200,{"Vowel cloud","Texture","Press Play seq: a slow Memory loom phrase drifts through a cloud of grains from a built-in vowel chord, into a long reverb. Play the keys too, or drop a WAV on the grain sampler to use your own recording.",{"granular","sample","texture","evolving","sequence"}},"modular"},
+        {53,1796083200,{"Frozen vowels","Pad","Press Play seq: overlapping half notes build slow chords from frozen grains of the built-in vowel recording, the read point drifting. Play chords on the keys too.",{"granular","sample","pad","polyphonic","sequence"}},"panel"},
+        {54,1796083200,{"Vowel stretch","Keys","Press Play seq: each held note reads the vowel recording at its own speed at any pitch, so the vowels move in time whatever key plays.",{"granular","sample","time-stretch","sequence"}},"panel"},
         {42,1795782633,{"Halo into Cumulus","Texture","A sequence strums Halo's sympathetic strings and Cumulus turns them into a granular cloud with reverb. Try Halo's Resonator button and Cumulus' Freeze.",{"resonator","granular","sequence","ambient"}},"panel"},
         {41,1795778989,{"Mala / Handpan drift","Texture","A steel handpan improvises in D minor and Mala turns it into slow clouds: long smooth grains, then an octave shimmer, then Freeze holds the harmony while the melody carries on. Each pass wanders differently.",{"granular","generative","handpan","ambient"}},"panel"},
         {40,1795734175,{"Seed rain","Texture","The reed chord falling through Mala's grains. Density sets how often seeds fall and Time how far back they reach. Press Freeze to hold the cloud.",{"granular","texture","reverb"}},"panel"},
@@ -473,31 +473,37 @@ inline RackDocument shuttleGlass(float gain){
 }
 // Request 216: the grain sampler with the built-in vowel recording.
 inline RackDocument grainStarter(int which,float) {
-    // Trims measured with the roll check's notes so each patch sits near the other factory sounds (rms ~0.03).
-    RackDocument d;d.gain=which==52?.35f:which==53?.65f:.5f;d.tempo=90;
+    // Trims measured with each patch's own sequence (request 219) so it sits near the other factory sounds (rms ~0.03).
+    RackDocument d;d.gain=which==52?.35f:which==53?.52f:.6f;d.tempo=90;
     if(which==52){
-        d.graph.nodes={{"grains","sample.grain",{{"mode",1},{"position",.2f},{"scan",.08f},{"size",.18f},{"density",6},{"shape",.5f},{"spray",.35f},{"spread",.75f},{"attack",.4f},{"release",2.5f},{"level",.8f}}},
+        d.tempo=72;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",8},{"division",4},{"seed",2203},{"density",.85f},{"gate",.9f},{"root",57},{"scale",5},{"spread",12},{"pitch_drift",2}}},
+            {"grains","sample.grain",{{"mode",1},{"position",.2f},{"scan",.08f},{"size",.18f},{"density",6},{"shape",.5f},{"spray",.35f},{"spread",.75f},{"attack",.4f},{"release",2.5f},{"level",.8f}}},
             {"space","fx.reverb",{{"mix",.35f},{"time_s",9},{"damping",.4f},{"mod_depth",12},{"predelay_ms",30}}}};
-        d.graph.connections={{{"grains","out"},{"space","in"}}};d.graph.outputs={{"space","out"}};
+        d.graph.connections={{{"sequence","notes"},{"grains","notes"}},{{"grains","out"},{"space","in"}}};d.graph.outputs={{"space","out"}};
         d.panel={"graphite",{{"CLOUD",{{"grains","","Recording"},{"grains","position","Position"},{"grains","scan","Scan"},{"grains","size","Size"},{"grains","density","Density"},
             {"grains","spray","Spray"},{"grains","pitch_spray","Pitch spray"},{"grains","shape","Shape"}}},
             {"VOICE",{{"grains","attack","Attack"},{"grains","release","Release"},{"grains","spread","Spread"},{"space","mix","Reverb"}}}}};
     }else if(which==53){
-        d.graph.nodes={{"drift","mod.lfo",{{"rate",.05f},{"wave",0},{"depth",1}}},
+        d.tempo=64;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",6},{"division",4},{"seed",4127},{"density",1},{"gate",.95f},{"root",48},{"scale",2},{"spread",12},{"pitch_drift",1}}},
+            {"drift","mod.lfo",{{"rate",.05f},{"wave",0},{"depth",1}}},
             {"grains","sample.grain",{{"mode",0},{"position",.45f},{"scan",0},{"size",.32f},{"density",5},{"shape",.5f},{"spray",.08f},{"spread",.5f},{"attack",.9f},{"release",3},{"level",.8f}}},
             {"voices","voice.mix",{{"voices",8},{"spread",.8f},{"level",2.f}}},
             {"chorus","fx.chorus",{{"mix",.3f},{"rate_hz",.2f}}},
             {"space","fx.reverb",{{"mix",.32f},{"time_s",10},{"damping",.35f},{"mod_depth",14},{"predelay_ms",40}}}};
-        d.graph.connections={{{"grains","mono"},{"voices","in"}},{{"voices","out"},{"chorus","in"}},{{"chorus","out"},{"space","in"}}};
+        d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"grains","mono"},{"voices","in"}},{{"voices","out"},{"chorus","in"}},{{"chorus","out"},{"space","in"}}};
         d.graph.modulations={{{"drift","out"},{"grains","position"},.12f}};
         d.graph.outputs={{"space","out"}};
         d.panel={"graphite",{{"GRAINS",{{"grains","","Recording"},{"grains","position","Position"},{"grains","size","Size"},{"grains","density","Density"},{"grains","spray","Spray"},{"grains","shape","Shape"}}},
             {"MOVEMENT",{{"drift","rate","Drift rate"}}},
             {"VOICE",{{"grains","attack","Attack"},{"grains","release","Release"},{"chorus","mix","Chorus"},{"space","mix","Reverb"}}}}};
     }else{
-        d.graph.nodes={{"grains","sample.grain",{{"mode",0},{"position",0},{"scan",1},{"size",.07f},{"density",4},{"shape",.5f},{"spray",.01f},{"spread",.2f},{"attack",.005f},{"release",.4f},{"level",.8f}}},
+        d.tempo=84;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",8},{"division",4},{"seed",913},{"density",.85f},{"gate",.9f},{"root",60},{"scale",1},{"spread",12},{"pitch_drift",2}}},
+            {"grains","sample.grain",{{"mode",0},{"position",0},{"scan",1},{"size",.07f},{"density",4},{"shape",.5f},{"spray",.01f},{"spread",.2f},{"attack",.005f},{"release",.4f},{"level",.8f}}},
             {"echo","fx.delay",{{"mix",.18f},{"time_l_ms",380},{"time_r_ms",570},{"feedback",.3f},{"lowpass_hz",4200}}}};
-        d.graph.connections={{{"grains","out"},{"echo","in"}}};d.graph.outputs={{"echo","out"}};
+        d.graph.connections={{{"sequence","notes"},{"grains","notes"}},{{"grains","out"},{"echo","in"}}};d.graph.outputs={{"echo","out"}};
         d.panel={"graphite",{{"STRETCH",{{"grains","","Recording"},{"grains","scan","Speed"},{"grains","size","Size"},{"grains","density","Density"},{"grains","shape","Shape"},{"grains","pitch","Pitch"}}},
             {"VOICE",{{"grains","attack","Attack"},{"grains","release","Release"},{"grains","level","Level"},{"echo","mix","Echo"}}}}};
     }
