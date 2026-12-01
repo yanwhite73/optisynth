@@ -2015,10 +2015,33 @@ add normalize checkbox
 add saved paths and tagging functionality
 ```
 
-## 220 — Module power buttons show the reverse state
+## 221 — Module power buttons show the reverse state
+
+Logged first as a second "220": another session numbered its sample-folder request 220 at the same time.
 
 ```text
 the device on/off states seem reversed - peach should be on and grey should be off (lighter than black)
 ```
 
 About 0.0.66. The module power (bypass) buttons light peach when a module is bypassed and stay dark when it is on. Reverse it: peach when the module is on, and a grey lighter than black when it is bypassed.
+
+## 222 — Questions: Halo pitching, envelope LFO, LFO depth, saved sequences, undo
+
+```text
+Halo structure - less pitching? Might have been delay time
+ADSR lfo bug?
+Lfo - why is depth bipolar?
+Changing seq after saving affects saved patch?
+Undo not working on persistent lithophone
+just explain who and why for the pitching, not necessarily a bug or something to change
+moving structure on some patches may be introducing subtle pitch changes - why is that?
+```
+
+About 0.0.66 and the user preset "Halo persistent lithophone" (Halo on Inharmonic string, Structure 0.41, into Chorus, Cumulus, Stereo delay, Mala, Stereo delay). Findings, from source and an offline probe; nothing changed yet:
+
+- **Pitching.** On the Inharmonic string and String and reverb resonators, Structure sets dispersion. The unchanged upstream string puts an allpass inside the delay loop without compensating its low-frequency delay, so the note goes sharp: about +25 cents at 0.3, +150 at 0.4, +240 at 0.6, falling to +60 to +110 at maximum. Near 0.41 each 0.01 of Structure moves pitch about 10 cents. Modal keeps the fundamental exactly. In the lithophone patch, Mala's Pitch amount (0.17, nothing patched into its pitch input) adds random grain pitch movement of up to about half a semitone, and two LFOs on Halo's FM amount (a fine tune when the FM input is empty) drift the pitch by 0 to +10 cents. See `docs/research/modules/HALO_STRUCTURE_PITCH.md`.
+- **Envelope and LFO.** Modulation of envelope times is linear in seconds across the whole range (`movementValue`), while the knobs and rolls are logarithmic. A depth of 11% moves Attack by ±0.9 s wherever the knob sits, and clips at 0 on the other side. Asked Yan whether this matches what they heard.
+- **Bipolar depth.** The LFO's own Depth is 0–1. Route amounts are −1 to +1 so that a negative amount inverts the movement; the LFO swings both sides of the knob's setting.
+- **Saved sequence.** Preset files are written only by Save, Replace and browser metadata edits (which keep the file's sound), and user presets are read from disk on every load. No mechanism found; asked Yan for the steps.
+- **Undo.** "Undo last roll" is one level and covers rolls only. Saving clears it (`saveToLibrary` resets `rollUndo`), any other edit after the roll blocks it, and knob edits outside the sequencer editors have no Cmd+Z. The lithophone file was saved at 13:46:19.
+

@@ -223,3 +223,7 @@ The [organic percussion study](modules/ORGANIC_PERCUSSION.md) covers bubble synt
 
 [FILTERS_AND_CHARACTER.md](modules/FILTERS_AND_CHARACTER.md) contains the measurements and the filter sources. Both the analog VCO and the Plaits VA saw alias at −40 dB (C3) to −26 dB (G7) against a −50 dB method floor; the filter's oversampling makes no difference because the aliasing arrives with the oscillator. The sources are the literature (Zavalishin's TPT book, ADAA), adoptable code (Faust `moog_vcf` under an MIT-style licence, MoogLadders, Airwindows) and study-only GPL collections (Surge XT, Vital, OB-Xf). Proposed order: oscillator anti-aliasing, ADAA saturators, a modelled filter family, an optional analog output character, and listening comparisons.
 
+## Halo's Structure and pitch (request 222)
+
+[HALO_STRUCTURE_PITCH.md](modules/HALO_STRUCTURE_PITCH.md) measures how Structure moves Halo's pitch. On the Inharmonic string and String and reverb resonators, the upstream dispersion allpass is not compensated, so notes go sharp by up to about 2.5 semitones (+150 cents at 0.4, +240 at 0.6); Modal keeps its fundamental exactly. It also lists the other pitch sources in the "Halo persistent lithophone" user preset: Mala's random grain pitch, and LFOs on Halo's FM amount, which acts as fine tuning.
+
