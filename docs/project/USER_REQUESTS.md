@@ -2059,3 +2059,28 @@ Analog pad siren call now opens correctly. It must have been a change seq with p
 ```
 
 Follows request 222. The agent's answer described "Halo persistent lithophone", not the patch Yan was playing, and did not name the LFO on Halo's Structure. "Analog pad siren call" resolves the 222 saved-sequence question: it was the Keep current sequence setting, not a fault.
+
+## 224 — Feature request: a drum machine engine
+
+```text
+ok for now, log a new feature request / engine:
+
+Drum machine
+Could be separate voice
+Techno, ambient, downtempo, organic drum sounds, tala
+samples, synthesis, modal/modelling and mixed modes
+generative sequencers
+awareness of hihat patterns and delay lines
+fx section, fully modular
+able to generate polyrhythmic lines, patterns, parts, evolving sequences
+
+Inspiration:
+Microtonic
+battery
+modular drum machines and sequencers
+organic drums: frame drum, udu etc
+
+techno book scanned pages
+```
+
+Logged only; no work started. Queued as programme item 10 in `MODULE_PROGRAMME.md`. Existing parts to build on: the drum modules `drum.analog`, `drum.frame`, `drum.pakhawaj`, `drum.skin_vessel` (frame drum to udu) and `drum.droplet`; the sequencers `seq.orbit` (four Euclidean rings), `seq.euclidean`, `seq.probability` and `seq.performance`; and the studies `docs/research/modules/ORGANIC_PERCUSSION.md` and `HAND_DRUM_ACOUSTICS.md`. Microtonic and Battery are references to study, not designs to copy. Open question: where are the scanned techno book pages? No file with that name was found on this Mac.
