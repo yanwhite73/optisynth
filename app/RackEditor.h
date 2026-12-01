@@ -927,12 +927,18 @@ public:
             require(document.rollLocks.count("aether") && !aetherRow->die.isEnabled() && aetherCard->rollLockButton.getToggleState(),"List lock also locks rack dice");
             aetherRow->bypass.onClick();
             const auto recalled=readRack(rackJSON(document));
-            require(node(recalled,"aether").bypassed && handles.at("aether")->bypassed && aetherCard->bypassButton.getToggleState() &&
+            require(node(recalled,"aether").bypassed && handles.at("aether")->bypassed && !aetherCard->bypassButton.getToggleState() &&
                     aetherRow->lock.getToggleState(),"Bypass syncs with the module, saves and leaves the lock intact");
             {FileOutputStream stream(directory.getChildFile("roll-module-wiring.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Module tools capture");}
+            {   // Request 220: the power switch is grey while bypassed and peach while on.
+                auto image=aetherCard->createComponentSnapshot(aetherCard->getLocalBounds());FileOutputStream stream(directory.getChildFile("power-bypassed.png"));stream.setPosition(0);stream.truncate();
+                require(PNGImageFormat().writeImageToStream(image,stream)&&aetherCard->bypassButton.findColour(TextButton::buttonColourId)==Colour(0xff6c7377),"Bypassed power switch capture");}
             aetherCard->bypassButton.onClick();
-            require(!aetherRow->bypass.getToggleState() && !handles.at("aether")->bypassed,"Module re-enable reaches the list and live runtime");
+            require(aetherRow->bypass.getToggleState() && !handles.at("aether")->bypassed && aetherCard->bypassButton.getToggleState(),
+                    "Module re-enable reaches the list and live runtime, and the power switch lights");
+            {auto image=aetherCard->createComponentSnapshot(aetherCard->getLocalBounds());FileOutputStream stream(directory.getChildFile("power-on.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(image,stream),"Power switch on capture");}
             aetherCard->rollLockButton.onClick();
             require(!aetherRow->lock.getToggleState() && aetherRow->die.isEnabled(),"Rack unlock updates the list");
             button("Patch").setToggleState(true,sendNotificationSync);

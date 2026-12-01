@@ -2065,3 +2065,7 @@ After trimming, the three presets measure rms 0.0304, 0.0308 and 0.0296 with the
 
 Delivered as 0.0.66 from the main checkout (executable SHA-256 `88201d0ca862…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/keys-0.0.66/`.
 
+## 1 December 2026 — Power switch states reversed (request 220)
+
+`HeaderLook::moduleBypass` set the toggle state to *bypassed*, so the lit (peach) state meant off. Every power switch (card, Randomise module list, synth-panel section) draws through that one function. It now sets the toggle state to *on*, with grey (`0xff6c7377`) and a light icon for bypassed. No click handler read the toggle state, since all of them call `toggleModuleBypass`, so behaviour is unchanged. The two native checks that read the state were updated, and captures of both states are in `build/reviews/power-220/power-on.png` and `power-bypassed.png`.
+
