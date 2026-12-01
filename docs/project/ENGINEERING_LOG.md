@@ -2032,3 +2032,5 @@ The Voice mixer's input is mono, and the mixer sums each voice to mono before sp
 
 **Evidence.** 695 modular checks, the native suite, and roll audits at the default settings (45 patches) and at Yan's settings (148 patches, 1 draw per mode). All are recorded in the contract.
 
+Delivered as 0.0.65 from the main checkout (executable SHA-256 `8083381f6a38…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/grain-0.0.65/`.
+
