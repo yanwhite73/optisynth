@@ -8,6 +8,13 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.70 — Tags describe the sound; modules are listed in the details
+
+Request 237:
+- **Details:** the preset browser shows "Modules: …" after the description, generated from the patch, and searching a module name finds its presets.
+- **Factory tags:** tags that only named a module or engine were removed from 35 presets (optidrummer, frame-drum, pakhawaj, elements, rings, clouds, macro-oscillator, twin-loops, memory, orbit, performance, pattern, stage, probability, spectral, low-pass-gate, resonator, poly-mod). Frame drum / Skin and rim now reads multisample, physical-model, hand-percussion.
+- **Check:** a native check keeps factory tags from repeating one of their own modules' names. User presets keep the tags you gave them.
+
 ## 0.0.69 — Preset backups
 
 Request 236: `~/Music/Optisynth/Preset backups/` sits beside the library.

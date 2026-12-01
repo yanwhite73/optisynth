@@ -184,6 +184,7 @@ public:
         std::vector<std::string> out;for(const auto& t:list)out.push_back(t.first);return out;
     }
     std::vector<std::string> tagSuggestions() const {return suggested;}
+    const std::vector<PresetEntry>& allEntries() const {return entries;}
     // Replaces the word being typed with a suggestion and starts the next tag.
     bool acceptTagSuggestion(int index){
         if(index<0||index>=int(suggested.size()))return false;
@@ -335,7 +336,7 @@ private:
         const auto* e=selectedEntry();
         title.setText(e?String(e->info.name):"No preset selected",dontSendNotification);
         meta.setText(e?String(e->factory()?"Factory":"User")+"  /  "+String(e->category())+(e->view=="panel"?"  /  opens in panel view":""):String(),dontSendNotification);
-        description.setText(e?String(e->info.description)+(e->factory()?"":"\n\n"+e->file.getFileName()):String("Choose a preset from the list. Double-click or press Return to load it."),dontSendNotification);
+        description.setText(e?String(e->info.description)+(e->modules.empty()?String():"\n\nModules: "+String(e->modules))+(e->factory()?"":"\n\n"+e->file.getFileName()):String("Choose a preset from the list. Double-click or press Return to load it."),dontSendNotification);
         favouriteButton.setButtonText(e&&isFavourite(e->key)?starOn+" Favourite":starOff+" Favourite");
         if(e){nameEdit.setText(e->info.name,false);setCategory(e->info.category);tagsEdit.setText(joinTags(e->info.tags),false);notesEdit.setText(e->info.description,false);}
         note.setText({},dontSendNotification);

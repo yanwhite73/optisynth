@@ -520,13 +520,24 @@ public:
         browser.rescan();
         const auto c=browser.categoryChoices();
         require(std::find(c.begin(),c.end(),"Field recordings")!=c.end(),"a new category is offered once a preset uses it ("+result+")");
+        // Request 237: module names belong in the details; tags describe the sound.
+        const auto* frame=browser.entry("factory:28");
+        require(frame&&frame->info.tags==std::vector<std::string>{"multisample","physical-model","hand-percussion"}&&String(frame->modules).contains("Frame drum"),
+                "Frame drum / Skin and rim: descriptive tags, with its modules in the details");
+        {PresetFilter f;f.search="optidrummer";int n=0;for(const auto& e:browser.allEntries())n+=presetMatches(e,f,{})?1:0;
+         require(n>=6,"searching a module name finds its presets through the module list");}
+        for(const auto& e:browser.allEntries())if(e.factory())
+            for(const auto& m:StringArray::fromTokens(String(e.modules),",",""))
+                require(std::find(e.info.tags.begin(),e.info.tags.end(),normaliseTag(m.trim().toStdString()))==e.info.tags.end(),
+                        "factory tag repeats a module name: "+e.info.name+" / "+m.trim().toStdString());
         // Remove the fixture so later checks see the library as they left it.
         for(const auto& f:browser.libraryFolder().findChildFiles(File::findFiles,true,"Category check*"))f.deleteFile();
         browser.rescan();
         showBrowser(false);
         require(directory.getChildFile("categories-tags-check.txt").replaceWithText(
             "PASS: tags suggest known words while typing (drum-ma -> drum-machine), a suggestion completes the word, suggestions skip listed tags; "
-            "a preset saved with a new category puts that category in the save form's list.\n"),"receipt");
+            "a preset saved with a new category puts that category in the save form's list; "
+            "Frame drum / Skin and rim has descriptive tags and lists its modules; module names are searchable; no factory tag repeats one of its modules.\n"),"receipt");
     }
     // Request 234: layers A–D play together, with a mixer and sets.
     void layerChecks(const File& directory){

@@ -2268,3 +2268,8 @@ Five articulations across C D E F G. Two strike zones and three strengths per ar
 Yan's example is "Frame drum / Skin and rim": its tags without the module name `frame-drum`. Plan:
 - the preset details show the patch's modules after the description, generated from the patch so they are always right, and searchable;
 - factory tags that only name a module or engine are removed, leaving words that describe the sound or its use.
+
+**Outcome (237).** Delivered in 0.0.70 (executable `520a1ca50ea4…`):
+- the details show "Modules: …" generated from each patch, which search also reads;
+- 18 module or engine names were removed from factory tags across 35 presets;
+- a native check stops factory tags repeating their own modules' names.

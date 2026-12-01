@@ -24,11 +24,33 @@ private:
 };
 struct PresetEntry {
     std::string key;PresetInfo info;std::string view;int starter=-1;juce::File file;juce::Time updated;
+    std::string modules;   // request 237: the patch's modules, shown after the description and searched
     bool factory() const {return starter>=0;}
     std::string category() const {return info.category.empty()?"Uncategorised":info.category;}
 };
 inline std::string lowerCase(std::string s){for(auto& c:s)c=char(std::tolower(static_cast<unsigned char>(c)));return s;}
 inline std::string joinTags(const std::vector<std::string>& tags){std::string s;for(const auto& t:tags)s+=(s.empty()?"":", ")+t;return s;}
+// Request 237: module names (as the module browser shows them), once each, in rack order.
+inline std::string moduleNames(const std::vector<std::string>& types){
+    std::vector<std::string> names;
+    for(const auto& t:types){
+        std::string n;try{n=panel(t).name;}catch(const std::exception&){continue;}
+        if(std::find(names.begin(),names.end(),n)==names.end())names.push_back(n);
+    }
+    std::string s;for(const auto& n:names)s+=(s.empty()?"":", ")+n;return s;
+}
+inline std::string moduleNames(const juce::var& patch){
+    std::vector<std::string> types;
+    if(const auto* nodes=patch["nodes"].getArray())for(const auto& n:*nodes)types.push_back(n["type"].toString().toStdString());
+    return moduleNames(types);
+}
+inline std::string factoryModuleNames(int starter){
+    static std::map<int,std::string> cache;   // message thread only
+    if(auto it=cache.find(starter);it!=cache.end())return it->second;
+    std::string names;
+    try{std::vector<std::string> types;for(const auto& n:factoryDocument(starter,RackDocument{}.gain).graph.nodes)types.push_back(n.type);names=moduleNames(types);}catch(const std::exception&){}
+    return cache[starter]=names;
+}
 // Reads only the browser fields of a patch file; full validation happens on load.
 inline PresetEntry readPresetEntry(const juce::File& file) {
     if(file.getSize()>2*1024*1024)throw std::runtime_error("Patch file too large");
@@ -37,6 +59,7 @@ inline PresetEntry readPresetEntry(const juce::File& file) {
     PresetEntry e{"user:"+file.getFullPathName().toStdString(),{},{},-1,file,file.getLastModificationTime()};
     if(value["version"].isInt()&&int(value["version"])>=6){RackDocument d;readPresetFields(value,d);e.info=d.info;e.view=d.view;}
     if(e.info.name.empty())e.info.name=file.getFileNameWithoutExtension().toStdString();
+    e.modules=moduleNames(value);
     return e;
 }
 inline RackDocument readLibraryPatch(const PresetEntry& entry){
@@ -51,6 +74,7 @@ inline std::vector<PresetEntry> scanPresets(const std::vector<juce::File>& folde
     std::set<std::string> seen;
     for(const auto& f:factoryPresets()){
         PresetEntry e{"factory:"+std::to_string(f.starter),f.info,f.view,f.starter,{},juce::Time(f.updatedSeconds*1000)};
+        e.modules=factoryModuleNames(f.starter);
         if(!folders.empty()){
             e.file=folders.front().getChildFile("Factory").getChildFile(juce::String(f.starter)+".optisynth");
             seen.insert(e.file.getFullPathName().toStdString());
@@ -91,7 +115,7 @@ inline bool presetMatches(const PresetEntry& e,const PresetFilter& f,const std::
     if(!f.category.empty()&&e.category()!=f.category)return false;
     for(const auto& t:f.tags)if(std::find(e.info.tags.begin(),e.info.tags.end(),t)==e.info.tags.end())return false;
     if(!f.search.empty()){
-        const auto haystack=lowerCase(e.info.name+" "+e.category()+" "+joinTags(e.info.tags)+" "+e.info.description);
+        const auto haystack=lowerCase(e.info.name+" "+e.category()+" "+joinTags(e.info.tags)+" "+e.info.description+" "+e.modules);
         std::istringstream words(lowerCase(f.search));std::string word;
         while(words>>word)if(haystack.find(word)==std::string::npos)return false;
     }
