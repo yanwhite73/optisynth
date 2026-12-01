@@ -48,6 +48,25 @@ static void playerLayerChecks() {
         const auto selected = run(p, .5);
         check(selected[3] > 1e-3, "The selected layer plays from the keys");
     }
+    {   // Request 241: with Multi off only the selected layer plays; the others fade, then stop rendering.
+        Player p; p.gain = .5f; p.setLayerGain(1, .7f); p.playing = true;
+        p.publish(0, std::make_unique<Runtime>(rackPreset(0)));
+        p.publish(1, std::make_unique<Runtime>(drums()));
+        p.mix(1).keys = true; p.note(57, true);
+        run(p, .5);
+        check(p.mix(1).running.load(), "With Multi on every loaded layer renders");
+        p.selectedOnly = true;
+        const auto single = run(p, 1);
+        check(single[2] > 1e-3 && single[3] < 1e-6, "Multi off: the selected layer plays and the others are silent");
+        check(!p.mix(1).running.load(), "Multi off: a silent layer stops rendering");
+        p.selectedOnly = false;
+        const auto again = run(p, 1);
+        check(p.mix(1).running.load() && again[3] > 1e-3, "Multi on again: the layer plays once more");
+        p.selectLayer(1); p.selectedOnly = true;
+        const auto switched = run(p, 1);
+        check(switched[3] > 1e-3 && switched[2] < 1e-6 && !p.mix(0).running.load(), "Multi off follows the selected layer");
+        p.collect();
+    }
     {   // Pan and clearing a layer.
         Player p; p.gain = .5f;
         p.publish(0, std::make_unique<Runtime>(rackPreset(0)));

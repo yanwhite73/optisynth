@@ -149,7 +149,8 @@ inline std::vector<PresetEntry> scanPresets(const std::vector<juce::File>& folde
     return list;
 }
 struct PresetFilter {
-    std::string collection="all";   // all, favourites, factory, user, multis
+    std::string collection="all";   // all, favourites, factory, user
+    bool multis=false;              // request 241: the Multis list; patches and multis never mix
     std::string category;           // empty: every category
     std::set<std::string> tags;     // all must match
     std::string search;             // every word must appear
@@ -158,7 +159,7 @@ inline bool presetMatches(const PresetEntry& e,const PresetFilter& f,const std::
     if(f.collection=="favourites"&&!favourites.count(e.key))return false;
     if(f.collection=="factory"&&!e.factory())return false;
     if(f.collection=="user"&&e.factory())return false;
-    if(f.collection=="multis"&&!e.multi)return false;
+    if(e.multi!=f.multis)return false;
     if(!f.category.empty()&&e.category()!=f.category)return false;
     for(const auto& t:f.tags)if(std::find(e.info.tags.begin(),e.info.tags.end(),t)==e.info.tags.end())return false;
     if(!f.search.empty()){

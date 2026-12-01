@@ -26,9 +26,7 @@ public:
     std::function<void()> close,importFile,exportFile;
     // Returns "" on success, "exists" when overwrite is needed, otherwise an error.
     std::function<std::string(const PresetInfo&,bool panelView,bool overwrite)> saveCurrent;
-    // Request 240: save every layer as a multi; the form's starting details for a patch or a multi.
-    std::function<std::string(const PresetInfo&,bool overwrite)> saveMulti;
-    std::function<PresetInfo(bool multi)> formInfo;
+    std::function<void(bool multis)> kindChanged;   // request 241: the Patches or Multis tab was chosen
     std::function<void(const std::string& key,const PresetInfo&)> infoEdited;
     std::function<void()> favouritesChanged;
     PresetFilter filter;
@@ -36,7 +34,7 @@ public:
     PresetBrowser(Preferences& preferences,juce::File libraryFolder):prefs(preferences),library(std::move(libraryFolder)){
         setWantsKeyboardFocus(true);
         for(auto* c:std::initializer_list<juce::Component*>{&collections,&categories,&search,&clearFilters,&table,&title,&meta,&description,&loadButton,&favouriteButton,
-            &nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit,&panelToggle,&multiToggle,&apply,&cancel,&note,&saveNew,
+            &nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit,&panelToggle,&patchesTab,&multisTab,&apply,&cancel,&note,&saveNew,
             &folderLabel,&addFolder,&reveal,&importButton,&exportButton,&keepSequence,&closeButton})addAndMakeVisible(c);
         for(auto* list:{&collections,&categories}){list->setRowHeight(28);list->setColour(ListBox::backgroundColourId,Colours::transparentBlack);list->setColour(ListBox::outlineColourId,Colours::transparentBlack);}
         collections.setModel(&collectionRows);categories.setModel(&categoryRows);
@@ -73,9 +71,12 @@ public:
         tagsEdit.addKeyListener(&tabCompleter);
         tabCompleter.complete=[this]{return acceptTagSuggestion(0);};
         categoryBox.setColour(ComboBox::backgroundColourId,Colour(0xff262b2f));categoryBox.setColour(ComboBox::textColourId,paper);categoryBox.setColour(ComboBox::outlineColourId,Colour(0xff3c4449));
-        multiToggle.setButtonText("Save every layer as a multi");multiToggle.setColour(ToggleButton::textColourId,paper);multiToggle.setColour(ToggleButton::tickColourId,paper);
-        multiToggle.setTooltip("A multi keeps all four layers, the mixer and the tempo. Off: save only the layer you are editing.");
-        multiToggle.onClick=[this]{showFormFor(multiToggle.getToggleState());};
+        // Request 241: patches and multis are separate lists.
+        for(auto* t:{&patchesTab,&multisTab}){t->setClickingTogglesState(false);t->setColour(TextButton::buttonOnColourId,Colour(0xff86b9c7));t->setColour(TextButton::textColourOnId,Colour(0xff1c2125));}
+        patchesTab.setConnectedEdges(Button::ConnectedOnRight);multisTab.setConnectedEdges(Button::ConnectedOnLeft);
+        patchesTab.setTooltip("Patches: one sound, loaded into the layer you are editing");multisTab.setTooltip("Multis: every layer, the mixer and the tempo");
+        patchesTab.onClick=[this]{showKind(false);if(kindChanged)kindChanged(false);};multisTab.onClick=[this]{showKind(true);if(kindChanged)kindChanged(true);};
+        patchesTab.setToggleState(true,dontSendNotification);
         panelToggle.setButtonText("Open in synth panel view");panelToggle.setColour(ToggleButton::textColourId,paper);panelToggle.setColour(ToggleButton::tickColourId,paper);
         loadButton.onClick=[this]{if(const auto* e=selectedEntry())if(load)load(*e);};
         favouriteButton.onClick=[this]{if(const auto* e=selectedEntry())toggleFavourite(e->key);};
@@ -121,9 +122,9 @@ public:
         auto count=[&](const PresetFilter& f){int n=0;for(const auto& e:entries)n+=presetMatches(e,f,favourites)?1:0;return n;};
         collectionRows.refreshing=categoryRows.refreshing=true;
         collectionRows.rows.clear();
-        for(const auto& [label,value]:std::vector<std::pair<juce::String,std::string>>{{"All presets","all"},{starOn+"  Favourites","favourites"},{"Factory","factory"},{"User library","user"},{"Multis","multis"}}){
-            PresetFilter f;f.collection=value;collectionRows.rows.push_back({label,value,count(f)});}
-        categoryRows.rows.clear();PresetFilter within;within.collection=filter.collection;
+        for(const auto& [label,value]:std::vector<std::pair<juce::String,std::string>>{{filter.multis?String("All multis"):String("All patches"),"all"},{starOn+"  Favourites","favourites"},{"Factory","factory"},{"User library","user"}}){
+            PresetFilter f;f.collection=value;f.multis=filter.multis;collectionRows.rows.push_back({label,value,count(f)});}   // counts within the tab (request 241)
+        categoryRows.rows.clear();PresetFilter within;within.collection=filter.collection;within.multis=filter.multis;
         categoryRows.rows.push_back({"Any category","",count(within)});
         std::vector<std::string> names=presetCategories();
         for(const auto& e:entries)if(std::find(names.begin(),names.end(),e.category())==names.end())names.push_back(e.category());
@@ -164,23 +165,25 @@ public:
         applyFilter();if(favouritesChanged)favouritesChanged();
     }
     // layered: more than one layer is in use, so the form offers to save a multi (request 240).
-    void showSaveForm(const PresetInfo& info,bool panelView,bool layered=false){
-        multiToggle.setVisible(layered);multiToggle.setToggleState(false,dontSendNotification);
+    void showSaveForm(const PresetInfo& info,bool panelView){
+        showKind(false);   // patches save beside patches
         saving=true;title.setText("Save current sound",dontSendNotification);refreshCategoryChoices();
         nameEdit.setText(info.name.empty()?"Untitled":info.name,false);setCategory(info.category.empty()?"Pad":info.category);
         tagsEdit.setText(joinTags(info.tags),false);notesEdit.setText(info.description,false);panelToggle.setToggleState(panelView,dontSendNotification);
         layoutDetails();nameEdit.grabKeyboardFocus();nameEdit.selectAll();
     }
     bool isSaving() const {return saving;}
-    ToggleButton& multiSwitch(){return multiToggle;}
     bool collectionsShowAll() const {return collections.getHeight()>=int(collectionRows.rows.size())*collections.getRowHeight();}
-    void showFormFor(bool multi){
-        multiToggle.setToggleState(multi,dontSendNotification);
-        title.setText(multi?"Save multi (every layer)":"Save current sound",dontSendNotification);
-        if(formInfo){const auto info=formInfo(multi);setFormFields(info.name.empty()?(multi?"Untitled multi":"Untitled"):info.name,
-            info.category.empty()?"Pad":info.category,joinTags(info.tags),info.description);}
-        layoutDetails();
+    // Request 241: which list the browser shows.
+    void showKind(bool multis){
+        patchesTab.setToggleState(!multis,dontSendNotification);multisTab.setToggleState(multis,dontSendNotification);
+        saveNew.setButtonText(multis?"Save multi...":"Save current sound...");
+        if(filter.multis==multis)return;
+        filter.multis=multis;filter.category.clear();filter.tags.clear();applyFilter();
     }
+    bool showingMultis() const {return filter.multis;}
+    // Leaves an unfinished save form, so opening the browser shows the list and details.
+    void endSaving(){if(saving){saving=false;showDetails();}}
     void selectKey(const std::string& key){
         int row=-1;for(size_t i=0;i<visibleRows.size();++i)if(entries[visibleRows[i]].key==key)row=int(i);
         selectedKey=row>=0?key:std::string{};
@@ -233,16 +236,18 @@ public:
         g.setColour(Colour(0xff2b3236));g.drawVerticalLine(sideWidth,10,float(getHeight()-footer-6));g.drawVerticalLine(getWidth()-detailWidth-6,10,float(getHeight()-footer-6));
         g.drawHorizontalLine(getHeight()-footer-2,12,float(getWidth()-12));
         g.setColour(paper.withAlpha(.55f));g.setFont(font(10));
-        g.drawText("COLLECTIONS",22,10,160,18,Justification::centredLeft);
+        g.drawText("COLLECTIONS",22,collections.getY()-20,160,18,Justification::centredLeft);
         g.drawText("CATEGORIES",22,categories.getY()-22,160,18,Justification::centredLeft);
-        g.drawText(String(int(visibleRows.size()))+" of "+String(int(entries.size()))+" presets",table.getX(),getHeight()-footer-24,260,18,Justification::centredLeft);
+        int total=0;for(const auto& e:entries)total+=e.multi==filter.multis?1:0;
+        g.drawText(String(int(visibleRows.size()))+" of "+String(total)+(filter.multis?" multis":" patches"),table.getX(),getHeight()-footer-24,260,18,Justification::centredLeft);
         if(tagChips.empty())g.drawText("No tags in these results",table.getX(),chipTop,300,26,Justification::centredLeft);
     }
     void resized() override {
         const int w=getWidth(),h=getHeight();detailWidth=std::clamp(w/4,300,360);
-        constexpr int collectionRowsShown=5;   // All, Favourites, Factory, User library, Multis (request 240)
-        collections.setBounds(12,30,sideWidth-24,collectionRowsShown*28+4);
-        categories.setBounds(12,30+collectionRowsShown*28+40,sideWidth-24,h-footer-(30+collectionRowsShown*28+40)-12);
+        constexpr int collectionRowsShown=4,top=70;   // request 241: Patches | Multis tabs sit above the collections
+        patchesTab.setBounds(12,10,(sideWidth-24)/2,30);multisTab.setBounds(12+(sideWidth-24)/2,10,(sideWidth-24)-(sideWidth-24)/2,30);
+        collections.setBounds(12,top,sideWidth-24,collectionRowsShown*28+4);
+        categories.setBounds(12,top+collectionRowsShown*28+40,sideWidth-24,h-footer-(top+collectionRowsShown*28+40)-12);
         const int left=sideWidth+12,right=w-detailWidth-18;
         search.setBounds(left,10,right-left-110,30);clearFilters.setBounds(right-102,10,102,30);
         chipTop=48;layoutChips(left,right);
@@ -264,7 +269,7 @@ private:
     std::vector<std::unique_ptr<TextButton>> tagChips;
     Label title,meta,description,note,nameLabel,categoryLabel,tagsLabel,notesLabel,folderLabel;
     TextButton loadButton{"Load"},favouriteButton{starOff+" Favourite"},apply{"Save details"},cancel{"Cancel"},saveNew{"Save current sound..."};
-    TextEditor nameEdit,tagsEdit,notesEdit;ComboBox categoryBox;ToggleButton panelToggle,multiToggle;
+    TextEditor nameEdit,tagsEdit,notesEdit;ComboBox categoryBox;ToggleButton panelToggle;TextButton patchesTab{"Patches"},multisTab{"Multis"};
     static constexpr int kNewCategory=1000;
     std::vector<std::string> suggested;std::vector<std::unique_ptr<TextButton>> suggestionChips;
     struct TabCompleter final : KeyListener {
@@ -369,8 +374,7 @@ private:
         if(!saving){meta.setBounds(x,y,w,18);y+=20;description.setBounds(x,y,w,64);y+=68;
             loadButton.setBounds(x,y,90,30);favouriteButton.setBounds(x+98,y,118,30);y+=42;}
         for(auto* c:std::initializer_list<juce::Component*>{&nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit})c->setVisible(editable);
-        panelToggle.setVisible(saving&&!(multiToggle.isVisible()&&multiToggle.getToggleState()));cancel.setVisible(saving);
-        if(!saving)multiToggle.setVisible(false);apply.setVisible(editable);note.setVisible(!editable);
+        panelToggle.setVisible(saving);cancel.setVisible(saving);apply.setVisible(editable);note.setVisible(!editable);
         apply.setButtonText(saving?"Save to library":"Save details");
         if(editable){
             nameLabel.setBounds(x,y,w,16);nameEdit.setBounds(x,y+16,w,28);y+=50;
@@ -379,10 +383,9 @@ private:
             {int cx=x;for(auto& chip:suggestionChips){const int cw=std::min(w,chip->getBestWidthForHeight(22)+14);
                  if(cx+cw>x+w){chip->setVisible(false);continue;}chip->setBounds(cx,y,cw,22);chip->setVisible(true);cx+=cw+6;}
              if(!suggestionChips.empty())y+=28;}
-            const int notesHeight=std::max(34,bottom-y-16-(saving?30:0)-(saving&&multiToggle.isVisible()?30:0)-44-38);
+            const int notesHeight=std::max(34,bottom-y-16-(saving?30:0)-44-38);
             notesLabel.setBounds(x,y,w,16);notesEdit.setBounds(x,y+16,w,notesHeight);y+=16+notesHeight+6;
-            if(saving&&multiToggle.isVisible()){multiToggle.setBounds(x,y,w,26);y+=30;}
-            if(saving&&panelToggle.isVisible()){panelToggle.setBounds(x,y,w,26);y+=30;}
+            if(saving){panelToggle.setBounds(x,y,w,26);y+=30;}
             apply.setBounds(x,y,saving?140:130,30);if(saving)cancel.setBounds(x+148,y,90,30);
         } else note.setBounds(x,y,w,48);
         saveNew.setVisible(!saving);saveNew.setBounds(x,bottom-30,w,30);
@@ -395,9 +398,7 @@ private:
         try{
             if(saving){
                 if(!saveCurrent)return "No save handler";
-                const bool multi=multiToggle.isVisible()&&multiToggle.getToggleState();
-                if(multi&&!saveMulti)return "No multi save handler";
-                const auto result=multi?saveMulti(info,overwrite):saveCurrent(info,panelToggle.getToggleState(),overwrite);
+                const auto result=saveCurrent(info,panelToggle.getToggleState(),overwrite);
                 if(result=="exists"){
                     AlertWindow::showOkCancelBox(MessageBoxIconType::QuestionIcon,"Replace preset?","\""+String(info.name)+"\" already exists in the library. Replace it?","Replace","Cancel",nullptr,
                         ModalCallbackFunction::create([safe=SafePointer<PresetBrowser>(this)](int ok){if(safe&&ok)safe->applyEdits(true);}));

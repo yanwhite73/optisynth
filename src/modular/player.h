@@ -55,6 +55,7 @@ public:
         std::atomic<bool> keys{false};           // receives keys while another layer is selected
         std::atomic<float> peak{0};              // post-fader peak of the last block
         std::atomic<bool> loaded{false};         // UI bookkeeping: a runtime has been published
+        std::atomic<bool> running{false};        // its DSP ran in the last block (request 241: paused while Multi is off)
     };
     ~Player() {
         for(auto& s:layers_){delete s.active;delete s.fading;delete s.pending.load();delete s.retired.load();}
@@ -95,6 +96,7 @@ public:
     std::atomic<float> load{0}; // smoothed DSP time / real time of the rendered audio
     std::atomic<float> gain{.25f};          // patch gain of the selected layer
     std::atomic<int> selected{0};
+    std::atomic<bool> selectedOnly{false};  // request 241: Multi off, only the selected layer sounds
     std::atomic<bool> masterDynamicsEnabled{true};
     std::atomic<float> peak{0};
     std::atomic<float> tempo{120};
@@ -182,8 +184,16 @@ private:
     }
     void renderLayer(Slot& s,bool isSelected,float selectedGain,bool anySolo,const Note& note,
                      const std::array<ClockFrame,quantum>& time,int count,float* output,float* right) noexcept {
-        if(!s.active&&!s.fading){s.mix.peak.store(0,std::memory_order_relaxed);s.fresh=false;return;}
-        const bool keyed=isSelected||s.mix.keys.load(std::memory_order_relaxed);
+        if(!s.active&&!s.fading){s.mix.peak.store(0,std::memory_order_relaxed);s.mix.running.store(false,std::memory_order_relaxed);s.fresh=false;return;}
+        const bool only=selectedOnly.load(std::memory_order_relaxed);
+        if(only&&!isSelected&&!s.hadKeys&&s.smoothedGain<1e-5f){
+            // Request 241: with Multi off, a layer that is not being edited fades out and then stops
+            // rendering, so it costs no DSP. It resumes where the transport is when Multi is on again.
+            if(s.fading){s.retired.store(s.fading,std::memory_order_release);s.fading=nullptr;}
+            s.smoothedGain=0;s.mix.peak.store(0,std::memory_order_relaxed);s.mix.running.store(false,std::memory_order_relaxed);return;
+        }
+        s.mix.running.store(true,std::memory_order_relaxed);
+        const bool keyed=isSelected||(!only&&s.mix.keys.load(std::memory_order_relaxed));
         Note layerNote=keyed?note:Note{note.midi,.8f,false,false,note.bend,note.wheel};
         const NoteEventBlock* events=nullptr;
         if(keyed && s.fresh){
@@ -204,7 +214,8 @@ private:
             s.fading->render(s.oldLeft.data(),s.oldRight.data(),count,oldNote,t.data());
         }
         const auto& m=s.mix;
-        const bool audible=!m.mute.load(std::memory_order_relaxed)&&(!anySolo||m.solo.load(std::memory_order_relaxed));
+        const bool audible=!m.mute.load(std::memory_order_relaxed)&&(!anySolo||m.solo.load(std::memory_order_relaxed))
+                           &&(isSelected||!selectedOnly.load(std::memory_order_relaxed));
         float level=m.level.load(std::memory_order_relaxed);if(!std::isfinite(level))level=0;
         float patch=isSelected?selectedGain:s.patchGain.load(std::memory_order_relaxed);if(!std::isfinite(patch))patch=0;
         const float target=audible?std::clamp(patch,0.f,1.f)*std::clamp(level,0.f,1.5f):0.f;

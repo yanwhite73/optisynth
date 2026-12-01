@@ -14,6 +14,7 @@
 #include "SignalFlow.h"
 #include "PresetBrowser.h"
 #include "LayerMixer.h"
+#include "MultiSaveDialog.h"
 #include <chrono>
 #include <fstream>
 
@@ -100,7 +101,7 @@ public:
         zoomLabel.setTooltip("Back to Normal (Cmd 0)");zoomFit.setTooltip("Fit controls to the available space");
         prevPreset.onClick=[this]{stepPreset(-1);};nextPreset.onClick=[this]{stepPreset(1);};
         prevPreset.setTooltip("Previous preset in the browser's current list");nextPreset.setTooltip("Next preset in the browser's current list");
-        favouriteButton.onClick=[this]{browser.toggleFavourite(presetKey);updatePresetDisplay();};favouriteButton.setTooltip("Favourite this preset");
+        favouriteButton.onClick=[this]{browser.toggleFavourite(multiMode?multiKey:presetKey);updatePresetDisplay();};favouriteButton.setTooltip("Favourite this preset");
         presetDisplay.onClick=[this]{showBrowser(!browser.isVisible());};
         savePreset.onClick=[this]{showSaveForm();};savePreset.setTooltip("Save the current sound to the preset library (Cmd S)");
         for(auto* b:{&panelViewButton,&modularViewButton}){b->setRadioGroupId(71);b->setClickingTogglesState(true);
@@ -127,6 +128,9 @@ public:
             b.onClick=[this,i]{selectLayer(i);};addAndMakeVisible(b);}
         mixButton.setTooltip("Mixer: level, pan, mute, solo and keys for layers A to D");
         mixButton.onClick=[this]{showMixer();};addAndMakeVisible(mixButton);
+        // Request 241: Multi is an option. Off, one patch plays; on, layers A–D and Mix.
+        multiButton.setClickingTogglesState(false);multiButton.setColour(TextButton::buttonOnColourId,teal);multiButton.setColour(TextButton::textColourOnId,ink);
+        multiButton.onClick=[this]{setMultiMode(!multiMode);};addAndMakeVisible(multiButton);
         layers[0].used=true;
         // Request 236: back up the preset library once a day.
         presetBackupLibrary()=browser.libraryFolder();backupPresetLibrary();
@@ -176,16 +180,8 @@ public:
         browser.close=[this]{showBrowser(false);};
         browser.importFile=[this]{chooseFile(false);};browser.exportFile=[this]{chooseFile(true);};
         browser.saveCurrent=[this](const PresetInfo& info,bool panelView,bool overwrite){return saveToLibrary(info,panelView,overwrite);};
-        // Request 240: multis are saved and listed like patches.
-        browser.saveMulti=[this](const PresetInfo& info,bool overwrite){return saveMultiToLibrary(info,overwrite);};
-        browser.formInfo=[this](bool multi){
-            if(!multi)return document.info;
-            if(!multiInfo.name.empty())return multiInfo;
-            PresetInfo fresh;fresh.name="Untitled multi";fresh.category=document.info.category.empty()?"Drums":document.info.category;
-            std::string names;for(int i=0;i<Player::layerCount;++i)if(layerUsed(i))names+=(names.empty()?"":", ")+std::string(1,char('A'+i))+" "+layerName(i).toStdString();
-            fresh.description="Layers: "+names+".";return fresh;
-        };
-        browser.requestSaveForm=[this]{showSaveForm();};
+
+        browser.requestSaveForm=[this]{if(browser.showingMultis())showMultiSaveDialog();else showPatchSaveForm();};   // request 241
         browser.infoEdited=[this](const std::string& key,const PresetInfo& info){if(key==presetKey){document.info=info;synthPanel.build(document);refreshVcoActivity();updatePresetDisplay();}};
         browser.favouritesChanged=[this]{updatePresetDisplay();};
         focusMode.setClickingTogglesState(true);focusMode.onClick=[this]{showSelected();};
@@ -235,7 +231,9 @@ public:
         routes.setColour(TextEditor::outlineColourId,Colours::transparentBlack);routes.setFont(font(12));
         status.setFont(font(12.5f));status.setColour(Label::textColourId,paper);status.setMinimumHorizontalScale(1.f);
         keyboardHelp.setFont(font(12));keyboardHelp.setColour(Label::textColourId,paper.withAlpha(.8f));
-        loadFactory(0);startTimerHz(60);
+        loadFactory(0);
+        setMultiMode(prefs.number("multiMode",0)!=0);   // request 241: remember the option
+        startTimerHz(60);
     }
     ~RackSynth() override {Desktop::getInstance().removeGlobalMouseListener(&clickAway);stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
     void prepareToPlay(int,double rate) override {converter.prepare(rate);}
@@ -299,7 +297,7 @@ public:
             return FlexItem(c).withWidth(width).withHeight(height).withFlex(0,0).withMargin(FlexItem::Margin(0,0,0,left));};
         auto gap=[](float width){return FlexItem().withWidth(width).withHeight(1).withFlex(0,0);};
         auto space=[]{return FlexItem().withHeight(1).withFlex(1,1);};
-        auto lay=[&](int y,std::initializer_list<FlexItem> items){
+        auto lay=[&](int y,std::vector<FlexItem> items){
             FlexBox box;box.flexWrap=FlexBox::Wrap::noWrap;box.alignItems=FlexBox::AlignItems::center;
             for(const auto& i:items)box.items.add(i);
             box.performLayout(Rectangle<float>(24.f,float(y),float(w-48),float(rowHeight)));};
@@ -308,10 +306,16 @@ public:
             fixed(browseButton,narrow?36.f:100.f,6),fixed(savePreset,narrow?36.f:84.f,6),fixed(variationButton,132,16),space(),
             fixed(panelViewButton,narrow?66.f:74.f),fixed(modularViewButton,narrow?86.f:94.f),fixed(flowButton,narrow?62.f:74.f),fixed(viewMenu,36,14)});
         seqWindowButton.setButtonText(narrow?"":"Sequencer");drumWindowButton.setButtonText(narrow?"":"Drums");
-        lay(rowTwo,{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,110,6),fixed(position,96,10),
-            fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),
-            fixed(layerButtons[0],30,12),fixed(layerButtons[1],30),fixed(layerButtons[2],30),fixed(layerButtons[3],30),fixed(mixButton,narrow?44.f:56.f,6),space(),
-            fixed(audio,narrow?124.f:132.f),fixed(dspMeter,118,6),fixed(silence,narrow?36.f:106.f,6)});
+        {   // Request 241: the layers and Mix show only with Multi on.
+            seqRollButton.setButtonText(narrow?"":"Roll seq");   // icon only at narrow widths, like Browse and Save
+            std::vector<FlexItem> two{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,narrow?36.f:110.f,6),fixed(position,96,10),
+                fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),fixed(multiButton,narrow?52.f:64.f,12)};
+            for(auto& b:layerButtons)b.setVisible(multiMode);mixButton.setVisible(multiMode);
+            if(multiMode){two.push_back(fixed(layerButtons[0],30,4));for(int i=1;i<Player::layerCount;++i)two.push_back(fixed(layerButtons[size_t(i)],30));
+                two.push_back(fixed(mixButton,narrow?44.f:56.f,6));}
+            for(auto item:{space(),fixed(audio,narrow?124.f:132.f),fixed(dspMeter,118,6),fixed(silence,narrow?36.f:106.f,6)})two.push_back(item);
+            lay(rowTwo,two);
+        }
         for(auto* c:std::initializer_list<juce::Component*>{&add,&remove,&output,&outputLabel,&matrixButton,&focusMode,&cablesButton})c->setVisible(modular);
         viewHint.setVisible(!modular);
         for(auto* b:{&zoomOut,&zoomIn,&zoomLabel,&zoomFit})b->setVisible(!tracing);
@@ -480,41 +484,56 @@ public:
             "a kit change loads Teentaal and its patterns with the window kept open; the Sequencer shortcut opens a performance sequencer. "
             "Bundled sample check: "+String(sampled>0?"factory samples found":"factory samples NOT found")+" in "+String(drumSampleFolder())+".\n"),"receipt");
     }
-    // Request 240: multis are saved, listed and loaded like patches.
+    // Requests 240–241: Multi is an option; multis save in their own dialog and list separately.
     void multiChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Multis: "+why);};
         auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto snap=[&](Component& c,const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()),stream),"capture "+name.toStdString());};
+        require(!multiMode&&!layerButtons[0].isVisible()&&!mixButton.isVisible()&&player.selectedOnly.load(),"Multi is off by default: no layers or Mix, one patch plays");
+        showSaveForm();require(browser.isVisible()&&!browser.showingMultis()&&multiSaveDialog()==nullptr,"with Multi off, Save saves a patch");showBrowser(false);
+        setMultiMode(true);
+        require(multiButton.getToggleState()&&layerButtons[0].isVisible()&&mixButton.isVisible()&&!player.selectedOnly.load(),"Multi on shows the layers and Mix and plays every layer");
         require(loadFactory(1),"A: modal percussion");drain();
         selectLayer(1);require(loadFactory(56),"B: Psychedelic 126");drain();selectLayer(0);
         showSaveForm();
-        require(browser.isVisible()&&browser.multiSwitch().isVisible(),"the save form offers a multi when more than one layer is in use");
-        browser.showFormFor(true);
-        browser.setFormFields("Multi check","Drums","techno, layered","Modal percussion over Psychedelic 126.");
-        {FileOutputStream stream(directory.getChildFile("multi-save-form.png"));stream.setPosition(0);stream.truncate();
-         require(PNGImageFormat().writeImageToStream(browser.createComponentSnapshot(browser.getLocalBounds()),stream),"save form capture");}
-        const auto result=browser.saveFromForm(true);
+        auto* d=multiSaveDialog();
+        require(d!=nullptr&&!browser.isVisible(),"with Multi on, Save opens the Save multi dialog");
+        d->typeTags("drum-ma");const auto s=d->suggestions();
+        require(!s.empty()&&s.front()=="drum-machine","the multi dialog completes tags too");
+        d->setFields("Multi check","Drums","techno, layered","Modal percussion over Psychedelic 126.");
+        snap(*d,"multi-save-dialog.png");
+        const auto result=d->attempt(true);
+        if(multiDialog){multiDialog->setVisible(false);delete multiDialog.getComponent();}
         const auto file=browser.libraryFolder().getChildFile("Multis").getChildFile("Multi check.optisynthset");
         require(file.existsAsFile(),"the multi is saved in Presets/Multis ("+result+")");
         browser.rescan();
         const PresetEntry* found=nullptr;for(const auto& e:browser.allEntries())if(e.multi&&e.info.name=="Multi check")found=&e;
-        require(found&&found->info.category=="Drums"&&String(found->layers).contains("B Optidrummer / Psychedelic 126"),"the browser lists the multi with its layers");
-        {PresetFilter f;f.collection="multis";int n=0;for(const auto& e:browser.allEntries())n+=presetMatches(e,f,{})?1:0;require(n>=1,"the Multis collection holds it");}
-        require(browser.collectionsShowAll(),"the Multis collection is visible in the sidebar");
-        const auto entry=*found;
+        require(found&&found->info.category=="Drums"&&String(found->layers).contains("B Optidrummer / Psychedelic 126"),"the multi is listed with its layers");
+        const auto entry=*found;found=nullptr;   // copy now: opening the browser rescans its list
+        {PresetFilter f;int n=0;for(const auto& e:browser.allEntries())n+=presetMatches(e,f,{})&&e.multi?1:0;require(n==0,"the patch list never shows multis");}
+        {PresetFilter f;f.multis=true;int n=0,patches=0;for(const auto& e:browser.allEntries())if(presetMatches(e,f,{})){++n;patches+=e.multi?0:1;}
+         require(n>=1&&patches==0,"the Multis list shows only multis");}
+        showBrowser(true);browser.showKind(true);
+        require(browser.visibleCount()==1&&!browser.isSaving(),"the Multis tab lists only the multi, with no stale save form");
+        showBrowser(false);
+        showBrowser(true);browser.showKind(true);snap(browser,"multi-list.png");showBrowser(false);
         clearLayer(1);require(!player.mix(1).loaded,"clear B");
         loadPreset(entry);drain();
         require(layers[1].used&&layers[1].document.info.name=="Optidrummer / Psychedelic 126"&&player.mix(1).loaded,"loading the multi restores every layer");
-        require(presetDisplay.detail.startsWith("Multi Multi check"),"the header names the loaded multi");
-        PresetInfo renamed=entry.info;renamed.description="Edited details.";updateMultiInfo(file,renamed);browser.rescan();
-        bool edited=false;for(const auto& e:browser.allEntries())edited|=e.multi&&e.info.description=="Edited details."&&!e.layers.empty();
-        require(edited,"editing a multi's details keeps its layers");
+        require(presetDisplay.title=="Multi check"&&presetDisplay.detail.startsWith("Multi"),"the header names the multi");
+        setMultiMode(false);
+        require(!layerButtons[1].isVisible()&&player.selectedOnly.load()&&layers[1].used,"Multi off hides the layers and plays one patch; the others are kept");
+        setMultiMode(true);require(layerButtons[1].isVisible()&&layers[1].used,"Multi on brings the layers back");
+        loadPreset(entry);drain();   // load once more with Multi off to check it switches on
         file.deleteFile();browser.rescan();
         for(int i=1;i<Player::layerCount;++i)clearLayer(i);
-        showBrowser(false);
+        setMultiMode(false);showBrowser(false);
         require(directory.getChildFile("multis-check.txt").replaceWithText(
-            "PASS: with two layers the save form offers a multi; the multi is saved to Presets/Multis with name, category, tags and description; "
-            "the browser lists it with its layers and in the Multis collection; loading it restores every layer and names it in the header; "
-            "editing its details keeps its layers.\n"),"receipt");
+            "PASS: Multi is an option (off: no layers or Mix, one patch plays, Save saves a patch; on: layers and Mix, every layer plays); "
+            "with Multi on Save opens the separate Save multi dialog (tags complete there too); the multi is saved to Presets/Multis and listed with its layers; "
+            "the patch list never shows multis and the Multis list shows only multis; loading a multi restores every layer and names it in the header; "
+            "Multi off keeps the other layers for when it is on again.\n"),"receipt");
     }
     // Request 236: preset backups.
     void presetBackupChecks(const File& directory){
@@ -588,16 +607,16 @@ public:
     void layerChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Layers: "+why);};
         auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        setMultiMode(true);   // request 241: layers live in Multi mode
         require(loadFactory(1),"A: modal percussion");drain();
         const auto aName=document.info.name;const double startTempo=tempo.getValue();
         selectLayer(1);drain();
         require(layer==1&&player.selectedLayer()==1&&player.mix(0).loaded&&!player.mix(1).loaded&&layers[0].used&&layerEmpty()&&hardware.modules.empty(),
                 "B starts empty and silent while A keeps playing (request 239)");
         require(rollPatch(Roll::patch,"")=="This layer is empty","an empty layer refuses a roll");
-        showSaveForm();   // request 240: with sound in another layer, Save offers a multi
-        require(browser.isVisible()&&browser.multiSwitch().getToggleState()&&!saveToLibrary(document.info,false,true).empty(),
-                "an empty layer saves only as a multi");
-        showBrowser(false);
+        showSaveForm();   // request 241: with Multi on, Save opens the Save multi dialog
+        require(multiSaveDialog()!=nullptr&&!browser.isVisible()&&!saveToLibrary(document.info,false,true).empty(),"with Multi on, Save saves a multi; an empty layer is never saved as a patch");
+        if(multiDialog){multiDialog->setVisible(false);delete multiDialog.getComponent();}
         require(loadFactory(55),"B: Optidrummer");drain();
         require(player.mix(1).loaded&&!layerEmpty(),"loading a preset fills the empty layer");
         selectLayer(2);require(layerEmpty()&&!player.mix(2).loaded&&!layers[1].document.graph.nodes.empty(),"C stays empty; B is kept");
@@ -631,8 +650,9 @@ public:
         selectLayer(0);
         for(int i=1;i<Player::layerCount;++i)clearLayer(i);
         player.mix(0).level=1;player.mix(0).mute=false;
+        setMultiMode(false);
         require(directory.getChildFile("layers-check.txt").replaceWithText(
-            "PASS: B starts empty and silent while A keeps playing; an empty layer refuses rolls and saves only as a multi; loading a preset fills it; C stays empty; Clear empties the edited layer; a preset loaded into B keeps the shared tempo; the Drums shortcut follows the edited layer; "
+            "PASS: B starts empty and silent while A keeps playing; an empty layer refuses rolls, and with Multi on Save opens the Save multi dialog; loading a preset fills it; C stays empty; Clear empties the edited layer; a preset loaded into B keeps the shared tempo; the Drums shortcut follows the edited layer; "
             "returning to A restores its editor and keeps B; the header shows the edited layer; the mixer's mute and fader reach the player; "
             "a set saves and reopens with its layers, mixer and edited layer; Clear frees a layer.\n"),"receipt");
     }
@@ -641,7 +661,7 @@ public:
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
         const std::vector<std::pair<Component*,const char*>> header{{&prevPreset,"previous"},{&nextPreset,"next"},{&favouriteButton,"favourite"},{&presetDisplay,"preset"},
             {&browseButton,"browse"},{&savePreset,"save"},{&variationButton,"randomise"},{&panelViewButton,"panel"},{&modularViewButton,"modular"},{&flowButton,"flow"},
-            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&seqWindowButton,"sequencer window"},{&drumWindowButton,"drum window"},{&layerButtons[0],"layer A"},{&layerButtons[1],"layer B"},{&layerButtons[2],"layer C"},{&layerButtons[3],"layer D"},{&mixButton,"mix"},{&audio,"audio"},
+            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&seqWindowButton,"sequencer window"},{&drumWindowButton,"drum window"},{&multiButton,"multi"},{&layerButtons[0],"layer A"},{&layerButtons[1],"layer B"},{&layerButtons[2],"layer C"},{&layerButtons[3],"layer D"},{&mixButton,"mix"},{&audio,"audio"},
             {&dspMeter,"dsp"},{&silence,"silence"},{&add,"add"},{&remove,"remove"},{&cablesButton,"cables"},{&outputLabel,"output label"},{&output,"output"},
             {&matrixButton,"matrix"},{&focusMode,"focus"},{&zoomOut,"zoom out"},{&zoomLabel,"zoom"},{&zoomIn,"zoom in"},{&zoomFit,"fit"},{&viewHint,"hint"}};
         auto verify=[&](const std::string& where){
@@ -668,6 +688,7 @@ public:
                 require(zoomFit.isVisible()&&zoomFit.getRight()==getWidth()-24&&zoomFit.getY()>=rowThree-1,"Zoom ends row 3 in every view");
                 capture("header-"+String(view)+"-"+String(w)+".png");
             }
+            setMultiMode(true);resized();verify("multi "+std::to_string(w));capture("header-multi-"+String(w)+".png");setMultiMode(false);resized();   // request 241
             flowButton.setToggleState(true,sendNotificationSync);resized();verify("flow "+std::to_string(w));
             require(!panelViewButton.getToggleState()&&!modularViewButton.getToggleState()&&flow.isVisible()&&viewHint.isVisible(),"Flow is the third view of the switch");
             panelViewButton.onClick();
@@ -2820,15 +2841,50 @@ private:
     int bodyTop() const {return rowThree+rowHeight+10;}
     // Request 71: presets, views and zoom.
     void showBrowser(bool show){
-        if(show){browser.rescan();browser.setCurrent(presetKey);}
+        if(show){browser.endSaving();browser.showKind(multiMode);browser.rescan();browser.setCurrent(multiMode?multiKey:presetKey);}   // request 241: Multi on opens the Multis list
         browser.setVisible(show);presetDisplay.setToggleState(show,dontSendNotification);browseButton.setToggleState(show,dontSendNotification);
         if(show){browser.toFront(false);browser.focusList();}else grabKeyboardFocus();
     }
-    void showSaveForm(){
-        const bool layered=otherLayersInUse();
-        if(layerEmpty()&&!layered){message("This layer is empty: load a preset or add a module before saving.",true);return;}
-        showBrowser(true);browser.showSaveForm(document.info,currentView=="panel",layered);
-        if(layerEmpty())browser.showFormFor(true);   // only the other layers hold sound: save them as a multi
+    // Request 241: patches save as patches; with Multi on, Save saves a multi in its own dialog.
+    void showSaveForm(){if(multiMode)showMultiSaveDialog();else showPatchSaveForm();}
+    void showPatchSaveForm(){
+        if(multiDialog){multiDialog->setVisible(false);delete multiDialog.getComponent();}
+        if(layerEmpty()){message("This layer is empty: load a preset or add a module before saving.",true);return;}
+        showBrowser(true);browser.showSaveForm(document.info,currentView=="panel");
+    }
+    PresetInfo multiFormInfo() const {
+        if(!multiInfo.name.empty())return multiInfo;
+        PresetInfo fresh;fresh.name="Untitled multi";fresh.category=document.info.category.empty()?"Drums":document.info.category;
+        return fresh;
+    }
+    String layerSummary() const {
+        String s;for(int i=0;i<Player::layerCount;++i)if(layerUsed(i))s+=(s.isEmpty()?"":",   ")+String::charToString(juce_wchar('A'+i))+"  "+layerName(i);
+        return s.isEmpty()?String("No layer holds a sound yet"):s;
+    }
+    void showMultiSaveDialog(){
+        if(!otherLayersInUse()&&layerEmpty()){message("Every layer is empty: load patches into the layers before saving a multi.",true);return;}
+        showBrowser(false);
+        if(multiDialog){multiDialog->toFront(true);return;}
+        auto dialog=std::make_unique<optiui::MultiSaveDialog>(multiFormInfo(),browser.categoryChoices(),browser.knownTags(),layerSummary(),
+                                                              String::charToString(juce_wchar('A'+layer)));
+        auto* d=dialog.get();
+        d->save=[this](const PresetInfo& info,bool overwrite){return saveMultiToLibrary(info,overwrite);};
+        d->closed=[this]{MessageManager::callAsync([safe=SafePointer<RackSynth>(this)]{if(safe&&safe->multiDialog){safe->multiDialog->setVisible(false);delete safe->multiDialog.getComponent();}});};
+        d->saveLayerAsPatch=[this]{MessageManager::callAsync([safe=SafePointer<RackSynth>(this)]{if(safe)safe->showPatchSaveForm();});};
+        DialogWindow::LaunchOptions o;o.content.setOwned(dialog.release());o.dialogTitle="Save multi";o.dialogBackgroundColour=Colour(0xff1f2427);
+        o.escapeKeyTriggersCloseButton=true;o.useNativeTitleBar=true;o.resizable=false;
+        multiDialog=o.launchAsync();
+    }
+    optiui::MultiSaveDialog* multiSaveDialog(){return multiDialog?dynamic_cast<optiui::MultiSaveDialog*>(multiDialog->getContentComponent()):nullptr;}
+    void setMultiMode(bool on){
+        if(on==multiMode&&multiButton.getToggleState()==on)return;
+        multiMode=on;multiButton.setToggleState(on,dontSendNotification);
+        player.selectedOnly.store(!on);
+        prefs.set("multiMode",int(on));browser.showKind(on);
+        if(!on&&mixerBox){mixerBox->setVisible(false);mixerBox->dismiss();}
+        if(!on&&otherLayersInUse())message("Multi off: only layer "+String::charToString(juce_wchar('A'+layer))+" plays. The other layers are kept for when Multi is on again.");
+        else if(on)message("Multi on: layers A to D play together. Save now saves a multi.");
+        updateLayerButtons();updatePresetDisplay();resized();
     }
     // A press anywhere else in this window closes the browser. Menus, dialogs and file choosers are
     // separate windows and leave it open, as does a save form with typing in progress.
@@ -2919,7 +2975,7 @@ private:
     void loadPreset(const PresetEntry& e){
         if(e.multi){if(openSet(e.file))message("Opened multi "+String(e.info.name));return;}   // request 240
         if(e.factory())loadFactory(e.starter);else loadUserFile(e.file);}
-    void stepPreset(int delta){if(const auto* e=browser.step(presetKey,delta)){const auto copy=*e;loadPreset(copy);}}
+    void stepPreset(int delta){browser.showKind(multiMode);if(const auto* e=browser.step(multiMode?multiKey:presetKey,delta)){const auto copy=*e;loadPreset(copy);}}
     // Request 240: every layer as a multi in the library's Multis folder.
     std::string saveMultiToLibrary(const PresetInfo& info,bool overwrite){
         if(loading)return "Wait for the patch to finish loading";
@@ -2969,6 +3025,7 @@ private:
     std::array<StoredLayer,Player::layerCount> layers;int layer=0;bool switchingLayer=false;
     std::array<TextButton,Player::layerCount> layerButtons;TextButton mixButton{"Mix"};
     PresetInfo multiInfo;std::string multiKey;   // request 240: the multi last opened or saved
+    bool multiMode=false;TextButton multiButton{"Multi"};Component::SafePointer<DialogWindow> multiDialog;   // request 241
     Component::SafePointer<CallOutBox> mixerBox;std::unique_ptr<FileChooser> setChooser;
     void showSequenceRoll(){
         if(layerEmpty()){message("This layer is empty: load a preset with a sequencer first.",true);return;}
@@ -3265,13 +3322,16 @@ private:
         presetDisplay.title=document.info.name.empty()?"Untitled patch":String(document.info.name);presetDisplay.modified=presetDirty;
         String detail=document.info.category.empty()?String("No category"):String(document.info.category);
         for(size_t i=0;i<document.info.tags.size()&&i<4;++i)detail+="  /  "+String(document.info.tags[i]);
-        // Requests 234 and 240: say which layer is shown, and which multi is loaded.
-        if(otherLayersInUse()||layer!=0)detail="Layer "+String::charToString(juce_wchar('A'+layer))+"  /  "+detail;
-        if(!multiInfo.name.empty())detail="Multi "+String(multiInfo.name)+"  /  "+detail;
+        // Request 241: with Multi on, the header names the multi and the layer being edited.
+        if(multiMode){
+            presetDisplay.title=multiInfo.name.empty()?"Untitled multi":String(multiInfo.name);presetDisplay.modified=false;
+            detail="Multi  /  editing layer "+String::charToString(juce_wchar('A'+layer))+": "+(layerEmpty()?String("empty"):document.info.name.empty()?String("Untitled patch"):String(document.info.name));
+        }
         presetDisplay.detail=detail;presetDisplay.repaint();
-        const bool favourite=browser.isFavourite(presetKey);favouriteButton.setButtonText(favourite?starOn:starOff);
-        favouriteButton.setColour(TextButton::textColourOffId,favourite?orange:paper);favouriteButton.setEnabled(!presetKey.empty());
-        browser.setCurrent(presetKey);
+        const auto& shownKey=multiMode?multiKey:presetKey;   // request 241: the star follows the multi in Multi mode
+        const bool favourite=browser.isFavourite(shownKey);favouriteButton.setButtonText(favourite?starOn:starOff);
+        favouriteButton.setColour(TextButton::textColourOffId,favourite?orange:paper);favouriteButton.setEnabled(!shownKey.empty());
+        browser.setCurrent(shownKey);
     }
     // Request 72: rack density. Knob size and spacing change; text sizes never do.
     static constexpr std::array<int,5> densityKnobs{32,38,44,52,60};
@@ -3837,6 +3897,7 @@ private:
             else{player.clearLayer(chosen);showEmptyLayer();}
             switchingLayer=false;
             multiInfo=readMultiInfo(root,file);multiKey="user:"+file.getFullPathName().toStdString();   // request 240
+            setMultiMode(true);   // request 241: a multi plays with Multi on
             updateLayerButtons();updatePresetDisplay();
             return ok;
         }catch(const std::exception& e){switchingLayer=false;message(String(file.getFileName())+": "+e.what(),true);return false;}

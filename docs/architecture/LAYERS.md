@@ -18,7 +18,15 @@ Yan: "we need layers ABCD where drums can play alongside other elements / or an 
 
 **Interface.** In row two of the header, A B C D select the layer being edited: the edited one is lit, and empty ones are dimmed. Their tooltips name what each plays. **Mix** opens the mixer. Each strip has its name, Edit, a fader with meter, pan, M, S, Keys and Clear. Clear stops any layer, including the one being edited, and leaves it empty.
 
-**Saving.** Save stores the edited layer as a patch. With more than one layer in use, the save form's "Save every layer as a multi" switch saves a **multi** to `Presets/Multis/` (request 240). A multi is listed in the browser's Multis collection with its own details. Loading a patch fills the edited layer; loading a multi restores every layer. Settings > Layers A to D has Save multi to a file and Open a multi file (`*.optisynthset`). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
+**Multi option (request 241).** The header's **Multi** button switches between a single-patch instrument and a multi. The preference `multiMode` stores it, and it defaults to off.
+- **Off:** only the selected layer sounds (`Player::selectedOnly`). A–D and Mix are hidden.
+  - Other layers do not receive keys. They fade (about 60 ms) and then stop rendering: `LayerMix::running` turns false, and a pending crossfade is retired.
+  - Layer contents are kept for when Multi is on again.
+- **On:** A–D, Mix and every layer play.
+
+**Saving.** Save stores the edited layer as a patch. With Multi on, Save opens the separate Save multi dialog (`app/MultiSaveDialog.h`): layers, name, category, tags with completion, and description. It also offers "Save layer X as a patch instead". A multi is saved to `Presets/Multis/`.
+
+**Browsing.** The browser has **Patches** and **Multis** tabs (`PresetFilter::multis`), so the two lists never mix. It opens on the tab matching Multi mode. In Multi mode, the header shows the multi's name, and the arrows and star act on multis. The 0.0.72 save-form switch and Multis collection (request 240) are replaced. Loading a patch fills the edited layer; loading a multi restores every layer. Settings > Layers A to D has Save multi to a file and Open a multi file (`*.optisynthset`). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
 
 **Checks.** Ten Player checks in the modular suite:
 - A and B sound together;

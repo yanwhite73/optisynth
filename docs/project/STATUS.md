@@ -8,6 +8,17 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.73 — Multi is an option, with its own save dialog and list
+
+Request 241 replaces the 0.0.72 switch in the patch save form. Delivered from main (executable SHA-256 `071fcab2f3bb…`). Offline checks only; not yet verified by Yan in the app.
+- **Multi option:** a Multi button in the header, remembered between launches. The app opens with Multi off.
+  - Multi off: one patch plays, and layers A–D and Mix are hidden. Other layers are kept. They fade out, stop rendering and cost no DSP.
+  - Multi on: A–D and Mix appear and every layer plays. The header names the multi, the arrows step through multis, and the star favourites the multi.
+- **Saving:** patches save as patches. With Multi on, Save opens a separate **Save multi** dialog, which lists the layers and offers "Save layer X as a patch instead".
+- **Browser:** Patches and Multis tabs, so the two lists never mix. The counts, categories and footer follow the tab. The browser opens on Multis when Multi is on. Loading a multi turns Multi on.
+- **Evidence:** 749 modular checks (5 new: Multi off silences and pauses other layers, then follows the selected layer). 21 native receipts in `build/reviews/0.0.73/`, including `multis-check.txt`, `multi-save-dialog.png`, `multi-list.png` and `header-multi-*.png` at 1120–1392 px.
+- **Roll audit:** still owed, as since 0.0.67.
+
 ## 0.0.72 — Multis in the preset library
 
 Request 240.

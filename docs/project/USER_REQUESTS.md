@@ -2335,3 +2335,20 @@ That is the behaviour:
 - loading one restores every layer, and editing its details keeps the layers.
 
 The native suite passed: 21 receipts, including `multis-check.txt`.
+
+## 241 — Multi as an option, with its own save dialog and a separate list
+
+```text
+no I tihnk Id rather have multi as an option and then saving that uses a different dialog and the preset list also shows multis separately
+```
+
+This replaces the 0.0.72 switch in the patch save form.
+- **Multi option:** a Multi button in the header. Off: one patch plays and the layer buttons and Mix are hidden; the other layers are kept, silent. On: layers A–D and Mix, all playing; the header names the multi, and the arrows step through multis.
+- **Saving:** in Multi mode, Save opens a separate Save multi dialog; it can also save the edited layer as a patch instead.
+- **Browser:** separate Patches and Multis tabs, so the lists never mix. In Multi mode, the Patches tab loads into the edited layer. Loading a multi turns Multi on.
+
+```text
+patches save as patches and then enable multi > save as multi
+```
+
+Confirms request 241: Save saves a patch; with Multi enabled, Save saves a multi.

@@ -2131,3 +2131,16 @@ Delivered from the main checkout as 0.0.67 (executable SHA-256 `59ddd3385db8…`
 - **Memory pressure.** With the path quoted, the workload launcher stopped the audit three times (after 0.4 s, 26 s and, for the sanitizer run, 93 s). Its host-pressure policy ends owned jobs during sustained heavy paging; swap use was about 29 GB.
 
 The audit across all factory and library patches, at default and extreme settings, is owed for 0.0.67. The delivery receipt says so.
+
+
+## 1 December 2026 — 0.0.73 delivered: Multi as an option (request 241)
+
+Yan rejected the 0.0.72 design (a multi switch inside the patch save form and a Multis collection within the patch list): "I'd rather have multi as an option and then saving that uses a different dialog and the preset list also shows multis separately", then "patches save as patches and then enable multi > save as multi". Delivered from main as 0.0.73 (executable SHA-256 `071fcab2f3bb…`); see LAYERS.md.
+
+**Findings during the build.**
+- **Stale pointer into the preset list crashed the native suite.** The multi check held a `const PresetEntry*` from `browser.allEntries()` and then opened the browser, which rescans and replaces that list. The next read hit freed memory and the app aborted in a later directory scan (malloc guard corruption). Copy entries before anything that can rescan the browser: opening it, saving, or loading.
+- **Silent layers still cost DSP.** Muting the non-selected layers by gain alone left their runtimes rendering every block. The project rule is to process only the active graph, so with Multi off they now fade and stop rendering. A player check proves `running` turns false.
+- **Header width.** The new Multi button pushed the silence button outside the header at 1120 px. Roll seq now shows only its icon at narrow widths, as Browse and Save already do.
+- **The browser could reopen on a stale save form.** When Multi changed the tab, the patch save form from an earlier check still showed. Opening the browser now ends any unfinished save form.
+
+**Evidence.** 749 modular checks; 21 native receipts in `build/reviews/0.0.73/`. The roll audit is still owed (since 0.0.67).
