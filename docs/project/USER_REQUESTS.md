@@ -2306,3 +2306,32 @@ Sent during the 0.0.71 build. Since 0.0.68, selecting an empty layer loaded the 
 - empty layers stay empty, and Clear works on any layer.
 
 The native suite passed: 20 receipts.
+
+## 240 — Save multis as well as patches
+
+```text
+and so now I will need to be able to save multi as well as patches
+```
+
+Since 0.0.68 all four layers could only be saved through Settings > Save set, as a file. Plan: multis become library items. Their files are `*.optisynthset` in `Presets/Multis`.
+- **Saving:** the save form can save every layer as a multi.
+- **Browsing:** multis appear in the browser (a Multis collection, with Source "Multi") with a name, category, tags and description, and their details list each layer.
+- **Loading:** loading a multi restores all four layers and the mixer.
+
+Follow-up during the build:
+
+```text
+This means I can load either patches or multis and not every patch is set up as a multi
+```
+
+That is the behaviour:
+- **Patch:** loading a patch fills only the layer being edited.
+- **Multi:** loading a multi restores every layer and the mixer.
+- **Saving:** Save stores a patch unless the save form's "Save every layer as a multi" switch is on.
+
+**Outcome (240).** Delivered in 0.0.72 (executable `5d4832890087…`):
+- multis save from the save form to `Presets/Multis`;
+- the browser lists them (the Multis collection, details with their layers);
+- loading one restores every layer, and editing its details keeps the layers.
+
+The native suite passed: 21 receipts, including `multis-check.txt`.

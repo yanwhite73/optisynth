@@ -18,7 +18,7 @@ Yan: "we need layers ABCD where drums can play alongside other elements / or an 
 
 **Interface.** In row two of the header, A B C D select the layer being edited: the edited one is lit, and empty ones are dimmed. Their tooltips name what each plays. **Mix** opens the mixer. Each strip has its name, Edit, a fader with meter, pan, M, S, Keys and Clear. Clear stops any layer, including the one being edited, and leaves it empty.
 
-**Saving.** Save still saves one sound, the edited layer, as a preset. Settings > Layers A to D has **Save set** and **Open set** (`*.optisynthset`, in the library's `Sets` folder). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
+**Saving.** Save stores the edited layer as a patch. With more than one layer in use, the save form's "Save every layer as a multi" switch saves a **multi** to `Presets/Multis/` (request 240). A multi is listed in the browser's Multis collection with its own details. Loading a patch fills the edited layer; loading a multi restores every layer. Settings > Layers A to D has Save multi to a file and Open a multi file (`*.optisynthset`). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
 
 **Checks.** Ten Player checks in the modular suite:
 - A and B sound together;

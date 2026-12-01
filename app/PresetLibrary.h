@@ -25,6 +25,8 @@ private:
 struct PresetEntry {
     std::string key;PresetInfo info;std::string view;int starter=-1;juce::File file;juce::Time updated;
     std::string modules;   // request 237: the patch's modules, shown after the description and searched
+    bool multi=false;      // request 240: every layer and the mixer (*.optisynthset)
+    std::string layers;    // request 240: "A Organic drift, B Analog heaven pad" for a multi
     bool factory() const {return starter>=0;}
     std::string category() const {return info.category.empty()?"Uncategorised":info.category;}
 };
@@ -62,6 +64,42 @@ inline PresetEntry readPresetEntry(const juce::File& file) {
     e.modules=moduleNames(value);
     return e;
 }
+// Request 240: multis. A multi file holds four layers, the mixer and the tempo, and its own details.
+inline PresetInfo readMultiInfo(const juce::var& root,const juce::File& file){
+    PresetInfo info;const auto& v=root["info"];
+    if(v.isObject()){
+        info.name=v["name"].toString().substring(0,80).toStdString();info.category=v["category"].toString().substring(0,32).toStdString();
+        info.description=v["description"].toString().substring(0,2000).toStdString();
+        if(const auto* tags=v["tags"].getArray())for(const auto& t:*tags)if(info.tags.size()<16){const auto n=normaliseTag(t.toString().toStdString());if(!n.empty())info.tags.push_back(n);}
+    }
+    if(info.name.empty())info.name=file.getFileNameWithoutExtension().toStdString();
+    return info;
+}
+inline juce::var multiInfoJSON(const PresetInfo& info){
+    auto* o=new juce::DynamicObject;o->setProperty("name",juce::String(info.name));o->setProperty("category",juce::String(info.category));
+    o->setProperty("description",juce::String(info.description));
+    juce::Array<juce::var> tags;for(const auto& t:info.tags)tags.add(juce::String(t));o->setProperty("tags",tags);
+    return juce::var(o);
+}
+inline PresetEntry readMultiEntry(const juce::File& file){
+    if(file.getSize()>16*1024*1024)throw std::runtime_error("Multi file too large");
+    const auto root=juce::JSON::parse(file);
+    if(root["format"].toString()!="optisynth-set")throw std::runtime_error("Not an Optisynth multi");
+    PresetEntry e{"user:"+file.getFullPathName().toStdString(),readMultiInfo(root,file),{},-1,file,file.getLastModificationTime()};
+    e.multi=true;
+    std::vector<std::string> types;
+    if(const auto* list=root["layers"].getArray())
+        for(int i=0;i<list->size()&&i<4;++i){
+            const auto& layer=(*list)[i];
+            if(!bool(layer["used"]))continue;
+            const auto& patch=layer["patch"];
+            auto name=patch["info"]["name"].toString();if(name.isEmpty())name="Untitled patch";
+            e.layers+=(e.layers.empty()?"":", ")+std::string(1,char('A'+i))+" "+name.toStdString();
+            if(const auto* nodes=patch["nodes"].getArray())for(const auto& n:*nodes)types.push_back(n["type"].toString().toStdString());
+        }
+    e.modules=moduleNames(types);
+    return e;
+}
 inline RackDocument readLibraryPatch(const PresetEntry& entry){
     if(entry.factory() && !entry.file.exists())return factoryDocument(entry.starter,RackDocument{}.gain);
     if(entry.file.getSize()>2*1024*1024)throw std::runtime_error("Patch file too large");
@@ -97,13 +135,21 @@ inline std::vector<PresetEntry> scanPresets(const std::vector<juce::File>& folde
             try{user.push_back(readPresetEntry(file));}
             catch(const std::exception& e){if(problems)problems->push_back(file.getFileName().toStdString()+": "+e.what());}
         }
+        // Request 240: multis anywhere in the library.
+        auto multis=folder.findChildFiles(juce::File::findFiles,true,"*.optisynthset");multis.sort();
+        for(const auto& file:multis){
+            if(user.size()>=2000)break;
+            if(!seen.insert(file.getFullPathName().toStdString()).second)continue;
+            try{user.push_back(readMultiEntry(file));}
+            catch(const std::exception& e){if(problems)problems->push_back(file.getFileName().toStdString()+": "+e.what());}
+        }
     }
     std::stable_sort(user.begin(),user.end(),[](const PresetEntry& a,const PresetEntry& b){return lowerCase(a.info.name)<lowerCase(b.info.name);});
     list.insert(list.end(),user.begin(),user.end());
     return list;
 }
 struct PresetFilter {
-    std::string collection="all";   // all, favourites, factory, user
+    std::string collection="all";   // all, favourites, factory, user, multis
     std::string category;           // empty: every category
     std::set<std::string> tags;     // all must match
     std::string search;             // every word must appear
@@ -112,10 +158,11 @@ inline bool presetMatches(const PresetEntry& e,const PresetFilter& f,const std::
     if(f.collection=="favourites"&&!favourites.count(e.key))return false;
     if(f.collection=="factory"&&!e.factory())return false;
     if(f.collection=="user"&&e.factory())return false;
+    if(f.collection=="multis"&&!e.multi)return false;
     if(!f.category.empty()&&e.category()!=f.category)return false;
     for(const auto& t:f.tags)if(std::find(e.info.tags.begin(),e.info.tags.end(),t)==e.info.tags.end())return false;
     if(!f.search.empty()){
-        const auto haystack=lowerCase(e.info.name+" "+e.category()+" "+joinTags(e.info.tags)+" "+e.info.description+" "+e.modules);
+        const auto haystack=lowerCase(e.info.name+" "+e.category()+" "+joinTags(e.info.tags)+" "+e.info.description+" "+e.modules+" "+e.layers+(e.multi?" multi":""));
         std::istringstream words(lowerCase(f.search));std::string word;
         while(words>>word)if(haystack.find(word)==std::string::npos)return false;
     }
@@ -181,6 +228,17 @@ inline void writePresetFile(const juce::File& file,const juce::var& json) {
     juce::TemporaryFile temporary(file);
     backupPresetLibrary();keepPreviousVersion(file);
     if(!temporary.getFile().replaceWithText(text)||!temporary.overwriteTargetFileWithTemporary())
+        throw std::runtime_error("Could not write "+file.getFullPathName().toStdString());
+    mirrorIntoBackup(file);
+}
+// Changes only a multi's details, keeping its layers; the replaced version is backed up.
+inline void updateMultiInfo(const juce::File& file,const PresetInfo& info){
+    auto root=juce::JSON::parse(file);
+    if(root["format"].toString()!="optisynth-set"||!root.getDynamicObject())throw std::runtime_error("Not an Optisynth multi");
+    root.getDynamicObject()->setProperty("info",multiInfoJSON(info));
+    backupPresetLibrary();keepPreviousVersion(file);
+    juce::TemporaryFile temporary(file);
+    if(!temporary.getFile().replaceWithText(juce::JSON::toString(root,false))||!temporary.overwriteTargetFileWithTemporary())
         throw std::runtime_error("Could not write "+file.getFullPathName().toStdString());
     mirrorIntoBackup(file);
 }

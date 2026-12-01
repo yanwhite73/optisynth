@@ -8,6 +8,15 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.72 — Multis in the preset library
+
+Request 240.
+- **Saving:** with more than one layer in use, the save form has "Save every layer as a multi". A multi keeps all four layers, the mixer and the tempo, with its own name, category, tags and description, and is saved to `Presets/Multis/`.
+- **Browsing:** multis appear in the browser (the Multis collection, Source "Multis"), with their layers and modules listed in the details.
+- **Loading:** loading a multi restores every layer; loading a patch fills only the layer being edited. The header names the loaded multi and the layer shown.
+- **Details:** editing a multi's details keeps its layers.
+- **Settings:** Save multi to a file and Open a multi file.
+
 ## 0.0.71 — Drums category; layers start empty
 
 - **Drums** (request 238): a built-in category beside Percussion. It holds the six Optidrummer kits, Clay and water, Skin and vessel, Frame drum / Skin and rim, and Pakhawaj / Two hands.
