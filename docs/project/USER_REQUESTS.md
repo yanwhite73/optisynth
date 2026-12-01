@@ -1973,3 +1973,11 @@ allow me to overwrite factory patches. actually i dislike even the concept of un
 ```text
 why is vary patch hardly having any effect?
 ```
+
+## 216 — Build the sample and granular instrument
+
+```text
+start with the sample/granular instrument
+```
+
+1 December 2026. Implementation begins from `docs/research/modules/SAMPLE_GRANULAR_ENGINE.md`; scope per request 215: sampler, slices, grains, time and pitch, live capture (multi-sample instruments belong to Optistate). Yan has not chosen between the references or between clean stretch and textures; the first slice follows the research's defaults and records that choice.
