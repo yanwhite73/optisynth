@@ -33,7 +33,7 @@ struct SampleSet {
 
 enum class Source : uint8_t { Off, Synth, Sample, Modal, Mixed };
 enum class Wave : uint8_t { Sine, Triangle, Saw, Metal };
-enum class NoiseShape : uint8_t { Exp, Linear, Clap };
+enum class NoiseShape : uint8_t { Exp, Linear, Clap, Scatter }; // Scatter: a cloud of short bursts
 enum class Body : uint8_t {
     Membrane, // ideal circular membrane (kick, tom, frame-like)
     Tabla,    // harmonic loaded membrane, strokes: 0 na, 1 tin, 2 tun, 3 te, 4 tak
@@ -64,6 +64,8 @@ struct SynthSpec {
     float cutoff = 3000, resonance = .8f, filterEnv = 0, filterTime = .05f; // filterEnv in octaves
     bool filterOscillator = false;                    // route the oscillator through the filter
     float click = 0;                                  // beater click level
+    int scatter = 0;                                  // Scatter: extra bursts (up to 15)
+    float spread = 60;                                // Scatter: window in ms
 };
 struct SampleSpec {
     SampleSet set;
@@ -89,6 +91,8 @@ struct ModalSpec {
     int stroke = 0;
     float level = 1;
     float excite = 1, direct = .25f; // Mixed: the sample into the body, and dry
+    int scatter = 0;          // extra strikes after the first (seeds, rattles, rolls), up to 15
+    float spread = 60;        // window for the extra strikes, ms
 };
 struct LayerSpec {
     Source source = Source::Off;
@@ -117,6 +121,7 @@ struct Hit {
     float variation = 0;     // 0..1, per-hit timbre change
     uint32_t seed = 1;       // variation seed, from the lane and step
     uint32_t roundRobin = 0;
+    float pan = 0;           // −1..1, this hit only (drift and spread)
 };
 
 class Voice {
@@ -139,6 +144,9 @@ private:
         float fmEnv = 1, fmCoef = 0, noiseEnv = 1, noiseCoef = 0, filterEnvValue = 1, filterCoef = 0;
         float clickEnv = 0;
         int noiseAge = 0;
+        std::array<int, 16> scatterAt{};
+        std::array<float, 16> scatterGain{};
+        int scatterCount = 0, scatterNext = 0;
         Svf filter, clickFilter;
         float saw1 = 0;
     };
@@ -158,7 +166,10 @@ private:
         std::array<float, kModes> hz{}, tau{}, gain{};
         int count = 0;
         float pitch = 1, glide = 0, glideCoef = 0;
-        int contact = 0, contactLength = 1;
+        int age = 0, contactLength = 1;
+        std::array<int, 16> strikeAt{};    // sorted start times in samples
+        std::array<float, 16> strikeGain{};
+        int strikes = 1, firstActive = 0;
         float noise = 0, noiseEnv = 0, noiseCoef = 0;
         Svf noiseFilter;
         bool mixed = false;
@@ -198,5 +209,6 @@ private:
     float gain_ = 1, env_ = 1, envCoef_ = 1, choke_ = 1, chokeCoef_ = 1;
     bool choking_ = false;
     float drive_ = 0;
+    float panL_ = 1, panR_ = 1;
 };
 } // namespace optisynth::drum

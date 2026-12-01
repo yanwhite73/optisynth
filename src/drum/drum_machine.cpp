@@ -8,6 +8,22 @@ double Kit::songBeats() const {
     return beats;
 }
 
+// −1..1 at a position in cycles: a sine, blended towards a smoothed random walk by wander.
+// Each target (lane and macro) takes its own phase so lanes and macros drift apart.
+float Machine::driftValue(const Drift& d, double cycles, uint32_t target) noexcept {
+    const double turn = cycles / std::max(.25, double(d.period)) + double(d.phase) + .173 * double(target % 8u);
+    const float sine = float(std::sin(6.283185307179586 * turn));
+    if (d.wander <= 0) return sine;
+    const double x = turn * 3.0 + 17.0 * double(target);
+    const double cell = std::floor(x);
+    const float f = float(x - cell), smooth = f * f * (3.f - 2.f * f);
+    const float a = 2.f * hashUnit(uint32_t(int64_t(cell)), target, 7u) - 1.f;
+    const float b = 2.f * hashUnit(uint32_t(int64_t(cell) + 1), target, 7u) - 1.f;
+    const float walk = a + (b - a) * smooth;
+    const float w = std::clamp(d.wander, 0.f, 1.f);
+    return sine * (1.f - w) + walk * w;
+}
+
 Machine::Machine(Kit kit) : kit_(std::move(kit)) {
     if (kit_.lanes.size() > size_t(kMaxLanes)) kit_.lanes.resize(size_t(kMaxLanes));
     if (kit_.parts.empty()) kit_.parts.emplace_back();
@@ -47,13 +63,28 @@ void Machine::schedule(int frames) noexcept {
             const double swingShift = sb <= .5 + 1e-6 ? double(std::clamp(swing, .5f, .75f) - .5f) * 2.0 * sb : 0.0;
             const long first = std::max(0L, long(std::floor(a / sb)) - 1);
             const long last = long(std::floor(b / sb)) + 1;
+            const Evolve& ev = p.evolve;
             for (long n = first; n <= last; ++n) {
-                const Step& s = p.steps[size_t(n % length)];
-                if (!s.on()) continue;
                 const long loop = n / length;
+                int index = int(n % length);
+                if (ev.rotateEvery > 0) {
+                    const long turn = (loop / ev.rotateEvery) * long(ev.rotateBy);
+                    index = int(((long(index) - turn) % length + length) % length);
+                }
+                Step s = p.steps[size_t(index)];
+                if (ev.euclidMax > 0) {
+                    // Live Euclid: the hit count for this loop follows its slow swell.
+                    const int k = std::clamp(evolvedHits(ev, entryStart_ + double(loop * length) * sb, cycleBeats), 0, length);
+                    if (k <= 0 || (index * k) % length >= k) continue;
+                    if (!s.on()) s.velocity = ev.velocity;
+                    if (index == 0) s.velocity = std::min(1.f, s.velocity + ev.accent);
+                } else if (!s.on()) {
+                    continue;
+                }
                 if (s.of > 0 && loop % s.of != (s.every > 0 ? s.every - 1 : 0)) continue;
                 if (s.fill && !(entry.fill || fill)) continue;
                 const uint32_t laneSeed = kit_.seed * 7919u + uint32_t(l) * 131u;
+                s.probability *= evolvedDensity(ev, entryStart_ + double(n) * sb, cycleBeats);
                 if (s.probability < 1.f && hashUnit(laneSeed, uint32_t(n), uint32_t(entry_) * 7u + 1u) >= s.probability) continue;
                 const double t = double(n) * sb + (n % 2 ? swingShift : 0.0) + double(s.micro) * sb;
                 const int r = std::clamp(int(s.ratchet), 1, 8);
@@ -66,8 +97,9 @@ void Machine::schedule(int frames) noexcept {
                     const int frame = int(at - s0);
                     const float velocity = s.velocity * (r > 1 ? .55f + .45f * float(k + 1) / float(r) : 1.f);
                     const uint32_t seed = laneSeed ^ (uint32_t(n) * 2654435761u) ^ (uint32_t(entry_) << 20) ^ uint32_t(k);
-                    pending_[size_t(pendingCount_++)] = {frame, int(l), velocity, s.artic, s.tune, s.send, seed};
-                    if (log_) log_->push_back({int(l), entryStart_ + th, entry.part, int(n % length), velocity, s.artic});
+                    pending_[size_t(pendingCount_++)] = {frame, int(l), velocity, s.artic, s.tune, s.send, seed,
+                                                         entryStart_ + th, s.macro};
+                    if (log_) log_->push_back({int(l), entryStart_ + th, entry.part, index, velocity, s.artic});
                 }
             }
         }
@@ -99,7 +131,30 @@ void Machine::trigger(const Pending& p) noexcept {
         target = &pool[0];
         for (auto& v : pool) if (v.age() > target->age()) target = &v;
     }
-    int artic = std::clamp(p.artic, 0, 3);
+    // The sound for this hit: lane macros, step locks, slow drift and the timbre sequence.
+    Macros m = lane.macros;
+    float* fields[6] = {&m.tune, &m.decay, &m.tone, &m.snap, &m.blend, &m.drive};
+    for (int k = 0; k < 6; ++k) *fields[k] += p.macro[size_t(k)];
+    float pan = 0;
+    int artic = p.artic;
+    if (lane.drift.active()) {
+        const double cycles = p.beat / double(kit_.cycle.beats());
+        for (int k = 0; k < 6; ++k)
+            if (lane.drift.depth[size_t(k)] != 0)
+                *fields[k] += lane.drift.depth[size_t(k)] * driftValue(lane.drift, cycles, uint32_t(p.lane) * 8u + uint32_t(k));
+        if (lane.drift.pan != 0) pan += lane.drift.pan * driftValue(lane.drift, cycles, uint32_t(p.lane) * 8u + 6u);
+    }
+    if (lane.timbre.length > 0) {
+        const auto entry = size_t(hitCount_[size_t(p.lane)] % uint32_t(std::min(lane.timbre.length, 16)));
+        for (int k = 0; k < 6; ++k) *fields[k] += lane.timbre.macros[entry][size_t(k)];
+        if (lane.timbre.artic[entry] >= 0) artic = lane.timbre.artic[entry];
+    }
+    ++hitCount_[size_t(p.lane)];
+    if (lane.panSpread > 0) pan += lane.panSpread * (2.f * hashUnit(p.seed, 91u, uint32_t(p.lane)) - 1.f);
+    m.tune = std::clamp(m.tune, -24.f, 24.f);
+    for (int k = 1; k < 5; ++k) *fields[k] = std::clamp(*fields[k], -1.f, 1.f);
+    m.drive = std::clamp(m.drive, 0.f, 1.f);
+    artic = std::clamp(artic, 0, 3);
     const auto& spec = lane.voices[size_t(artic)];
     const bool defined = spec.layers[0].source != Source::Off || spec.layers[1].source != Source::Off
                          || spec.layers[2].source != Source::Off;
@@ -107,7 +162,8 @@ void Machine::trigger(const Pending& p) noexcept {
     Hit hit;
     hit.velocity = p.velocity; hit.tune = p.tune; hit.variation = lane.variation;
     hit.seed = p.seed; hit.roundRobin = roundRobin_[size_t(p.lane)]++;
-    target->trigger(lane.voices[size_t(artic)], lane.macros, hit);
+    hit.pan = std::clamp(pan, -1.f, 1.f);
+    target->trigger(lane.voices[size_t(artic)], m, hit);
     if (p.send > 0) { throw_[size_t(p.lane)] = p.send; throwHold_[size_t(p.lane)] = int(.12f * kRate); }
 }
 

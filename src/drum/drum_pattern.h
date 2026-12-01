@@ -26,7 +26,23 @@ struct Step {
     bool fill = false;        // plays only while Fill is on
     float tune = 0;           // semitones
     float send = 0;           // extra delay send on this hit (a dub throw)
+    // Parameter locks as macro offsets: tune (semitones), decay, tone, snap, blend, drive.
+    std::array<float, 6> macro{};
     bool on() const { return velocity > 0; }
+};
+// How a lane's pattern changes from loop to loop (request 230). Every value is a
+// function of the song position, so playback stays repeatable at any block size.
+struct Evolve {
+    int rotateEvery = 0;          // loops between rotations (0 = off)
+    int rotateBy = 1;             // steps per rotation
+    float density = 0;            // 0..1: how thin the lane gets at the low point of its swell
+    float densityPeriod = 16;     // cycles per swell
+    float densityPhase = 0;       // 0..1; 0 starts thin
+    int euclidMin = 0, euclidMax = 0; // live Euclid: the hit count moves between these (max 0 = off)
+    float euclidPeriod = 16;      // cycles
+    float euclidPhase = 0;
+    float velocity = .7f, accent = .2f; // live Euclid hits on empty steps; accent on the first
+    bool active() const { return rotateEvery > 0 || density > 0 || euclidMax > 0; }
 };
 enum HatArtic : uint8_t { kClosed = 0, kOpen = 1, kPedal = 2 };
 
@@ -34,6 +50,7 @@ struct LanePattern {
     int length = 16;
     float stepBeats = .25f;   // quarter notes per step (0.25 = sixteenths)
     float swing = -1;         // −1 follows the kit
+    Evolve evolve;
     std::array<Step, kMaxSteps> steps{};
     void clear() { steps.fill(Step{}); }
     void set(int i, float velocity, uint8_t artic = 0) {
@@ -67,6 +84,11 @@ Cycle dadra();      // 6 matras: 3+3, x 0
 
 // Polymeter: steps until lanes of these lengths line up again.
 int realignSteps(const std::vector<int>& lengths);
+
+// Live Euclid hit count at a song position (beats).
+int evolvedHits(const Evolve&, double beat, double cycleBeats);
+// Density swell (0..1, 1 = all hits) at a song position.
+float evolvedDensity(const Evolve&, double beat, double cycleBeats);
 
 // ----- Generators -----
 std::vector<bool> euclid(int hits, int steps, int rotate = 0);

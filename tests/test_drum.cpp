@@ -326,8 +326,110 @@ void sequencer() {
           "A closed hat chokes the open hat");
 }
 
+
+// Request 230: evolving patterns, shifting sounds and textures.
+Kit singleLane(LanePattern p, LaneSpec lane, int bars, float bpm = 120) {
+    Kit k; k.bpm = bpm; k.cycle = fourFour(); k.seed = 9;
+    k.lanes = {std::move(lane)};
+    Part part; part.lanes[0] = std::move(p);
+    k.parts = {part}; k.song = {{0, bars}};
+    return k;
+}
+LaneSpec sineLane(float note = 60, float decay = .15f) {
+    LaneSpec l; SynthSpec s; s.note = note; s.decay = decay;
+    l.voices[0].layers[0].source = Source::Synth; l.voices[0].layers[0].synth = s;
+    l.variation = 0;
+    return l;
+}
+void evolving() {
+    // Rotation: every two loops the figure moves one step later.
+    LanePattern r; r.set(0, .8f); r.evolve.rotateEvery = 2; r.evolve.rotateBy = 1;
+    const auto rot = eventsOf(singleLane(r, sineLane(), 6), 256);
+    std::vector<double> offsets;
+    for (const auto& e : rot) offsets.push_back(std::fmod(e.beat, 4.0));
+    check(offsets.size() == 6 && offsets[0] == 0 && offsets[1] == 0 && std::abs(offsets[2] - .25) < 1e-9
+          && std::abs(offsets[4] - .5) < 1e-9, "Rotation moves the figure every two loops");
+    // Live Euclid: the hit count per loop follows its swell between the limits.
+    LanePattern e; e.length = 16; e.evolve.euclidMin = 2; e.evolve.euclidMax = 6; e.evolve.euclidPeriod = 8;
+    const auto ev = eventsOf(singleLane(e, sineLane(), 8), 256);
+    std::array<int, 8> perBar{};
+    for (const auto& h : ev) ++perBar[size_t(int(h.beat / 4.0))];
+    bool follows = true;
+    for (int bar = 0; bar < 8; ++bar) follows = follows && perBar[size_t(bar)] == evolvedHits(e.evolve, bar * 4.0, 4.0);
+    check(follows && perBar[0] == 2 && perBar[4] == 6, "Live Euclid swells from 2 to 6 hits and back");
+    // Density: hits thin out at the quiet point of the swell.
+    LanePattern d; for (int i = 0; i < 16; ++i) d.set(i, .7f);
+    d.evolve.density = .9f; d.evolve.densityPeriod = 8;
+    const auto dv = eventsOf(singleLane(d, sineLane(), 8), 256);
+    int thin = 0, full = 0;
+    for (const auto& h : dv) { if (h.beat < 4) ++thin; else if (h.beat >= 16 && h.beat < 20) ++full; }
+    check(thin < 6 && full > 12, "Density swells from sparse to full");
+
+    // Drift is bounded, repeatable and different for each target.
+    Drift drift; drift.period = 4; drift.wander = .5f;
+    bool bounded = true; float a = Machine::driftValue(drift, 1.3, 2), b = Machine::driftValue(drift, 1.3, 3);
+    for (double t = 0; t < 40; t += .07) for (uint32_t k = 0; k < 8; ++k) {
+        const float v = Machine::driftValue(drift, t, k); bounded = bounded && v >= -1.0001f && v <= 1.0001f;
+    }
+    check(bounded && a != b && a == Machine::driftValue(drift, 1.3, 2), "Drift stays in range, repeats and differs per target");
+
+    // A timbre sequence retunes successive hits: 0 then +12 semitones.
+    LaneSpec seqLane = sineLane(57, .3f);
+    seqLane.timbre.length = 2; seqLane.timbre.macros[1][0] = 12;
+    LanePattern q; q.set(0, .8f); q.set(8, .8f);
+    std::vector<float> out;
+    eventsOf(singleLane(q, seqLane, 1), 256, &out);
+    const size_t second = size_t(2.0 * 60.0 / 120.0 * kRate);
+    check(std::abs(strongestBetween(out, 150, 1000, 480) - 220.f) < 8.f
+          && std::abs(strongestBetween(out, 150, 1000, second + 480) - 440.f) < 12.f, "The timbre sequence retunes each hit in turn");
+    // It can also choose the articulation.
+    LaneSpec arts = sineLane(57, .3f);
+    arts.voices[1] = arts.voices[0]; arts.voices[1].layers[0].synth.note = 64;
+    arts.timbre.length = 2; arts.timbre.artic[1] = 1;
+    eventsOf(singleLane(q, arts, 1), 256, &out);
+    check(std::abs(strongestBetween(out, 150, 1000, second + 480) - midiHz(64)) < 10.f, "The timbre sequence switches articulation");
+    // A step lock offsets one hit's macros.
+    LanePattern locked = q; locked.steps[8].macro[0] = 7;
+    eventsOf(singleLane(locked, sineLane(57, .3f), 1), 256, &out);
+    check(std::abs(strongestBetween(out, 150, 1000, second + 480) - midiHz(64)) < 10.f, "A step lock retunes its hit");
+
+    // Scatter: a cloud of strikes gives several onsets in its window.
+    auto onsets = [](const std::vector<float>& x, size_t window) {
+        int count = 0; float env = 0, last = 0;
+        for (size_t i = 0; i < window && i < x.size(); i += 48) {
+            float peak = 0; for (size_t j = i; j < i + 48 && j < x.size(); ++j) peak = std::max(peak, std::abs(x[j]));
+            env = peak; if (env > last * 1.8f && env > .01f) ++count; last = env;
+        }
+        return count;
+    };
+    ModalSpec bead; bead.body = Body::Wood; bead.note = 90; bead.decay = .04f; bead.hardness = .95f;
+    LayerSpec one; one.source = Source::Modal; one.modal = bead;
+    LayerSpec cloud = one; cloud.modal.scatter = 9; cloud.modal.spread = 80;
+    check(onsets(renderVoice(only(cloud), .2f), 6000) >= 4 && onsets(renderVoice(only(one), .2f), 6000) <= 1,
+          "Scattered strikes rattle like seeds");
+    SynthSpec grains; grains.oscillator = 0; grains.noise = 1; grains.noiseShape = NoiseShape::Scatter;
+    grains.scatter = 7; grains.spread = 120; grains.noiseDecay = .006f; grains.filter = FilterMode::High; grains.cutoff = 4000;
+    LayerSpec dl; dl.source = Source::Synth; dl.synth = grains;
+    check(onsets(renderVoice(only(dl), .3f), 7200) >= 3, "Dust scatters short bursts");
+
+    // Pan spread places hits differently in the stereo field.
+    LaneSpec wide = sineLane(60, .1f); wide.panSpread = 1;
+    LanePattern four; for (int i = 0; i < 16; i += 4) four.set(i, .8f);
+    Machine m(singleLane(four, wide, 1));
+    std::vector<float> l(size_t(kRate * 2)), rr(l.size());
+    for (size_t p = 0; p < l.size(); p += 256) m.render(l.data() + p, rr.data() + p, int(std::min<size_t>(256, l.size() - p)));
+    std::vector<float> balance;
+    for (int h = 0; h < 4; ++h) {
+        double el = 0, er = 0; const size_t at = size_t(h) * 12000;
+        for (size_t i = at; i < at + 4000; ++i) { el += double(l[i]) * l[i]; er += double(rr[i]) * rr[i]; }
+        balance.push_back(float(el / (el + er + 1e-12)));
+    }
+    check(*std::max_element(balance.begin(), balance.end()) - *std::min_element(balance.begin(), balance.end()) > .2f,
+          "Pan spread moves hits across the stereo field");
+}
+
 void kits() {
-    check(factoryKitNames().size() == 4, "Four factory kits");
+    check(factoryKitNames().size() == 6 && factoryKitNames()[0] == "Organic drift", "Six factory kits, organic first");
     for (const auto& name : factoryKitNames()) {
         Kit k = factoryKit(name, stubLoader());
         check(!k.lanes.empty() && !k.song.empty() && k.songBeats() > 0, "Kit has lanes and a song");
@@ -364,6 +466,7 @@ int main() {
         generators();
         voices();
         sequencer();
+        evolving();
         kits();
         std::printf("%d drum machine checks passed\n", checks);
         return 0;

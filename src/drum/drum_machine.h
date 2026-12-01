@@ -10,6 +10,30 @@
 
 namespace optisynth::drum {
 
+// Slow drift of a lane's sound (request 230): each macro and the pan move on
+// their own phase of one period, so lanes shift against each other. Depths:
+// tune in semitones, the others in macro units (−1..1).
+struct Drift {
+    std::array<float, 6> depth{};
+    float pan = 0;
+    float period = 8;          // cycles of the kit
+    float phase = 0;           // 0..1
+    float wander = 0;          // 0 a smooth sine .. 1 a smoothed random walk
+    bool active() const {
+        if (pan != 0) return true;
+        for (float d : depth) if (d != 0) return true;
+        return false;
+    }
+};
+// A per-hit sequence with its own length: each hit takes the next entry, so the
+// sound turns over against the rhythm (five timbres over seven steps repeat every 35 hits).
+struct TimbreSequence {
+    int length = 0;                                  // 0 = off, up to 16
+    std::array<std::array<float, 6>, 16> macros{};   // macro offsets per entry
+    std::array<int8_t, 16> artic{};                  // −1 keeps the step's articulation
+    TimbreSequence() { artic.fill(-1); }
+};
+
 struct LaneSpec {
     std::string name;
     Role role = Role::Other;
@@ -23,6 +47,9 @@ struct LaneSpec {
     float duck = 0;                    // ducked by the sidechain source, 0..1
     bool sidechain = false;            // this lane keys the ducking
     float variation = .3f;             // per-hit timbre change
+    Drift drift;                       // slow movement of the sound (request 230)
+    TimbreSequence timbre;             // per-hit sound sequence (request 230)
+    float panSpread = 0;               // random pan per hit, 0..1
     bool muted = false;
 };
 struct Part {
@@ -78,14 +105,21 @@ public:
     float masterPeak() const noexcept { return masterPeak_; }
 
 private:
-    struct Pending { int frame; int lane; float velocity; int artic; float tune; float send; uint32_t seed; };
+    struct Pending {
+        int frame; int lane; float velocity; int artic; float tune; float send; uint32_t seed;
+        double beat; std::array<float, 6> macro;
+    };
     void schedule(int frames) noexcept;
     void trigger(const Pending&) noexcept;
     void mixSegment(int from, int to) noexcept;
+public:
+    static float driftValue(const Drift&, double cycles, uint32_t target) noexcept;
+private:
 
     Kit kit_;
     std::array<std::array<Voice, 4>, kMaxLanes> voices_{};
     std::array<uint32_t, kMaxLanes> roundRobin_{};
+    std::array<uint32_t, kMaxLanes> hitCount_{}; // advances timbre sequences
     std::array<float, kMaxLanes> throw_{};
     std::array<int, kMaxLanes> throwHold_{};
     std::array<Pending, 256> pending_{};

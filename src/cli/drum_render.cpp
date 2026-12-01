@@ -1,4 +1,4 @@
-// Offline renderer for the drum machine listening sketch (request 229).
+// Offline renderer for Optidrummer, the drum machine (requests 229–230).
 //   drum-render --samples DIR --out DIR [--kit NAME] [--tour] [--stems] [--audit CSV]
 // Samples are found by file name anywhere under DIR. Output: 24-bit 48 kHz WAV.
 #include "../drum/drum_kits.h"
@@ -43,7 +43,7 @@ std::string safe(std::string s) { for (auto& c : s) if (c == '/' || c == ':') c 
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string samples, out = "build/auditions/drum-machine-p0", only, audit;
+    std::string samples, out = "build/auditions/optidrummer", only, audit;
     bool tour = false, stems = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     fs::create_directories(out);
     std::ofstream report(out + "/renders.txt");
     auto line = [&](const std::string& text) { std::printf("%s\n", text.c_str()); report << text << "\n"; };
-    line("Drum machine P0 renders (request 229). 48 kHz, 24-bit. Samples: " + std::to_string(index.size()) + " files indexed.");
+    line("Optidrummer renders (requests 229-230). 48 kHz, 24-bit. Samples: " + std::to_string(index.size()) + " files indexed.");
 
     for (const auto& name : factoryKitNames()) {
         if (!only.empty() && name != only) continue;

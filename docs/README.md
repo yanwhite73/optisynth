@@ -5,7 +5,7 @@ and the [engineering log](project/ENGINEERING_LOG.md).
 
 Yan's own music, notes, scanned techno book and related projects (request 225): [reference material](project/REFERENCE_MATERIAL.md).
 
-Drum machine (requests 224, 227, 228): [concept and prototype design](architecture/DRUM_MACHINE.md), [research](research/instruments/DRUM_MACHINE_RESEARCH.md), [interface mockup](ui/drum_machine/mockup.html).
+Optidrummer, the drum machine (requests 224, 227–230): [concept, prototype design and engine](architecture/DRUM_MACHINE.md), [research](research/instruments/DRUM_MACHINE_RESEARCH.md), [interface mockup](ui/drum_machine/mockup.html).
 
 [Independent musical roadmap review](project/MUSICAL_ROADMAP_20261129.md) covers the next playable patch studies, module priorities, sequencer instruments and percussion comparisons.
 

@@ -74,7 +74,7 @@ build/test_core_asan: $(CORE) tests/test_core.cpp $(HEADERS) | build
 asan: build/test_core_asan
 	./build/test_core_asan
 
-# Drum machine engine (request 229): engine, offline renderer and checks.
+# Optidrummer, the drum machine engine (requests 229–230): engine, offline renderer and checks.
 DRUM := src/drum/drum_voice.cpp src/drum/drum_pattern.cpp src/drum/drum_fx.cpp src/drum/drum_machine.cpp src/drum/drum_files.cpp src/drum/drum_kits.cpp
 DRUMHEADERS := $(wildcard src/drum/*.h) src/modular/hand_drum_profiles.h
 DRUM_SAMPLES ?= build/studies/drum-machine/samples/vcsl/files
@@ -94,10 +94,10 @@ build/test_drum_asan: $(DRUM) $(DRUMHEADERS) tests/test_drum.cpp | build
 asan-drum: build/test_drum_asan
 	./build/test_drum_asan
 
-# Listening sketch: four kits, their voice tours and the macro audit.
+# Optidrummer listening renders: every factory kit, its voice tour and the macro audit.
 drum-auditions: build/drum-render
-	mkdir -p build/reviews/drum-machine-p0
-	./build/drum-render --samples $(DRUM_SAMPLES) --out build/auditions/drum-machine-p0 --tour --audit build/reviews/drum-machine-p0/macro-audit.csv
+	mkdir -p build/reviews/optidrummer
+	./build/drum-render --samples $(DRUM_SAMPLES) --out build/auditions/optidrummer --tour --audit build/reviews/optidrummer/macro-audit.csv
 
 CORE_TESTS := $(addprefix build/test_,core graph modular timing drum)
 SANITIZED_TESTS := $(addsuffix _asan,$(CORE_TESTS))

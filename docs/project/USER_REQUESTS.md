@@ -2149,3 +2149,32 @@ Starts phase P0 of `docs/architecture/DRUM_MACHINE.md`: a real-time-safe engine 
 - **Renders:** four kits and their voice tours are in `build/auditions/drum-machine-p0/`.
 - **Audit:** the macro audit ran 56 renders with no failures.
 - **Waiting on Yan:** his listening verdict, and the answers to the five design questions.
+
+## 230 — Optidrummer: organic first, then minimal psychedelic evolving polyrhythms
+
+```text
+these are ok as a starting point
+Optidrummer
+12 is ok to start
+I'd also like more subtle textural rhythmic elements, but organic first then techno, but more minimal psychedelic evolving polyrhythms with shifting sounds
+```
+
+Answers to the design questions:
+1. The name is **Optidrummer**.
+2. 12 lanes is fine to start.
+3. Organic first, then techno, both in a minimal, psychedelic direction with evolving polyrhythms and shifting sounds.
+
+Questions 4 (Yan's sliced hits and demo patterns) and 5 (inside Optisynth) were not answered, so the defaults stay: no personal material, and the engine stays inside Optisynth.
+
+Work for this request:
+- **Shifting sounds:** slow drift of each lane's sound and pan, timbre sequences that advance by hit against the rhythm, and per-step macro locks.
+- **Evolving polyrhythms:** live Euclid hit counts, rotation and density curves.
+- **Textures:** scattered micro-strikes (seeds, rattles, dust), swishes and drips.
+- **Kits:** a minimal psychedelic organic kit first, then a techno kit in the same spirit.
+
+**Outcome.** The engine changes and new kits are in place, but not yet in the app (`docs/architecture/DRUM_MACHINE.md` §12).
+- **Engine:** evolving patterns (live Euclid, rotation, density swells), shifting sounds (drift, timbre sequences, step locks, Tone deepening FM) and textures (scattered modal strikes, dust, swish, drip, per-hit pan).
+- **Kits:** Organic drift (96 BPM) and Psychedelic 126 (126 BPM).
+- **Renders:** all six kits and their voice tours are now in `build/auditions/optidrummer/`. The duplicate `drum-machine-p0` renders were removed.
+- **Checks:** 124 checks pass, also under ASan and UBSan, and the macro audit (84 renders) has no failures.
+- **Next:** Yan listens; then P1, the node and editor.

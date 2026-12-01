@@ -176,6 +176,26 @@ Table buildModes(const ModalSpec& p, float velocity, Rng& rng) {
     for (int k = 0; k < t.count; ++k) t.gain[size_t(k)] *= norm;
     return t;
 }
+// A cloud of hits in a window: the first at once and loudest, the rest denser
+// near the start and fading, as when seeds settle in a shaken gourd.
+template <size_t N>
+int scheduleCloud(Rng& rng, int extra, float spreadMs, std::array<int, N>& at, std::array<float, N>& gain) {
+    const int count = std::clamp(extra, 0, int(N) - 1) + 1;
+    at[0] = 0; gain[0] = 1;
+    const float window = std::max(spreadMs, 1.f) * kRate / 1000.f;
+    for (int j = 1; j < count; ++j) {
+        const float u = rng.uni();
+        at[size_t(j)] = std::max(1, int(window * std::pow(u, 1.5f)));
+        gain[size_t(j)] = (.35f + .65f * rng.uni()) * (1.f - .55f * u);
+    }
+    for (int i = 2; i < count; ++i) { // insertion sort by time
+        const int t = at[size_t(i)]; const float g = gain[size_t(i)];
+        int j = i - 1;
+        while (j >= 1 && at[size_t(j)] > t) { at[size_t(j + 1)] = at[size_t(j)]; gain[size_t(j + 1)] = gain[size_t(j)]; --j; }
+        at[size_t(j + 1)] = t; gain[size_t(j + 1)] = g;
+    }
+    return count;
+}
 } // namespace
 
 const char* sourceName(Source s) {
@@ -240,6 +260,8 @@ void Voice::trigger(const VoiceSpec& spec, const Macros& m, const Hit& hit) noex
     gain_ = spec.level * ((1.f - spec.velocitySense) + spec.velocitySense * std::pow(v, 1.5f))
           * dbGain(var * 1.5f * rng_.bi());
     drive_ = std::clamp(spec.drive + m.drive, 0.f, 1.f);
+    const float angle = (std::clamp(hit.pan, -1.f, 1.f) + 1.f) * kPi * .25f;
+    panL_ = std::cos(angle) * 1.41421356f; panR_ = std::sin(angle) * 1.41421356f;
     bool any = false;
     for (size_t i = 0; i < layers_.size(); ++i) {
         const auto& ls = spec.layers[i];
@@ -257,6 +279,7 @@ void Voice::trigger(const VoiceSpec& spec, const Macros& m, const Hit& hit) noex
             SynthSpec s = ls.synth;
             s.note += tune; s.decay *= decayScale; s.noiseDecay *= decayScale;
             s.cutoff *= bright; s.pitchEnv *= std::exp2(snap); s.click *= std::max(0.f, 1.f + snap);
+            s.fmIndex *= std::exp2(1.5f * tone); // Tone also deepens FM, so drifting Tone shifts the blip
             startSynth(layer, s, v);
             break;
         }
@@ -316,6 +339,8 @@ void Voice::startSynth(Layer& layer, const SynthSpec& p, float v) noexcept {
     s.noiseCoef = p.noiseShape == NoiseShape::Linear ? 1.f / (std::max(p.noiseDecay, .001f) * kRate)
                                                       : t60Coef(std::max(p.noiseDecay, .001f));
     s.noiseAge = 0;
+    s.scatterCount = p.noiseShape == NoiseShape::Scatter ? scheduleCloud(rng_, p.scatter, p.spread, s.scatterAt, s.scatterGain) : 0;
+    s.scatterNext = 1;
     s.filterEnvValue = 1; s.filterCoef = timeCoef(std::max(p.filterTime, .001f));
     s.filter.reset(); s.filter.set(p.cutoff * std::exp2(p.filterEnv), p.resonance);
     s.clickEnv = p.click * (.5f + .5f * v);
@@ -384,6 +409,13 @@ void Voice::renderSynth(SynthState& s, float* out, int n) noexcept {
             switch (p.noiseShape) {
             case NoiseShape::Exp: s.noiseEnv *= s.noiseCoef; break;
             case NoiseShape::Linear: s.noiseEnv = std::max(0.f, s.noiseEnv - s.noiseCoef); break;
+            case NoiseShape::Scatter:
+                while (s.scatterNext < s.scatterCount && s.noiseAge >= s.scatterAt[size_t(s.scatterNext)]) {
+                    s.noiseEnv = std::max(s.noiseEnv, s.scatterGain[size_t(s.scatterNext)]);
+                    ++s.scatterNext;
+                }
+                s.noiseEnv *= s.noiseCoef;
+                break;
             case NoiseShape::Clap: {
                 // Four hand contacts about 8–9 ms apart, then the room tail.
                 bool onset = false;
@@ -466,7 +498,8 @@ void Voice::startModal(Layer& layer, const ModalSpec& p, const SampleSet& set, c
     }
     const float h = std::clamp(p.hardness + (v - .7f) * .3f, 0.f, 1.f);
     m.contactLength = std::max(2, int(kRate * .00025f * std::pow(28.f, 1.f - h)));
-    m.contact = 0;
+    m.age = 0; m.firstActive = 0;
+    m.strikes = scheduleCloud(rng_, p.scatter, p.spread, m.strikeAt, m.strikeGain);
     m.noise = p.noise * (.4f + .6f * v);
     m.noiseEnv = 1;
     m.noiseCoef = t60Coef(float(m.contactLength) / kRate * 2.f + .004f + .02f * (1.f - h));
@@ -504,11 +537,15 @@ bool Voice::renderModal(ModalState& m, float* out, int n) noexcept {
     const bool noiseExciter = m.mixed && m.exciter.buffer == nullptr;
     for (int i = 0; i < n; ++i) {
         float force = 0;
-        if (m.contact < m.contactLength) {
-            const float t = (float(m.contact) + .5f) / float(m.contactLength);
-            force = 1.5707963f * std::sin(kPi * t) / float(m.contactLength); // unit area
-            ++m.contact;
+        // Unit-area half-sine contacts; extra strikes also renew the contact noise.
+        for (int j = m.firstActive; j < m.strikes && m.strikeAt[size_t(j)] <= m.age; ++j) {
+            const int a = m.age - m.strikeAt[size_t(j)];
+            if (a >= m.contactLength) { if (j == m.firstActive) ++m.firstActive; continue; }
+            if (a == 0 && j > 0) m.noiseEnv = std::max(m.noiseEnv, m.strikeGain[size_t(j)]);
+            const float t = (float(a) + .5f) / float(m.contactLength);
+            force += m.strikeGain[size_t(j)] * 1.5707963f * std::sin(kPi * t) / float(m.contactLength);
         }
+        ++m.age;
         float noise = 0;
         if (m.noiseEnv > 1e-5f) {
             noise = m.noiseFilter.tick(rng_.bi()).band * m.noiseEnv;
@@ -527,7 +564,8 @@ bool Voice::renderModal(ModalState& m, float* out, int n) noexcept {
     }
     float energy = 0;
     for (int k = 0; k < m.count; ++k) energy += std::abs(m.modes[size_t(k)].x) + std::abs(m.modes[size_t(k)].y);
-    if (energy < 2e-6f && m.contact >= m.contactLength && m.noiseEnv < 1e-4f && (m.exciter.done || !m.mixed))
+    if (energy < 2e-6f && m.age >= m.strikeAt[size_t(m.strikes - 1)] + m.contactLength && m.noiseEnv < 1e-4f
+        && (m.exciter.done || !m.mixed))
         m.done = true;
     return !m.done;
 }
@@ -545,7 +583,8 @@ void Voice::render(float* left, float* right, int frames) noexcept {
             renderSynth(layer.synth, a, frames);
             const auto& s = layer.synth;
             const bool noiseDone = s.p.noise <= 0 || (s.noiseEnv < 1e-5f
-                                   && (s.p.noiseShape != NoiseShape::Clap || s.noiseAge > 1400));
+                                   && (s.p.noiseShape != NoiseShape::Clap || s.noiseAge > 1400)
+                                   && s.scatterNext >= s.scatterCount);
             layer.done = s.attackStep >= 1.f && s.ampEnv < 1e-5f && s.clickEnv < 1e-4f && noiseDone;
             for (int i = 0; i < frames; ++i) mono[i] += a[i] * layer.level;
             break;
@@ -572,7 +611,7 @@ void Voice::render(float* left, float* right, int frames) noexcept {
         else { env_ *= envCoef_; e = env_; }
         if (choking_) choke_ *= chokeCoef_;
         const float g = gain_ * e * choke_;
-        float l = (mono[i] + sl[i]) * g, r = (mono[i] + sr[i]) * g;
+        float l = (mono[i] + sl[i]) * g * panL_, r = (mono[i] + sr[i]) * g * panR_;
         if (drive_ > 0) { l = softClip(l * k) * makeup; r = softClip(r * k) * makeup; }
         left[i] += l; right[i] += r;
         ++age_;

@@ -1,8 +1,8 @@
-# Drum machine: concept and prototype design (requests 224, 227, 228)
+# Optidrummer: concept and prototype design (requests 224, 227–230)
 
-Status: phase P0 built (request 229): the engine in `src/drum/`, an offline renderer and four listening kits; see section 11. The rack node and editor (P1) are next. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
+Status: phase P0 built (request 229), then extended with evolving patterns, shifting sounds, textures and two new kits (request 230); see sections 11 and 12. The rack node and editor (P1) are next. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
 
-"Drum machine" is a working name. The product name is Yan's choice.
+The instrument is called **Optidrummer** (request 230). The file names keep "drum machine".
 
 ## 1. Concept
 
@@ -175,13 +175,15 @@ Each phase ends with something Yan can hear or use, and with the checks the proj
 - **Delay:** with a dotted-eighth delay on the perc lane, *Leave room* produces no hit on a position where an echo above −12 dB lands, and *Echo completes* produces a figure whose echoes are audible in the render.
 - **Mixed voices:** a mixed kit (sample transient on a modal body) can be morphed and parameter-locked with the six macros.
 
-## 10. Questions for Yan
+## 10. Questions for Yan and his answers
 
-1. Name: keep "Drum machine" for now, or choose a name?
-2. Is 12 default lanes (up to 16) right?
-3. For the first listening sketch, which comes first: minimal hypnotic techno, dub, organic, or tala?
-4. May the patterns in your demo sets (read offline from the .als files) seed the map, and may your sliced hits (CS-80, Synplant, wavestate) be used in the prototype kits? They would not be shipped without your decision.
-5. Should the prototype stay inside Optisynth (recommended), or start as its own app?
+| Question | Answer |
+|---|---|
+| 1. Name | **Optidrummer** (request 230) |
+| 2. 12 default lanes, up to 16? | 12 is fine to start (request 230) |
+| 3. Which style first? | Organic first, then techno, both minimal and psychedelic, with evolving polyrhythms, shifting sounds and more subtle textural elements (request 230) |
+| 4. Demo-set patterns and sliced hits | Not answered yet: neither is used |
+| 5. Inside Optisynth or its own app? | Not answered yet: it stays inside Optisynth |
 
 ## 11. P0 engine as built (request 229)
 
@@ -247,7 +249,7 @@ The Ableton Factory Pack one-shots on this Mac are encrypted (`AIFC` with an `ab
 
 ### Listening kits
 
-`build/auditions/drum-machine-p0/`, each with a "voices" file that plays every lane and articulation alone at three velocities:
+`build/auditions/optidrummer/` (moved from `drum-machine-p0` in request 230), each with a "voices" file that plays every lane and articulation alone at three velocities:
 
 | Kit | Engines heard | Song |
 |---|---|---|
@@ -278,3 +280,48 @@ The Ableton Factory Pack one-shots on this Mac are encrypted (`AIFC` with an `ab
 - The `drum.machine` node and its editor (P1).
 
 The engine is not yet part of the app build.
+
+## 12. Evolving polyrhythms, shifting sounds and textures (request 230)
+
+Yan: "I'd also like more subtle textural rhythmic elements, but organic first then techno, but more minimal psychedelic evolving polyrhythms with shifting sounds". Each item below is a function of the song position, or of the hit count in the order of play, so renders repeat exactly and timing does not depend on the block size.
+
+**Evolving patterns.** Each lane pattern has an `Evolve` setting:
+- **Rotation:** the figure moves by N steps every M loops.
+- **Live Euclid:** the hit count swells between two values over a period in cycles. Empty steps take the evolve velocity, and the first step is accented.
+- **Density swell:** probability rises and falls over a period, so a lane fades in and out.
+
+These combine with lane lengths and step sizes. The new kits use lengths of 5, 7, 9, 10, 11, 13 and 15, and eighth-note triplet lanes of 12 against 16.
+
+**Shifting sounds.**
+- **Drift:** each macro and the pan of a lane move slowly on their own phase of one period, measured in cycles. The motion is a sine blended into a smoothed random walk (wander), so lanes move against each other.
+- **Timbre sequences:** up to 16 entries of macro offsets and articulations, advanced by each hit. A five-entry sequence over a seven-step lane repeats every 35 hits. Examples: the udu alternates between hole and shell and between 0, +3, +7, −2 and +5 semitones; the FM blip steps through pitch and Tone.
+- **Step locks:** each step can offset the six macros.
+- **Tone and FM:** Tone now also deepens FM, so drifting Tone shifts FM sounds as well as filtered ones.
+
+**Textures.**
+- **Scattered strikes:** a modal layer can strike up to 16 times in a short window, densest at the start and fading. This makes seeds (a small wooden body) and seeds in a gourd (the shell of a small vessel).
+- **Dust:** a Scatter noise shape on the synth gives a cloud of tiny high bursts.
+- **Swish:** band noise that swells in over 38 ms and closes as it falls.
+- **Drip:** a sine that rises quickly into its note.
+- **Pan:** a lane's pan spread gives each hit its own place in the stereo field, and drift can move the pan.
+
+**New kits (organic first).**
+
+| Kit | What moves |
+|---|---|
+| **Organic drift** (96 BPM, 36 bars) | <ul><li>Frame-drum doum on 0, 6 and 10, with Tone and Decay drifting.</li><li>Modelled udu on a live Euclid of 2 to 4 hits over 7 steps, rotating, with a five-step stroke and pitch sequence.</li><li>Darbuka tak, swelling.</li><li>Ka ghosts that fade in and out.</li><li>Modal frame slaps and fingers as eighth-note triplets on a live Euclid of 3 to 7 hits over 12.</li><li>Textures: seeds on 11 steps, rotating; dust on 9; a drifting shaker; a pitched log drum on 10; a tine with a four-note sequence on 13 and a slow detune; brush swishes moving across the stereo field; drips on 15.</li></ul> |
+| **Psychedelic 126** (126 BPM, 48 bars) | <ul><li>Swept synth kick and rumble.</li><li>Contour hats with Tone and Decay drift and a density swell.</li><li>Mixed rim on a live Euclid of 3 to 6 over 16, rotating every four bars.</li><li>FM blip on a live Euclid over 7 with a five-entry pitch and Tone sequence.</li><li>Plate ping on 5 with a slow detune.</li><li>Bell on 9.</li><li>Shaker on 12.</li><li>Textures: seeds in a gourd on 11, dust on 13, drips.</li><li>Membrane triplets on a live Euclid of 2 to 5 over 12.</li><li>A sparse clap with reverb.</li></ul> |
+
+**Levels.** The textures are set to sit 17 to 20 dB (K-weighted) under the kick or doum. The main voices keep the balance of section 11. Receipts: `build/reviews/optidrummer/balance-new-kits.txt` and `balance-p0-kits.txt`.
+
+**Checks.** 124 checks pass, also under ASan and UBSan. They cover:
+- rotation every two loops;
+- live Euclid following its swell (2 to 6 hits);
+- density from sparse to full;
+- drift staying in range, repeating, and differing per target;
+- the timbre sequence retuning hits and switching articulation;
+- a step lock retuning its hit;
+- scattered strikes and dust producing several onsets;
+- pan spread moving hits across the stereo field.
+
+The macro audit now covers six kits: 84 renders, no failures (`build/reviews/optidrummer/macro-audit.csv`).

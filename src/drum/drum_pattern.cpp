@@ -77,6 +77,20 @@ int realignSteps(const std::vector<int>& lengths) {
     return int(std::min<long long>(l, 1 << 30));
 }
 
+int evolvedHits(const Evolve& e, double beat, double cycleBeats) {
+    if (e.euclidMax <= 0) return 0;
+    const double turn = beat / (std::max(.25, double(e.euclidPeriod)) * cycleBeats) + double(e.euclidPhase);
+    const double swell = .5 - .5 * std::cos(6.283185307179586 * turn);
+    return int(std::lround(double(e.euclidMin) + double(e.euclidMax - e.euclidMin) * swell));
+}
+
+float evolvedDensity(const Evolve& e, double beat, double cycleBeats) {
+    if (e.density <= 0) return 1.f;
+    const double turn = beat / (std::max(.25, double(e.densityPeriod)) * cycleBeats) + double(e.densityPhase);
+    const float swell = float(.5 - .5 * std::cos(6.283185307179586 * turn));
+    return (1.f - std::clamp(e.density, 0.f, 1.f)) + std::clamp(e.density, 0.f, 1.f) * swell;
+}
+
 // ----- Generators -----
 
 std::vector<bool> euclid(int hits, int steps, int rotate) {

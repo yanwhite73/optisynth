@@ -79,6 +79,226 @@ void standardDynamics(Kit& k) {
     k.glue = {-10, 1.6f, 15, 200, 0, 1};
 }
 
+
+// ----- Request 230: drift, timbre sequences, live patterns and textures -----
+Drift drifting(float period, float tone, float decay = 0, float tune = 0, float pan = 0, float wander = .3f, float phase = 0) {
+    Drift d; d.period = period; d.depth[2] = tone; d.depth[1] = decay; d.depth[0] = tune; d.pan = pan;
+    d.wander = wander; d.phase = phase;
+    return d;
+}
+// Tune (semitones), tone and articulation per hit; shorter lists repeat their last value.
+TimbreSequence sequence(std::vector<float> tune, std::vector<float> tone = {}, std::vector<int> artic = {}) {
+    TimbreSequence t;
+    t.length = int(std::min<size_t>(16, std::max({tune.size(), tone.size(), artic.size()})));
+    for (int i = 0; i < t.length; ++i) {
+        if (!tune.empty()) t.macros[size_t(i)][0] = tune[std::min(size_t(i), tune.size() - 1)];
+        if (!tone.empty()) t.macros[size_t(i)][2] = tone[std::min(size_t(i), tone.size() - 1)];
+        if (!artic.empty()) t.artic[size_t(i)] = int8_t(artic[std::min(size_t(i), artic.size() - 1)]);
+    }
+    return t;
+}
+// A lane whose Euclidean hit count swells between two values over `period` cycles.
+LanePattern live(int length, int minHits, int maxHits, float period, int rotateEvery = 0, int rotateBy = 1,
+                 float stepBeats = .25f, float velocity = .65f, float phase = 0) {
+    LanePattern p; p.length = length; p.stepBeats = stepBeats;
+    p.evolve.euclidMin = minHits; p.evolve.euclidMax = maxHits; p.evolve.euclidPeriod = period; p.evolve.euclidPhase = phase;
+    p.evolve.rotateEvery = rotateEvery; p.evolve.rotateBy = rotateBy; p.evolve.velocity = velocity;
+    return p;
+}
+LanePattern swelling(LanePattern p, float density, float period, float phase = 0) {
+    p.evolve.density = density; p.evolve.densityPeriod = period; p.evolve.densityPhase = phase;
+    return p;
+}
+// Seeds or beads: a short cloud of tiny hard strikes on a small wooden body.
+VoiceSpec seeds(float note, int count, float spreadMs) {
+    ModalSpec m = body(Body::Wood, note, .045f, .95f, .45f);
+    m.scatter = count; m.spread = spreadMs; m.damping = .7f;
+    return voice(modal(m));
+}
+// Seeds in a gourd: the cloud excites a small vessel's shell.
+VoiceSpec gourd(float note, int count, float spreadMs) {
+    ModalSpec m = body(Body::Vessel, note, .12f, .9f, .5f);
+    m.stroke = 1; m.scatter = count; m.spread = spreadMs;
+    return voice(modal(m));
+}
+// Dust: a cloud of tiny high noise bursts.
+VoiceSpec dust(int count, float spreadMs, float cutoff) {
+    SynthSpec s; s.oscillator = 0; s.decay = .01f; s.noise = 1; s.noiseShape = NoiseShape::Scatter;
+    s.scatter = count; s.spread = spreadMs; s.noiseDecay = .007f; s.filter = FilterMode::High; s.cutoff = cutoff; s.resonance = .8f;
+    return voice(synth(s));
+}
+// A brush swish: band noise that swells in and closes as it falls.
+VoiceSpec swish(float cutoff, float length) {
+    SynthSpec s; s.oscillator = 0; s.decay = .01f; s.noise = 1; s.noiseDecay = length;
+    s.filter = FilterMode::Band; s.cutoff = cutoff; s.resonance = .9f; s.filterEnv = .8f; s.filterTime = length * .5f;
+    VoiceSpec v = voice(synth(s)); v.attack = 38;
+    return v;
+}
+// A water drip: a sine that rises quickly into its note.
+VoiceSpec drip(float note) {
+    SynthSpec s; s.note = note; s.pitchEnv = -15; s.pitchTime = .009f; s.decay = .075f;
+    return voice(synth(s));
+}
+
+// ---------------------------------------------------------------------------
+// Organic first (request 230): minimal and psychedelic, with polyrhythms that
+// evolve (live Euclid lanes, rotations, swells), sounds that shift (drift and
+// per-hit timbre sequences) and quiet textures (seeds, dust, swishes, drips).
+Kit organicDrift(const SampleLoader& load) {
+    Kit k; k.name = "Organic drift"; k.bpm = 96; k.swing = .54f; k.cycle = fourFour(); k.seed = 230;
+    ModalSpec frameBass = body(Body::Frame, 46, 1, .35f, .12f); frameBass.position = .2f;
+    auto doum = lane("Doum", Role::Doum, voice(sample(sampleSet(load, {"HDrumL_Hit_v2_rr1_Sum.wav", "HDrumL_Hit_v2_rr2_Sum.wav",
+        "HDrumL_Hit_v3_rr1_Sum.wav", "HDrumL_Hit_v3_rr2_Sum.wav"}, 2), .8f), modal(frameBass, .5f)), .7f, -.05f, 3);
+    doum.reverbSend = .12f; doum.drift = drifting(11, .25f, .2f, 0, 0, .4f);
+    ModalSpec hole = body(Body::Vessel, 40, .7f, .2f, .08f); hole.glide = -3; hole.glideTime = .05f;
+    ModalSpec shell = body(Body::Vessel, 40, .5f, .7f, .2f); shell.stroke = 1;
+    LaneSpec udu = lane("Udu", Role::Perc, voice(modal(hole)), .43f, -.3f, 3);
+    udu.voices[1] = voice(modal(shell));
+    udu.timbre = sequence({0, 3, 7, -2, 5}, {}, {0, 1, 1, 0, 1});
+    udu.drift = drifting(9, .3f, 0, 0, .25f, .5f, .3f);
+    udu.reverbSend = .18f; udu.delaySend = .12f;
+    auto tak = lane("Tak", Role::Tak, voice(sample(sampleSet(load, {"Darbuka_2_hit_vl1_rr1.wav", "Darbuka_2_hit_vl1_rr2.wav",
+        "Darbuka_2_hit_vl2_rr1.wav", "Darbuka_2_hit_vl2_rr2.wav"}, 2), .9f)), .6f, .28f, 3);
+    tak.reverbSend = .1f; tak.drift = drifting(13, .3f, .25f, 0, 0, .5f, .6f);
+    auto ka = lane("Ka", Role::Ghost, voice(sample(sampleSet(load, {"Darbuka_3_hit_vl1_rr1.wav", "Darbuka_3_hit_vl1_rr2.wav",
+        "Darbuka_3_hit_vl2_rr1.wav", "Darbuka_3_hit_vl2_rr2.wav"}, 2), .9f)), .45f, .36f, 3);
+    ka.variation = .5f; ka.panSpread = .35f;
+    ModalSpec slap = body(Body::Frame, 50, 1, .7f, .15f); slap.stroke = 2; slap.position = .7f;
+    ModalSpec finger = body(Body::Frame, 50, 1, .6f, .12f); finger.stroke = 4; finger.position = .8f;
+    LaneSpec frame = lane("Frame triplets", Role::Slap, voice(modal(slap)), .22f, -.15f, 3);
+    frame.voices[1] = voice(modal(finger));
+    frame.timbre = sequence({0}, {.3f, -.2f, 0, -.4f}, {0, 1, 1, 1});
+    auto seedLane = lane("Seeds", Role::Shaker, seeds(91, 9, 70), .15f, .1f, 1);
+    seedLane.panSpread = .6f; seedLane.reverbSend = .2f; seedLane.drift = drifting(7, .5f, .3f, 0, 0, .7f);
+    auto dustLane = lane("Dust", Role::Other, dust(7, 140, 4500), .25f, 0, 1);
+    dustLane.panSpread = .8f; dustLane.delaySend = .15f; dustLane.drift = drifting(5, .6f, .4f, 0, 0, .8f);
+    auto shaker = lane("Shaker", Role::Shaker, voice(sample(sampleSet(load, {"Mid_ShakerDouble_Down_rr1.wav",
+        "Mid_ShakerDouble_Down_rr2.wav", "Mid_ShakerDouble_Up_rr1.wav", "Mid_ShakerDouble_Up_rr2.wav"}), .8f, 900)), .3f, .45f, 1);
+    shaker.drift = drifting(13, .4f, .3f, 0, .2f, .4f);
+    LaneSpec log = lane("Log drum", Role::Perc, voice(sample(sampleSet(load, {"LogDrumHi_MedM_v1_rr1_Sum.wav",
+        "LogDrumHi_MedM_v2_rr1_Sum.wav", "LogDrumHi_MedM_v3_rr1_Sum.wav"}, 3))), .3f, -.42f, 2);
+    log.voices[1] = voice(sample(sampleSet(load, {"LogDrumLo_MedM_v1_rr1_Sum.wav", "LogDrumLo_MedM_v2_rr1_Sum.wav",
+        "LogDrumLo_MedM_v3_rr1_Sum.wav"}, 3)));
+    log.timbre = sequence({0, 3, 5, 7, 10}, {}, {0, 1, 0, 0, 1});
+    log.delaySend = .3f;
+    ModalSpec tine = body(Body::Bar, 76, .9f, .7f, .05f);
+    auto kalimba = lane("Tine", Role::Bell, voice(modal(tine)), .15f, .3f, 2);
+    kalimba.timbre = sequence({0, 7, 3, 10});
+    kalimba.drift = drifting(17, .2f, .3f, .25f, 0, .5f);
+    kalimba.delaySend = .45f; kalimba.reverbSend = .3f; kalimba.panSpread = .3f;
+    auto brush = lane("Swish", Role::Other, swish(2800, .3f), .27f, 0, 1);
+    brush.reverbSend = .2f; brush.drift = drifting(6, .3f, .2f, 0, .7f, .3f);
+    auto drops = lane("Drip", Role::Other, drip(88), .17f, 0, 2);
+    drops.delaySend = .45f; drops.panSpread = .7f; drops.drift = drifting(10, .3f, 0, 1.f, 0, .6f);
+    k.lanes = {doum, udu, tak, ka, frame, seedLane, dustLane, shaker, log, kalimba, brush, drops};
+
+    const Cycle& c = k.cycle;
+    IdiomOptions o; o.seed = 31;
+    Part A; A.name = "A";
+    for (auto& l : A.lanes) l.length = 0;
+    { LanePattern d; d.set(0, .95f); d.set(6, .7f); d.set(10, .8f); A.lanes[0] = d; }
+    A.lanes[7] = swelling(idiom(Role::Shaker, c, o), .35f, 6);
+    A.lanes[5] = euclidLane(4, 11, 0, .7f, .2f); A.lanes[5].evolve.rotateEvery = 2;
+    A.lanes[6] = swelling(euclidLane(5, 9, 1, .6f), .6f, 20, .25f);
+    for (int i = 0; i < 9; ++i) A.lanes[6].steps[size_t(i)].probability = .75f;
+    Part B = A; B.name = "B";
+    B.lanes[1] = live(7, 2, 4, 12, 3, 2, .25f, .75f);
+    { LanePattern t; t.set(4, .7f); t.set(12, .75f); t.set(14, .45f); t.steps[14].probability = .6f; B.lanes[2] = swelling(t, .4f, 8, .5f); }
+    { IdiomOptions g = o; g.density = .5f; B.lanes[3] = swelling(idiom(Role::Ghost, c, g), .8f, 16); }
+    B.lanes[4] = live(12, 3, 7, 10, 2, 1, 1.f / 3.f, .6f, .5f);
+    Part C = B; C.name = "C";
+    C.lanes[8] = euclidLane(3, 10, 2, .6f);
+    C.lanes[9] = swelling(euclidLane(3, 13, 0, .6f), .5f, 12, .5f);
+    { LanePattern w; w.set(4, .7f); w.set(12, .65f);
+      for (int i : {4, 12}) { w.steps[size_t(i)].micro = .15f; w.steps[size_t(i)].probability = .8f; }
+      C.lanes[10] = w; }
+    C.lanes[11] = euclidLane(2, 15, 3, .6f);
+    for (int i = 0; i < 15; ++i) C.lanes[11].steps[size_t(i)].probability = .7f;
+    Part D = C; D.name = "D break";
+    D.lanes[0].length = 0; D.lanes[2].length = 0; D.lanes[3].length = 0; D.lanes[8].length = 0;
+    k.parts = {A, B, C, D};
+    k.song = {{0, 4}, {1, 8}, {2, 12}, {3, 4}, {2, 8}};
+
+    k.delay = {.75f, .38f, true, 4500, 300, .25f, 1, .2f};
+    k.reverb = {.65f, 2.4f, .45f, .02f, 1, .85f, 0};
+    k.rumble.on = false;
+    standardDynamics(k);
+    k.buses[3] = {-16, 2, 6, 120, 1, 1};
+    return k;
+}
+
+// Techno second (request 230): minimal and psychedelic at 126 BPM.
+Kit psychedelic(const SampleLoader& load) {
+    Kit k; k.name = "Psychedelic 126"; k.bpm = 126; k.swing = .52f; k.cycle = fourFour(); k.seed = 126;
+    auto kick = lane("Kick", Role::Kick, voice(synth(kickBody(31, 26, .025f, .45f)), synth(beater(.45f, .2f, 2200), .55f), {}, .2f), .95f, 0, 0);
+    kick.mono = true; kick.sidechain = true; kick.rumbleSend = .35f; kick.variation = .1f;
+    kick.drift = drifting(16, .15f, .15f, 0, 0, .2f);
+    LaneSpec hats; hats.name = "Hats"; hats.role = Role::Hats; hats.level = .4f; hats.pan = .15f; hats.bus = 1;
+    hatVoices(hats, load, 81, FilterMode::High, 7500, 16000);
+    hats.drift = drifting(11, .4f, .3f, 0, 0, .3f); hats.panSpread = .15f; hats.variation = .4f;
+    ModalSpec wood = body(Body::Wood, 79, .08f, .85f, .15f); wood.damping = .6f;
+    auto rim = lane("Rim", Role::Rim, voice(mixed(wood, sampleSet(load, {"Claves1_Hit_v1_rr1_Mid.wav",
+        "Claves1_Hit_v2_rr1_Mid.wav", "Claves1_Hit_v3_rr1_Mid.wav"}, 3), 1, .45f)), .7f, -.25f, 2);
+    rim.timbre = sequence({0, 0, 0}, {.3f, -.3f, 0}); rim.delaySend = .25f;
+    SynthSpec fm; fm.note = 79; fm.fmRatio = 3.5f; fm.fmIndex = 3.5f; fm.fmDecay = .04f; fm.decay = .1f; fm.pitchEnv = 4; fm.pitchTime = .005f;
+    auto blip = lane("FM blip", Role::Blip, voice(synth(fm)), .24f, .4f, 2);
+    blip.timbre = sequence({0, 7, 12, 3, 10}, {.4f, -.3f, .2f, -.5f, .6f});
+    blip.drift = drifting(9, .5f, .3f, 0, .3f, .5f); blip.delaySend = .4f; blip.reverbSend = .15f;
+    ModalSpec plate = body(Body::Plate, 74, .5f, .75f, .1f); plate.damping = .55f;
+    auto ping = lane("Ping", Role::Perc, voice(modal(plate)), .2f, -.4f, 2);
+    ping.timbre = sequence({0, 5, 12}); ping.drift = drifting(23, .3f, .2f, .3f, 0, .6f);
+    ping.delaySend = .45f; ping.reverbSend = .2f;
+    auto bell = lane("Bell", Role::Bell, voice(modal(body(Body::Bell, 69, 1.4f, .6f, .05f))), .13f, .2f, 2);
+    bell.timbre = sequence({0, -5, 3, 7}); bell.delaySend = .5f; bell.reverbSend = .3f; bell.panSpread = .4f;
+    auto shaker = lane("Shaker", Role::Shaker, voice(sample(sampleSet(load, {"Mid_ShakerHighFaster_Down_rr1.wav",
+        "Mid_ShakerHighFaster_Down_rr2.wav", "Mid_ShakerHighFaster_Up_rr1.wav", "Mid_ShakerHighFaster_Up_rr2.wav"}), .8f, 1500)), .4f, .38f, 1);
+    shaker.drift = drifting(7, .4f, .3f, 0, .3f, .4f);
+    auto seedLane = lane("Seeds", Role::Shaker, gourd(64, 11, 90), .17f, -.1f, 1);
+    seedLane.panSpread = .6f; seedLane.drift = drifting(12, .5f, .4f, 0, 0, .7f); seedLane.reverbSend = .15f;
+    auto dustLane = lane("Dust", Role::Other, dust(6, 110, 5500), .26f, 0, 1);
+    dustLane.panSpread = .8f; dustLane.delaySend = .2f; dustLane.drift = drifting(5, .6f, .4f, 0, 0, .8f);
+    ModalSpec skin = body(Body::Membrane, 57, .35f, .6f, .12f); skin.position = .5f;
+    auto triplets = lane("Triplets", Role::Perc, voice(modal(skin)), .3f, -.35f, 2);
+    triplets.timbre = sequence({0, 5, 0, 7}, {0, .3f, -.3f, .2f}); triplets.delaySend = .2f;
+    triplets.drift = drifting(14, .3f, .3f, 0, 0, .5f);
+    auto clap = lane("Clap", Role::Clap, voice(sample(sampleSet(load, {"Clap_rr1.wav", "Clap_rr2.wav", "Clap_rr3.wav",
+        "Clap_rr4.wav", "Clap_rr5.wav", "Clap_rr6.wav"}), .85f, 250), {}, synth(clapNoise(1250, .25f), .4f)), .55f, 0, 1);
+    clap.reverbSend = .35f;
+    auto drops = lane("Drip", Role::Other, drip(86), .17f, 0, 2);
+    drops.delaySend = .45f; drops.panSpread = .7f; drops.drift = drifting(10, .3f, 0, 1.f, 0, .6f);
+    k.lanes = {kick, hats, rim, blip, ping, bell, shaker, seedLane, dustLane, triplets, clap, drops};
+
+    const Cycle& c = k.cycle;
+    IdiomOptions o; o.seed = 41;
+    Part A; A.name = "A";
+    for (auto& l : A.lanes) l.length = 0;
+    A.lanes[0] = idiom(Role::Kick, c, o);
+    { IdiomOptions h = o; h.density = .7f; A.lanes[1] = swelling(hatGroup(c, HatStyle::Contour, h), .3f, 8); }
+    A.lanes[6] = lengthOf(idiom(Role::Shaker, c, o), 12);
+    A.lanes[8] = swelling(euclidLane(5, 13, 0, .6f), .5f, 16);
+    Part B = A; B.name = "B";
+    B.lanes[2] = live(16, 3, 6, 12, 4, 3, .25f, .65f);
+    B.lanes[3] = live(7, 2, 4, 10, 0, 1, .25f, .55f, .3f);
+    B.lanes[7] = euclidLane(4, 11, 2, .6f); B.lanes[7].evolve.rotateEvery = 3;
+    Part C = B; C.name = "C";
+    C.lanes[4] = euclidLane(2, 5, 0, .6f);
+    C.lanes[5] = swelling(euclidLane(2, 9, 4, .6f), .7f, 16, .5f);
+    C.lanes[9] = live(12, 2, 5, 8, 2, 1, 1.f / 3.f, .6f);
+    { LanePattern cl; cl.set(12, .75f); cl.steps[12].probability = .5f; C.lanes[10] = cl; }
+    C.lanes[11] = euclidLane(2, 15, 6, .6f);
+    for (int i = 0; i < 15; ++i) C.lanes[11].steps[size_t(i)].probability = .65f;
+    Part D = C; D.name = "D break";
+    D.lanes[0].length = 0; D.lanes[10].length = 0; D.lanes[6].length = 0;
+    k.parts = {A, B, C, D};
+    k.song = {{0, 8}, {1, 8}, {2, 16}, {3, 4}, {2, 12}};
+
+    k.delay = {.75f, .45f, true, 4000, 350, .3f, 1, .2f};
+    k.reverb = {.6f, 2.2f, .5f, .02f, 1, .85f, .3f};
+    k.rumble = {true, 2.6f, 125, .8f, .85f, .3f};
+    standardDynamics(k);
+    return k;
+}
+
 // ---------------------------------------------------------------------------
 Kit hypnotic(const SampleLoader& load) {
     Kit k; k.name = "Hypnotic 124"; k.bpm = 124; k.swing = .53f; k.cycle = fourFour(); k.seed = 124;
@@ -405,9 +625,13 @@ Kit tala(const SampleLoader& load) {
 }
 } // namespace
 
-std::vector<std::string> factoryKitNames() { return {"Hypnotic 124", "Dub 120", "Organic 7-8", "Teentaal"}; }
+std::vector<std::string> factoryKitNames() {
+    return {"Organic drift", "Psychedelic 126", "Hypnotic 124", "Dub 120", "Organic 7-8", "Teentaal"};
+}
 
 Kit factoryKit(const std::string& name, const SampleLoader& load) {
+    if (name == "Organic drift") return organicDrift(load);
+    if (name == "Psychedelic 126") return psychedelic(load);
     if (name == "Hypnotic 124") return hypnotic(load);
     if (name == "Dub 120") return dub(load);
     if (name == "Organic 7-8") return organic(load);
