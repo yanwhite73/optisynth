@@ -7,6 +7,7 @@
 #include "Icons.h"
 #include "SequenceRoll.h"
 #include "SampleLoader.h"
+#include "SampleBrowser.h"
 #include "ModulationEditor.h"
 #include "SynthPanel.h"
 #include "MovementEditor.h"
@@ -384,6 +385,32 @@ public:
             const auto again=readRack(rackJSON(document));
             require(again.samples.count("grains")&&again.samples.at("grains").path==ref->second.path,"The recording reference saves and recalls with the patch");
             require(rollListen(document).rms>1e-3,"The grain sampler plays the dropped WAV");
+            require(SampleBrowser::startingFolder(prefs)==wav.getParentDirectory(),"Dropping a WAV remembers its folder");
+            {
+                SampleBrowser browser(prefs,[&](File file,bool normalized){loadSample("grains",file,normalized);});
+                auto* files=dynamic_cast<FileBrowserComponent*>(browser.findChildWithID("files"));
+                auto* tags=dynamic_cast<TextEditor*>(browser.findChildWithID("tags"));
+                auto* paths=dynamic_cast<ComboBox*>(browser.findChildWithID("paths"));
+                auto* save=dynamic_cast<TextButton*>(browser.findChildWithID("save"));
+                auto* normal=dynamic_cast<ToggleButton*>(browser.findChildWithID("normalize"));
+                auto* load=dynamic_cast<TextButton*>(browser.findChildWithID("load"));
+                require(files&&tags&&paths&&save&&normal&&load&&files->getRoot()==wav.getParentDirectory(),"Sample chooser reopens last folder");
+                tags->setText("Field, Drum Hits",false);save->onClick();
+                require(paths->getNumItems()==1&&paths->getItemText(0).contains("drum-hits"),"Saved folder shows canonical tags");
+                files->setRoot(wav.getParentDirectory().getParentDirectory());
+                paths->setSelectedId(1,sendNotificationSync);
+                require(files->getRoot()==wav.getParentDirectory(),"Choosing saved folder navigates to it");
+                files->setFileName(wav.getFileName());
+                normal->setToggleState(true,sendNotificationSync);load->onClick();drain();
+                const auto& normalized=document.samples.at("grains");
+                auto peak=[](const auto& ch){float v=0;for(auto f:ch)v=std::max(v,std::abs(f));return v;};
+                require(normalized.normalize&&std::abs(peak(normalized.data->left)-.89125f)<.0001f,"Loaded sample peaks at -1 dBFS");
+                auto recalled=readRack(rackJSON(document));prepareSamples(recalled);
+                require(recalled.samples.at("grains").data->left==normalized.data->left&&again.samples.at("grains").normalize==false,"Normalized sample recalls and older samples retain their level");
+                Preferences persisted(prefs.file());
+                require(persisted.text("sampleBookmarks").contains("drum-hits")&&persisted.flag("normalizeSampleImports",false),"Sample bookmarks and normalize preference persist");
+                normal->setToggleState(false,sendNotificationSync);
+            }
         }
         setView("panel",false);resized();capture("grain-panel.png");
         // Request 218: the keyboard hint explains silence; offline checks never open the device from a note.
@@ -3448,7 +3475,7 @@ private:
             auto excludeChanges=[&](const RackDocument& from,const RackDocument& to){
                 for(const auto& [slot,ref]:from.samples){
                     const auto other=to.samples.find(slot);
-                    if(other!=to.samples.end()&&other->second.path==ref.path&&other->second.fingerprint==ref.fingerprint)continue;
+                    if(other!=to.samples.end()&&other->second.path==ref.path&&other->second.fingerprint==ref.fingerprint&&other->second.normalize==ref.normalize)continue;
                     if(const auto* owner=sampleOwner(from.graph,slot))continuing.erase(owner->id);
                 }
             };
@@ -3488,14 +3515,14 @@ private:
             if(!safe||safe->presetKey!=key||safe->modelOf(id)!=model||safe->loading)return;
             auto next=safe->document;const auto asset=handdrum::sampleKey(id,slot);
             if(file==File())next.samples.erase(asset);
-            else next.samples[asset]={file.getFullPathName().toStdString(),{},{}};
+            else {safe->prefs.set("lastSampleFolder",file.getParentDirectory().getFullPathName());
+                next.samples[asset]={file.getFullPathName().toStdString(),{},{},safe->prefs.flag("normalizeSampleImports",false)};}
             safe->commit(std::move(next),id,{},true);
         };
         auto choose=[safe,assign](int slot){
             if(!safe)return;
-            safe->chooser=std::make_unique<FileChooser>("Choose a WAV for this stroke layer",File{},"*.wav");
-            safe->chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,
-                [assign,slot](const FileChooser& c){if(c.getResult()!=File())assign(slot,c.getResult());});
+            auto chooser=std::make_unique<SampleBrowser>(safe->prefs,[assign,slot](File file,bool){assign(slot,file);});
+            CallOutBox::launchAsynchronously(std::move(chooser),safe->getLocalBounds().withSizeKeepingCentre(8,8),safe.getComponent());
         };
         auto path=[safe,id,key,model](int slot)->String{
             if(!safe||safe->presetKey!=key||safe->modelOf(id)!=model)return {};
@@ -3507,17 +3534,22 @@ private:
         drumMapBox=&CallOutBox::launchAsynchronously(std::move(map),getLocalBounds().withSizeKeepingCentre(8,8),this);
         return content;
     }
-    void loadSample(const std::string& id,const File& file){
+    void loadSample(const std::string& id,const File& file,bool normalize){
         auto next=document;
         if(std::none_of(next.graph.nodes.begin(),next.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id&&(n.type=="sample.player"||n.type=="sample.grain");}))return;
-        next.samples[id]={file.getFullPathName().toStdString(),{},{}};commit(std::move(next),id);
+        prefs.set("lastSampleFolder",file.getParentDirectory().getFullPathName());
+        next.samples[id]={file.getFullPathName().toStdString(),{},{},normalize};commit(std::move(next),id);
     }
     void bindSamplePanel(ModulePanel& p,const std::string& id){
         auto it=document.samples.find(id);p.setSample(it==document.samples.end()?"":it->second.path,it==document.samples.end()?SamplePtr{}:it->second.data);
-        p.sampleDropped=[safe=SafePointer<RackSynth>(this),id](const File& f){if(safe)safe->loadSample(id,f);};
-        p.chooseSample=[safe=SafePointer<RackSynth>(this),id]{if(!safe)return;
-            safe->chooser=std::make_unique<FileChooser>("Load WAV (32 MiB maximum)",File::getSpecialLocation(File::userMusicDirectory),"*.wav");
-            safe->chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[safe,id](const FileChooser& c){if(safe&&c.getResult()!=File())safe->loadSample(id,c.getResult());});
+        p.sampleDropped=[safe=SafePointer<RackSynth>(this),id](const File& f){if(safe)safe->loadSample(id,f,safe->prefs.flag("normalizeSampleImports",false));};
+        p.chooseSample=[safe=SafePointer<RackSynth>(this),anchor=SafePointer<Component>(&p.sampleButton),id]{
+            if(!safe||!anchor)return;
+            const auto key=safe->presetKey;
+            auto chooser=std::make_unique<SampleBrowser>(safe->prefs,[safe,id,key](File file,bool normalize){
+                if(safe&&safe->presetKey==key)safe->loadSample(id,file,normalize);
+            });
+            CallOutBox::launchAsynchronously(std::move(chooser),safe->getLocalArea(anchor,anchor->getLocalBounds()),safe.getComponent());
         };
     }
     void openModuleBrowser(Component* anchor) {

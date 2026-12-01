@@ -125,7 +125,7 @@ StrikeProfile describeStrike(const std::vector<float>& mono,double rate,const Ca
     }
     return result;
 }
-SamplePtr decodeWave(const std::vector<uint8_t>& bytes,const CancelSample& cancelled){
+SamplePtr decodeWave(const std::vector<uint8_t>& bytes,const CancelSample& cancelled,bool normalize){
     need(bytes.size()>=12&&bytes.size()<=maximumSampleBytes,"WAV must be between 12 bytes and 32 MiB");
     const auto* b=bytes.data();need(!std::memcmp(b,"RIFF",4)&&!std::memcmp(b+8,"WAVE",4),"Expected little-endian RIFF WAV");
     const uint64_t end=uint64_t(u32(b+4))+8;need(end>=12&&end<=bytes.size(),"Truncated RIFF chunk");
@@ -169,17 +169,33 @@ SamplePtr decodeWave(const std::vector<uint8_t>& bytes,const CancelSample& cance
         }
         s->mono[i]=float(sum/channels);
     }
+    if(normalize){
+        double peak=0;
+        for(size_t i=0;i<frames;++i){
+            if((i&4095)==0)cancel(cancelled);
+            peak=std::max(peak,std::abs(double(s->mono[i])));
+            if(keepStereo)peak=std::max({peak,std::abs(double(s->left[i])),std::abs(double(s->right[i]))});
+        }
+        if(peak>0){
+            const double gain=std::pow(10.0,-1.0/20.0)/peak;
+            for(size_t i=0;i<frames;++i){
+                if((i&4095)==0)cancel(cancelled);
+                s->mono[i]=float(s->mono[i]*gain);
+                if(keepStereo){s->left[i]=float(s->left[i]*gain);s->right[i]=float(s->right[i]*gain);}
+            }
+        }
+    }
     preview(*s);
     s->strikePeak=std::max(.001f,*std::max_element(s->peaks.begin(),s->peaks.end()));
     while(s->strikeStart+1<s->mono.size() && std::abs(s->mono[s->strikeStart])<s->strikePeak*.012f)++s->strikeStart;
     s->strike=describeStrike(s->mono,s->rate,cancelled);return s;
 }
-SamplePtr loadWave(const std::string& path,const CancelSample& cancelled){
+SamplePtr loadWave(const std::string& path,const CancelSample& cancelled,bool normalize){
     cancel(cancelled);std::ifstream file(path,std::ios::binary|std::ios::ate);if(!file)throw std::runtime_error("Cannot open sample: "+path);
     const auto size=file.tellg();need(size>=12&&size<=std::streamoff(maximumSampleBytes),"WAV exceeds 32 MiB or is empty");
     std::vector<uint8_t> bytes(static_cast<size_t>(size));file.seekg(0);
     for(size_t p=0;p<bytes.size();){cancel(cancelled);auto n=std::min(size_t(65536),bytes.size()-p);file.read(reinterpret_cast<char*>(bytes.data()+p),std::streamsize(n));need(bool(file),"Could not read complete WAV");p+=n;}
-    return decodeWave(bytes,cancelled);
+    return decodeWave(bytes,cancelled,normalize);
 }
 SamplePtr vowelSample(){
     // Three voices of an A major chord, harmonics shaped by three formants that move ah > oh > oo > eh,

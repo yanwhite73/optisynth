@@ -10,7 +10,7 @@
 #include <set>
 
 namespace optisynth {
-struct SampleReference { std::string path,fingerprint;SamplePtr data; };
+struct SampleReference { std::string path,fingerprint;SamplePtr data;bool normalize=false; };
 // Request 71: browser metadata, preferred view and synth-panel layout travel with the patch.
 struct PresetInfo { std::string name,category,description; std::vector<std::string> tags; };
 struct PanelControl { std::string node,parameter,label; };   // empty parameter: open the module's editor
@@ -971,13 +971,13 @@ inline void prepareSamples(RackDocument& d,const CancelSample& cancelled={}) {
     validateRack(d.graph);const auto plan=compileGraph(d.graph,moduleRegistry());
     std::set<std::string> active;for(auto i:plan.nodes)active.insert(d.graph.nodes[i].id);
     for(auto& s:d.spectral)if(!active.count(s.first)&&s.second)s.second=spectralPreset(s.second->patch);
-    std::map<std::string,SamplePtr> loaded;std::set<const SampleData*> counted;size_t bytes=0;
+    std::map<std::pair<std::string,bool>,SamplePtr> loaded;std::set<const SampleData*> counted;size_t bytes=0;
     for(auto& s:d.samples){auto& ref=s.second;
         if(cancelled&&cancelled())throw std::runtime_error("Sample load cancelled");
         const auto* owner=sampleOwner(d.graph,s.first);
         if(!owner||!active.count(owner->id)){ref.data.reset();continue;}
         if(!ref.data&&handdrum::isHandDrum(owner->type)&&!juce::File(ref.path).existsAsFile())continue;
-        if(!ref.data){auto it=loaded.find(ref.path);ref.data=it!=loaded.end()?it->second:ref.path=="builtin:click"?demoSample():ref.path=="builtin:vowels"?vowelSample():loadWave(ref.path,cancelled);loaded[ref.path]=ref.data;}
+        if(!ref.data){auto key=std::make_pair(ref.path,ref.normalize);auto it=loaded.find(key);ref.data=it!=loaded.end()?it->second:ref.path=="builtin:click"?demoSample():ref.path=="builtin:vowels"?vowelSample():loadWave(ref.path,cancelled,ref.normalize);loaded[key]=ref.data;}
         if(!ref.fingerprint.empty()&&ref.fingerprint!=ref.data->fingerprint)throw std::runtime_error("Sample file changed: "+ref.path+". Load WAV again to use the new audio.");
         ref.fingerprint=ref.data->fingerprint;
         if(counted.insert(ref.data.get()).second)bytes+=(ref.data->mono.size()+ref.data->left.size()+ref.data->right.size())*sizeof(float);
@@ -1002,7 +1002,7 @@ inline Endpoint readEndpoint(const juce::var& v) {
 inline juce::var rackJSON(const RackDocument& document) {
     auto* root=new juce::DynamicObject;root->setProperty("format","optisynth.rack");root->setProperty("version",6);root->setProperty("gain",document.gain);root->setProperty("tempo",document.tempo);
     auto* assets=new juce::DynamicObject;
-    for(const auto& s:document.samples){auto* ref=new juce::DynamicObject;ref->setProperty("path",juce::String(s.second.path));ref->setProperty("fingerprint",juce::String(s.second.fingerprint));assets->setProperty(juce::Identifier(s.first),juce::var(ref));}
+    for(const auto& s:document.samples){auto* ref=new juce::DynamicObject;ref->setProperty("path",juce::String(s.second.path));ref->setProperty("fingerprint",juce::String(s.second.fingerprint));if(s.second.normalize)ref->setProperty("normalize",true);assets->setProperty(juce::Identifier(s.first),juce::var(ref));}
     root->setProperty("samples",juce::var(assets));
     auto* engines=new juce::DynamicObject;
     for(const auto& s:document.spectral)if(s.second)engines->setProperty(juce::Identifier(s.first),juce::String(partials::patchText(s.second->patch)));
@@ -1140,7 +1140,8 @@ inline RackDocument readRack(const juce::var& value) {
                 if(path!="builtin:click"&&!juce::File::isAbsolutePath(path))throw std::invalid_argument("Sample paths must be absolute");
                 if(!hash.isEmpty()&&hash!="builtin-click-v1"&&(hash.length()!=16||!hash.containsOnly("0123456789abcdef")))throw std::invalid_argument("Invalid sample fingerprint");
                 if(!sampleOwner(d.graph,id))throw std::invalid_argument("Sample reference has no sample module");
-                d.samples[id]={path.toStdString(),hash.toStdString(),{}};
+                if(v.hasProperty("normalize")&&!v["normalize"].isBool())throw std::invalid_argument("Invalid sample normalization flag");
+                d.samples[id]={path.toStdString(),hash.toStdString(),{},bool(v["normalize"])};
             }
         }
         if(int(value["version"])>=3){

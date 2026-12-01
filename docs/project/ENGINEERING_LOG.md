@@ -2065,6 +2065,13 @@ After trimming, the three presets measure rms 0.0304, 0.0308 and 0.0296 with the
 
 Delivered as 0.0.66 from the main checkout (executable SHA-256 `88201d0ca862…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/keys-0.0.66/`.
 
+
+## 1 December 2026 — Sample loading, saved paths and tags (request 220)
+
+The WAV choosers previously started at Music or an unspecified directory. The sampler, grain sampler and stroke map now share a WAV browser. It persists the last folder on navigation and import. Bookmarks and comma-separated tags live in local preferences. Loading a bookmarked WAV uses the same loader and format checks as browsing to it.
+
+Peak normalization is opt-in and runs during background decode. It measures both retained stereo channels, applies a common gain to reach -1 dBFS, and computes waveform and strike descriptors from the prepared audio. Silence stays silent. The source fingerprint continues to identify the original bytes. The patch records the import flag, and the decoding cache distinguishes raw and normalized versions of the same file.
+
 ## 1 December 2026 — Explaining the wrong patch (requests 222–223)
 
 **What happened.** Yan asked why Structure was causing pitch changes and also mentioned "persistent lithophone" in a separate question about undo. I analysed the lithophone preset and described its LFOs on FM amount. Yan was playing "Halo driving dulcimer 1b": "the fm control has no lfo / you did not mention the structure lfo / I still dont understand where pitch shifting is coming from". In that patch an LFO sweeps Structure on the Sympathetic strings resonator, which slides the sympathetic strings between intervals (`docs/research/modules/HALO_STRUCTURE_PITCH.md`).

@@ -18,6 +18,17 @@ Bytes fixture(int bits=16,int channels=1,int rate=48000,bool floating=false,bool
 }
 void sampleChecks(){
     {
+        auto wav=fixture(16,2);
+        auto raw=decodeWave(wav),normalized=decodeWave(wav,{},true);
+        const float target=std::pow(10.f,-1.f/20);
+        check(std::abs(normalized->left[0]-target)<1e-6f&&normalized->right[0]==-.5f*normalized->left[0]
+              &&normalized->mono[0]==.25f*normalized->left[0],"Peak normalization shares one gain across stereo and mono");
+        check(raw->fingerprint==normalized->fingerprint&&raw->left[0]==.5f,"Normalization preserves file identity and raw decode");
+        std::fill(wav.end()-128*2*2,wav.end(),0);
+        auto silent=decodeWave(wav,{},true);
+        check(std::all_of(silent->left.begin(),silent->left.end(),[](float x){return x==0;}),"Silent samples stay silent with normalization");
+    }
+    {
         std::vector<float> stroke(24000);
         for(size_t i=0;i<stroke.size();++i){
             const double t=double(i)/48000;

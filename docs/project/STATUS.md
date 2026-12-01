@@ -1,4 +1,4 @@
-# Optisynth status — 30 November 2026
+# Optisynth status — 1 December 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
@@ -7,6 +7,12 @@
 and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+
+## 0.0.67 — Sample folders and tags
+
+**Load WAV** in the sampler, grain sampler or drum stroke map reopens the last sample folder. **Save folder** bookmarks the current directory. Select a WAV to bookmark that file with **Save WAV path**. Enter comma-separated tags before saving, then search by tag or path in the chooser. **Forget** removes a bookmark.
+
+**Normalize to -1 dBFS** sets the peak of each imported sample in memory using the same gain for both stereo channels. The checkbox starts off. Its last setting also applies to dropped WAVs, and each patch stores the setting used for each sample.
 
 ## 0.0.66 — Grain presets play their own sequences; a key starts audio
 

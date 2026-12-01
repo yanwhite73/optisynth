@@ -32,8 +32,8 @@ using SampleBank=std::map<std::string,SamplePtr>;
 using CancelSample=std::function<bool()>;
 StrikeProfile describeStrike(const std::vector<float>& mono,double rate,const CancelSample& cancelled={});
 // Preparation only. WAV bytes and decoded samples are bounded; never call in render.
-SamplePtr decodeWave(const std::vector<uint8_t>&,const CancelSample& cancelled={});
-SamplePtr loadWave(const std::string& path,const CancelSample& cancelled={});
+SamplePtr decodeWave(const std::vector<uint8_t>&,const CancelSample& cancelled={},bool normalize=false);
+SamplePtr loadWave(const std::string& path,const CancelSample& cancelled={},bool normalize=false);
 SamplePtr demoSample();
 // Request 216: about six seconds of a stereo vowel chord, generated identically every time.
 SamplePtr vowelSample();
