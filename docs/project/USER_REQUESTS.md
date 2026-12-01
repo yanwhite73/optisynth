@@ -1981,3 +1981,11 @@ start with the sample/granular instrument
 ```
 
 1 December 2026. Implementation begins from `docs/research/modules/SAMPLE_GRANULAR_ENGINE.md`; scope per request 215: sampler, slices, grains, time and pitch, live capture (multi-sample instruments belong to Optistate). Yan has not chosen between the references or between clean stretch and textures; the first slice follows the research's defaults and records that choice.
+
+## 217 — Open-source and modelled filters; harsh, sterile top end
+
+```text
+also what cn you find about open source / modelled filters. The overall character of the synth can be a bit harsh and sterile, especially upper frequencies
+```
+
+Sent during request 216. Research the open-source and published filter models, and measure where the harshness comes from (oscillator aliasing, filter topology, unoversampled nonlinearities, the master stage) before proposing changes.
