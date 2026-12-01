@@ -1989,3 +1989,11 @@ also what cn you find about open source / modelled filters. The overall characte
 ```
 
 Sent during request 216. Research the open-source and published filter models, and measure where the harshness comes from (oscillator aliasing, filter topology, unoversampled nonlinearities, the master stage) before proposing changes.
+
+## 218 — No sound from the grain presets with Keep sequence off
+
+```text
+with keep sequence unticked there is now no sound
+```
+
+About 0.0.65. Offline, the three presets play through the player's keyboard path at rms 0.029–0.030 (`build/studies/roll-216/defaults/master-output.csv`). The likely cause: after relaunching for 0.0.65, audio is off. Play seq starts it, which is why the kept sequencer sounded; playing keys does not, and hardware MIDI only opens with audio. A second possible cause: keyboard focus stays in the browser's search box. Fix: the first played note starts audio, as Play seq does.
