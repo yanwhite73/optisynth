@@ -3,6 +3,8 @@
 Start with [current status](project/STATUS.md), [user requests](project/USER_REQUESTS.md)
 and the [engineering log](project/ENGINEERING_LOG.md).
 
+Yan's own music, notes, scanned techno book and related projects (request 225): [reference material](project/REFERENCE_MATERIAL.md).
+
 [Independent musical roadmap review](project/MUSICAL_ROADMAP_20261129.md) covers the next playable patch studies, module priorities, sequencer instruments and percussion comparisons.
 
 App delivery uses one stable location; the workflow and request 53 correction are

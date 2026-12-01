@@ -22,7 +22,7 @@ inherited no-commit restriction for Optisynth. Preserve independent local backup
 
 ## Development outputs
 
-Put listening files in `build/auditions/`, native screenshots and review receipts in `build/reviews/<release-or-task>/`, and logs in `build/logs/`. Keep research runs together in `build/studies/<topic>/` and temporary scripts in `build/scratch/`. Link auditions by a readable preset name. Existing app staging, archives, and compiled Make targets have fixed locations. Put new Git worktrees beside the checkout.
+Put listening files in `build/auditions/`, native screenshots and review receipts in `build/reviews/<release-or-task>/`, and logs in `build/logs/`. Keep research runs together in `build/studies/<topic>/` and temporary scripts in `build/scratch/`. Link auditions by a readable preset name. Existing app staging, archives, and compiled Make targets have fixed locations. Put a Git worktree inside the project at `build/worktrees/<task>` (ignored by Git), never beside the checkout or anywhere else (request 225). Remove it with `git worktree remove` and delete its branch as soon as the branch is merged or abandoned. At handoff, `git worktree list` may show only the main checkout and worktrees of named, unfinished tasks.
 
 Yan has repeatedly flagged file management (requests 53 and 153–155). Choose a destination before writing files. At handoff inspect the files the task created, verify the exact link given to Yan, and fix any tool that writes future output into the wrong place. See the [record of the recurring failure](docs/project/ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 

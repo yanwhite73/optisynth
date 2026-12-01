@@ -2075,3 +2075,17 @@ Delivered as 0.0.66 from the main checkout (executable SHA-256 `88201d0ca862…`
 - When a question names no patch, find the one being played (the most recently saved user preset with that module is evidence, not proof) or ask, before analysing a different patch.
 - For "where does X come from", list every route that reaches the control in question, starting with the control Yan named.
 - Say which patch the explanation describes in its first line.
+
+## 1 December 2026 — Clone folders beside the project (request 225)
+
+**What happened.** Yan found Optisynth clone folders outside the project folder: "either you or codex, or both, have been very poor in file organisational hygiene". They were Git worktrees placed beside the checkout under this project's own rule from 27 November ("Put new Git worktrees beside the checkout"). Both agents followed it, and neither cleaned up afterwards:
+- `optisynth-dld` and `optisynth-memory`: Codex, 29 November, merged into main but never removed;
+- `optisynth-power`: Claude, 1 December, holding request 221 while the main checkout had another session's uncommitted work.
+
+Ten merged local branches had also accumulated.
+
+**Cost.** The Code folder showed four Optisynth folders, and Yan had to raise file hygiene again (after requests 53 and 153–155).
+
+**Correction.** The three worktrees were clean and were removed with their merged branches; `power-220` stays as a branch, locally and on origin. `build/drums-checkout-135` (26 November) has 12 files of uncommitted changes and was left for Yan's decision.
+
+**Prevention.** `AGENTS.md` now puts worktrees at `build/worktrees/<task>` inside the project. A worktree is removed, and its branch deleted, as soon as the branch is merged or abandoned. A handoff checks `git worktree list`.

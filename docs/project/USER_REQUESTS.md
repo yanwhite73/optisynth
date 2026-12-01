@@ -2083,4 +2083,30 @@ organic drums: frame drum, udu etc
 techno book scanned pages
 ```
 
-Logged only; no work started. Queued as programme item 10 in `MODULE_PROGRAMME.md`. Existing parts to build on: the drum modules `drum.analog`, `drum.frame`, `drum.pakhawaj`, `drum.skin_vessel` (frame drum to udu) and `drum.droplet`; the sequencers `seq.orbit` (four Euclidean rings), `seq.euclidean`, `seq.probability` and `seq.performance`; and the studies `docs/research/modules/ORGANIC_PERCUSSION.md` and `HAND_DRUM_ACOUSTICS.md`. Microtonic and Battery are references to study, not designs to copy. Open question: where are the scanned techno book pages? No file with that name was found on this Mac.
+Logged only; no work started. Queued as programme item 10 in `MODULE_PROGRAMME.md`. Existing parts to build on: the drum modules `drum.analog`, `drum.frame`, `drum.pakhawaj`, `drum.skin_vessel` (frame drum to udu) and `drum.droplet`; the sequencers `seq.orbit` (four Euclidean rings), `seq.euclidean`, `seq.probability` and `seq.performance`; and the studies `docs/research/modules/ORGANIC_PERCUSSION.md` and `HAND_DRUM_ACOUSTICS.md`. Microtonic and Battery are references to study, not designs to copy. The scanned techno book was located in request 225: *The Secrets of Techno Production* (Attack), in `Code/documents/music theory and technique/`.
+
+## 225 — Reference material and related projects; clone folders outside the project
+
+```text
+my techno demo sets:
+/Users/yanwhite/Music/Ableton/Sets/electronic
+
+my mixdowns: techno demos are in 2025
+/Users/yanwhite/Music/mixdown
+
+/Users/yanwhite/Documents/Music\ docs/Code/documents
+
+log these clearly for future reference
+
+Relevant projects also include:
+optistate
+optimystery
+optiseq
+optimystery compose
+
+also why have optisynth clone folders appeared outside of its project folder?
+either you or codex, or both, have been very poor in file organisational hygiene
+```
+
+The locations are recorded in `docs/project/REFERENCE_MATERIAL.md`. The clone folders were Git worktrees placed beside the checkout under the rule in `AGENTS.md` (27 November): `optisynth-dld` and `optisynth-memory` (Codex, 29 November, merged but never removed) and `optisynth-power` (Claude, 1 December, request 221 awaiting delivery). All three were clean; they were removed, with ten merged local branches. `power-220` remains as a branch, locally and on origin. The rule now puts worktrees at `build/worktrees/<task>`. One older worktree, `build/drums-checkout-135` (detached at 6b71b1c), holds 12 files of uncommitted changes from 26 November and was left for Yan's decision.
+
