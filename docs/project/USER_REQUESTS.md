@@ -2134,3 +2134,18 @@ dont be too hung up on designing modules for each drum sound, this might be best
 ```
 
 Sent during the request 227 research. The design treats the drum machine as one instrument with its own voices, sequencer and effects. Parts of it can appear as rack modules, but there is no module for each drum sound.
+
+## 229 — Start building the drum machine: samples, synthesis and modelling
+
+```text
+ok go ahead and start bulding - remember, samples + synthesis + modelling
+```
+
+Starts phase P0 of `docs/architecture/DRUM_MACHINE.md`: a real-time-safe engine in `src/drum/` with Sample, Synth and Modal layers (and Mixed: a sample or noise exciting a modal body), the lane sequencer, generators and returns, plus an offline renderer for four listening kits. The five design questions were not answered, so the recommended defaults apply: working name "Drum machine", 12 lanes, all four styles in the sketch, inside Optisynth. Yan's own sliced hits are not used until he says so (question 4); the sample layers use one-shots from the Ableton Factory Packs installed on this Mac, read in place and never committed.
+
+**Outcome.** The P0 engine is built and offline-checked, but it is not yet in the app (that is P1). Details: `docs/architecture/DRUM_MACHINE.md` §11.
+- **Code:** `src/drum/` holds the engine. The layer types are Synth, Sample, Modal (eleven bodies, two of them measured) and Mixed.
+- **Checks:** 104 checks pass, also under ASan and UBSan.
+- **Renders:** four kits and their voice tours are in `build/auditions/drum-machine-p0/`.
+- **Audit:** the macro audit ran 56 renders with no failures.
+- **Waiting on Yan:** his listening verdict, and the answers to the five design questions.

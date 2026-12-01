@@ -2089,3 +2089,15 @@ Ten merged local branches had also accumulated.
 **Correction.** The three worktrees were clean and were removed with their merged branches; `power-220` stays as a branch, locally and on origin. `build/drums-checkout-135` (26 November) has 12 files of uncommitted changes and was left for Yan's decision.
 
 **Prevention.** `AGENTS.md` now puts branch versions at `branches/<branch-name>` inside the project folder (request 226). A worktree is removed, and its branch deleted, as soon as the branch is merged or abandoned. A handoff checks `git worktree list`.
+
+## 1 December 2026 — Drum machine P0: two faults found by measurement (request 229)
+
+**Mixed layers 24–35 dB too quiet.** The first Mixed layer scaled each mode's input by its resonance (1 − r), which suits a single sine but starves a body driven by a recording, whose energy is spread across the spectrum. Claves into a wood body measured 0.0009 RMS against 0.042 for the same file played dry. Per-lane loudness caught it before delivery: the rim and perc lanes were 21 dB under the kick. A constant input gain (0.06) now brings bodies excited by claves, darbuka or a concert bass drum level with the dry recording.
+
+**Hits moved by a sample with the block size.** The scheduler advanced a floating-point beat per block, so a hit could round to the next sample at another block size. A check comparing blocks of 512 and 37 frames caught it. Hits now sit on an integer sample clock.
+
+**Also learned.**
+- The Ableton Factory Pack one-shots on this Mac are encrypted (AIFC with an `able` chunk), so the kits use CC0 samples from VCSL.
+- A 9 dB cut to the organic kick came through as 2.4 dB because the bus compressor absorbed it. The fix was a shorter exciter, not more cut.
+
+**Prevention.** Before handing over drum renders, measure each lane's K-weighted loudness from stems and compare block sizes. Both are now part of `make test-drum` and the `build/reviews/drum-machine-p0/` receipts.

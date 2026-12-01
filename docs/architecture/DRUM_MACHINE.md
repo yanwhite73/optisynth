@@ -1,6 +1,6 @@
 # Drum machine: concept and prototype design (requests 224, 227, 228)
 
-Status: design for review. No engine code exists yet. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
+Status: phase P0 built (request 229): the engine in `src/drum/`, an offline renderer and four listening kits; see section 11. The rack node and editor (P1) are next. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
 
 "Drum machine" is a working name. The product name is Yan's choice.
 
@@ -182,3 +182,99 @@ Each phase ends with something Yan can hear or use, and with the checks the proj
 3. For the first listening sketch, which comes first: minimal hypnotic techno, dub, organic, or tala?
 4. May the patterns in your demo sets (read offline from the .als files) seed the map, and may your sliced hits (CS-80, Synplant, wavestate) be used in the prototype kits? They would not be shipped without your decision.
 5. Should the prototype stay inside Optisynth (recommended), or start as its own app?
+
+## 11. P0 engine as built (request 229)
+
+Yan: "ok go ahead and start bulding - remember, samples + synthesis + modelling". The five questions in section 10 were not answered, so the recommended defaults apply: the working name, 12 lanes, all four styles, and the engine inside Optisynth. Yan's own sliced hits are not used until he answers question 4.
+
+### Code
+
+| File | Contents |
+|---|---|
+| `src/drum/drum_dsp.h` | 48 kHz primitives: TPT state-variable filter, one-pole, rotation-form mode, Hermite delay, deterministic random and hash, Bessel J |
+| `src/drum/drum_voice.*` | Layers, voices, macros, velocity and per-hit variation |
+| `src/drum/drum_pattern.*` | Steps, lanes, cycles and talas, Euclid, role idioms, hat group, organic strokes, theka, tihai, echo map and delay-aware placement |
+| `src/drum/drum_fx.*` | Tempo delay (ping-pong, dub tone and saturation in the loop, wow), eight-line FDN reverb, rumble, compressors, limiter |
+| `src/drum/drum_machine.*` | Kit, parts and song; the sample-accurate sequencer, voice pools and choke, mixer, buses, sends, sidechain and master |
+| `src/drum/drum_files.*` | WAV reading (16/24/32-bit PCM and float, onset and peak detection) and 24-bit writing; preparation only |
+| `src/drum/drum_kits.*` | The four factory kits and the voice tour |
+| `src/cli/drum_render.cpp` | `build/drum-render`: kits, voice tours, stems and the macro audit |
+| `tests/test_drum.cpp` | 104 checks (`make test-drum`, also under ASan/UBSan with `make asan-drum`) |
+| `tools/drum_samples/` | The VCSL manifest and fetch script |
+
+`make drum-auditions` renders everything below. Playback is real-time safe: no allocation, locks or file access in `Machine::render` (a test counts allocations), and hits land on the same sample at any block size (an integer sample clock; a test compares block sizes 512 and 37).
+
+### Engines
+
+- **Synth.** Sine, triangle, band-limited saw, or six band-limited squares in the classic analogue metal ratios, each with a pitch envelope. A sine can take an FM pair with its own index envelope. There is noise with exponential, linear or clap envelopes (four contacts about 8 ms apart, then the tail), a filter (low, band or high) with an envelope, and a beater click. Setting the oscillator to 0 gives noise-only transients.
+- **Sample.** Velocity layers and round robin, tune, start offset after the detected onset, fade-in (a softened start, as in the book's gallop kick), decay, low- and high-pass, reverse, and stereo. Cubic interpolation reads any source rate.
+- **Modal.** Up to 24 decaying modes struck by a unit-area half-sine contact (its length follows hardness and velocity) plus band-limited contact noise. Eleven bodies:
+  - **Calculated or physical:** an ideal membrane (Bessel modes, strike position and angle), tabla (harmonic, strokes na, tin, tun, te and tak), bayan (ge, ke and ge with meend), free bar, wood block, bell, plate (two-dimensional modes at the strike point), vessel (Helmholtz bass and shell modes, strokes hole, shell or both) and a dense metal body.
+  - **Measured:** the frame drum and pakhawaj fits from the existing hand drum study.
+
+  Tension glide is supported: a negative glide rises, as in a bayan meend.
+- **Mixed.** A recording, or a noise burst when there is no file, drives the modal body, with an amount of dry sample on top. The input gain (`kMixedDrive` = 0.06) was measured so that a body excited by claves, darbuka or a concert bass drum sounds about as loud as the dry recording. The first version normalised each mode by its resonance and came out 24 to 35 dB too quiet.
+- **Voice:** three layers (Body, Transient, Air), an attack, hold and decay envelope, drive, and the six macros applied at the strike (Tune, Decay, Tone, Snap, Blend, Drive). Variation changes pitch (±8 cents), level (±1.5 dB), start, strike position, filter and hardness on every hit.
+
+### Sequencer and generators
+
+- **Lanes and steps.**
+  - Each lane has its own length (1–64) and step size, so polymeter is a lane property.
+  - Steps carry velocity, probability (repeatable: hashed, not drawn), micro-timing, ratchets with a rising velocity ramp, articulation (closed, open and pedal hats; strokes), A:B conditions, fill-only, tune, and a per-hit delay throw.
+- **Song structure:** parts and a song list with per-entry fill.
+- **Voices and choke:** four voices per lane; mono lanes and choke groups.
+- **Generators:**
+  - Euclid; role idioms (kick, gallop, ghost kick, clap, rim, ride, shaker, tom, perc, blip, doum, tak, ghost, slap, bell); the hat group (off-beat, sixteenths and contour, with the open hat on the last off-beat and a closing hit); and organic strokes.
+  - Tala: the Teentaal, Jhaptaal, Rupak, Ektaal and Dadra thekas with laya, and the tihai builder.
+  - The echo map, with *Leave room* and *Echo completes* placement.
+
+### Effects (fixed routing in P0)
+
+- **Lanes:** each lane has a level and pan and sends to the delay, reverb and rumble.
+- **Buses:** four buses (kicks, tops, perc, organic), each with a compressor.
+- **Returns:** the delay also feeds the reverb (capped at 0.5). The reverb and rumble are ducked by the sidechain lane.
+- **Master:** glue compression, gain and a limiter at −1 dBFS.
+
+The patchable effects graph remains P2.
+
+### Samples
+
+The Ableton Factory Pack one-shots on this Mac are encrypted (`AIFC` with an `able` chunk) and cannot be read, so the kits use 122 one-shots (29 MB) from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL). It is CC0, which allows bundling with the app later. The files cover:
+- hi-hat, claps, small shaker, claves, woodblock, cowbell, agogo, tambourine, cajon, slit drum and suspended cymbal;
+- darbuka, frame drum, bongos, congas, a snare without wires, and a concert bass drum.
+
+`tools/drum_samples/fetch_vcsl.sh` fetches them into `build/studies/drum-machine/samples/vcsl/files` (not committed). Measured darbuka strokes: 1 is the doum (143 Hz, 0.7 s), 2 the tak (725 Hz, short), 3 a ka, and 5 a slap.
+
+### Listening kits
+
+`build/auditions/drum-machine-p0/`, each with a "voices" file that plays every lane and articulation alone at three velocities:
+
+| Kit | Engines heard | Song |
+|---|---|---|
+| Hypnotic 124 | Synth kick, ghost and gallop; sample clap with a synth clap tail; Mixed rim (claves into wood); hats of sample plus metal synth; modal ride plus cymbal sample; sample shaker on 12 steps; modal tom placed with *Echo completes*; Mixed perc on 5 steps (agogo into plate); FM blip on 7 steps; sample tumba | Intro, groove, full, break, full (20 bars) |
+| Dub 120 | Synth kick with a cajon transient; Mixed rim with throws every other bar; dark hats; modal echo tom; dub clap; modal bell ping; conga; a big rumble | 16 bars, with a break |
+| Organic 7-8 | Frame drum sample with a measured modal frame layer; darbuka tak and ka; modelled udu (hole and shell); modal frame slaps and finger ratchets; bongos; log drum on 9 steps; Mixed kick (bass drum into membrane); agogo bell; fill-only tambourine | 2+2+3 at 100 BPM, 19 cycles |
+| Teentaal | Modal tabla (na, tin, tun, te) and bayan (ge, ke, meend); modal manjira; a hybrid sam boom; shaker in the dugun | Theka, theka with sam, dugun, theka with a tihai that lands on sam, theka |
+
+### Checks and measurements
+
+- **Tests:** 104 checks, including:
+  - the tresillo, the realignment of 5 against 16 after five bars, and tihai landing on sam in Teentaal, Jhaptaal and Rupak;
+  - an empty bayan in khali, *Leave room* and *Echo completes*;
+  - the membrane fundamental following the note, na damping the tabla fundamental, and the tension glide;
+  - velocity layers, round robin, pitch and reverse, Mixed ringing at the body's pitch, and the macro directions;
+  - swing, ratchets, conditions, fills and probability; a closed hat choking the open hat;
+  - no allocation in playback.
+- **Level balance:** set from K-weighted (BS.1770) momentary loudness per stem against the kick or doum. Receipt: `build/reviews/drum-machine-p0/balance.txt`.
+- **Macro audit:** each kit at default, each macro at both extremes, and all macros at +1 and −1, 56 renders. All are finite and audible, and none exceeds the ceiling. Receipt: `build/reviews/drum-machine-p0/macro-audit.csv`, following lesson 187.
+- **Spectrograms:** in `build/reviews/drum-machine-p0/`. The Teentaal one shows the third tihai phrase landing on sam at 32 s.
+- **Cost:** 12 lanes with all returns render at about 40× real time on one core.
+
+### Not in P0
+
+- Parameter locks beyond tune and delay throws; Morph, Evolve, Map and Variation.
+- The effects graph and inserts per lane.
+- Tap Drum groove import and kit or lane saving.
+- The `drum.machine` node and its editor (P1).
+
+The engine is not yet part of the app build.
