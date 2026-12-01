@@ -10,7 +10,9 @@ inline bool isAnalog(const std::string& id) {
 // Modules that always run once per rack, even when patched upstream of a voice mixer.
 inline bool isGlobalOnly(const std::string& id) {
     // Halo (request 151) and Aether (request 165) allocate their own voices, as the hardware does.
-    return id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id.rfind("seq.",0)==0||id=="spectral.engine"||id=="resonator.physical"||id=="resonator.modal_synth";
+    // Optidrummer (request 231) has its own voices, sequencer and returns.
+    return id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id.rfind("seq.",0)==0||id=="spectral.engine"||id=="resonator.physical"||id=="resonator.modal_synth"
+        ||id=="drum.machine";
 }
 std::vector<Panel> analogPanels();
 void analogPorts(const std::string& id, ModuleType& type);

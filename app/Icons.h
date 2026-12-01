@@ -23,7 +23,7 @@ private:
     bool editing=false;
 };
 
-enum class Icon { none, prev, next, browse, save, dice, gear, speaker, mute, play, stop, restart, flow, cables, minus, plus, fit, matrix, unlocked, locked, power };
+enum class Icon { none, prev, next, browse, save, dice, gear, speaker, mute, play, stop, restart, flow, cables, minus, plus, fit, matrix, unlocked, locked, power, steps, drum };
 
 inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, bool& filled) {
     using juce::Path;Path p;stroke=1.6f;filled=false;
@@ -87,6 +87,16 @@ inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, b
             break;
         case Icon::matrix:
             for(int i=0;i<3;++i)for(int j=0;j<3;++j)p.addRectangle(x+w*(.08f+.31f*float(i)),y+h*(.08f+.31f*float(j)),w*.22f,h*.22f);
+            break;
+        case Icon::steps:    // request 232: a row of steps, some lit
+            for(int i=0;i<4;++i){const float sx=x+w*(.04f+.25f*float(i)),sh=h*(i%2?.34f:.62f);p.addRectangle(sx,y+h*.86f-sh,w*.17f,sh);}
+            filled=true;break;
+        case Icon::drum:     // request 232: a drum shell with a stick
+            p.addEllipse(x+w*.06f,y+h*.34f,w*.88f,h*.26f);
+            p.startNewSubPath(x+w*.06f,y+h*.47f);p.lineTo(x+w*.06f,y+h*.8f);
+            p.startNewSubPath(x+w*.94f,y+h*.47f);p.lineTo(x+w*.94f,y+h*.8f);
+            p.startNewSubPath(x+w*.06f,y+h*.8f);p.quadraticTo(cx,y+h*.98f,x+w*.94f,y+h*.8f);
+            p.startNewSubPath(x+w*.32f,y+h*.06f);p.lineTo(x+w*.52f,y+h*.42f);
             break;
         case Icon::none: break;
     }

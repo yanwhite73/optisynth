@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/logs
 python3 tools/make_app_project.py
+sh tools/drum_samples/stage_bundle.sh
 /Users/yanwhite/JUCE/Projucer.app/Contents/MacOS/Projucer --resave app/OptisynthApp.jucer > build/logs/app-project.log 2>&1
 if ! xcodebuild -project app/Builds/MacOSX/Optisynth.xcodeproj -configuration Release -jobs 2 ARCHS=arm64 CODE_SIGN_IDENTITY=- CONFIGURATION_BUILD_DIR="$PWD/build/app-candidate" build > build/logs/app-build.log 2>&1; then
     grep -n -A 5 -E 'error:|BUILD FAILED|failed:' build/logs/app-build.log

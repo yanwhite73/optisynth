@@ -11,6 +11,7 @@
 namespace optisynth {
 
 struct PerformanceData;
+namespace drum { struct Arrangement; }
 
 enum class SignalType { Audio, Control, Event };
 enum class Scope { Voice, Global };
@@ -24,6 +25,7 @@ struct NodeSpec {
     std::string id, type;
     std::vector<std::pair<std::string, float>> parameters;
     std::shared_ptr<const PerformanceData> performance;
+    std::shared_ptr<const drum::Arrangement> drum; // Optidrummer patterns (request 231)
     bool bypassed = false;
     NodeSpec() = default;
     NodeSpec(std::string name,std::string model,std::vector<std::pair<std::string,float>> values,

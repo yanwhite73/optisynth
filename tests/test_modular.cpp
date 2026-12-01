@@ -52,6 +52,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "performance_checks.h"
 #include "reference_sequencer_checks.h"
 #include "memory_sequence_checks.h"
+#include "drum_module_checks.h"
 int main(int argc,char** argv){try {
     std::filesystem::create_directories("build/fixtures");
     std::filesystem::create_directories("build/auditions/tests");
@@ -182,6 +183,7 @@ int main(int argc,char** argv){try {
     textureCloudsChecks();
     macroOscillatorChecks();
     modalSynthChecks();
+    drumModuleChecks();
     gateDelayChecks();
     mixerMeterChecks();
     chordArpChecks();

@@ -79,6 +79,19 @@ struct Kit {
     double songBeats() const;
 };
 
+// The editable part of a kit, saved with the patch (request 231): its parts and song.
+struct Arrangement {
+    std::vector<Part> parts;           // 1–12 (A–L)
+    std::vector<SongEntry> song;       // 1–64 entries
+};
+// The shared transport for one block (request 231). Tempo is constant within a block.
+struct Transport {
+    bool playing = false;
+    double beat = 0;                   // quarter notes at the first frame
+    double tempo = 120;
+    int part = -1;                     // −1 loops the song; otherwise loops this part without resetting its lanes
+};
+
 // A played hit, for tests and the editor's lights.
 struct HitEvent {
     int lane = 0;
@@ -92,7 +105,20 @@ struct HitEvent {
 class Machine {
 public:
     explicit Machine(Kit); // preparation: allocates
+    // Offline: plays the kit's song once from the start, then its tails.
     void render(float* left, float* right, int frames) noexcept;
+    // Live: follows the shared transport, looping the song or one part. Stopped, only tails play.
+    void render(float* left, float* right, int frames, const Transport&) noexcept;
+    // Patterns to play instead of the kit's own (nullptr = the kit's). The owner keeps it alive.
+    void setArrangement(const Arrangement*) noexcept;
+    // Live lane controls: level, mute and macros (audio thread, no allocation).
+    void setLane(int lane, float level, bool muted, const Macros&) noexcept;
+    void setMaster(float gain) noexcept { kit_.master = gain; }
+    // A hit from a key or pad at a frame of the next render call.
+    bool queueHit(int lane, float velocity, int frame) noexcept;
+    int laneStep(int lane) const noexcept { return lane >= 0 && lane < kMaxLanes ? laneStep_[size_t(lane)] : -1; }
+    uint32_t laneHits(int lane) const noexcept { return lane >= 0 && lane < kMaxLanes ? laneHits_[size_t(lane)] : 0; }
+    int playingPart() const noexcept { return playingPart_; }
     bool songFinished() const noexcept { return finished_; }
     double position() const noexcept { return double(sample_) * double(kit_.bpm) / 60.0 / double(kRate); }
     const Kit& kit() const noexcept { return kit_; }
@@ -109,7 +135,8 @@ private:
         int frame; int lane; float velocity; int artic; float tune; float send; uint32_t seed;
         double beat; std::array<float, 6> macro;
     };
-    void schedule(int frames) noexcept;
+    void schedule(double beat, int frames, double beatsPerSample, bool loop, int part) noexcept;
+    void renderChunks(float* left, float* right, int frames, const Transport* transport) noexcept;
     void trigger(const Pending&) noexcept;
     void mixSegment(int from, int to) noexcept;
 public:
@@ -124,10 +151,16 @@ private:
     std::array<int, kMaxLanes> throwHold_{};
     std::array<Pending, 256> pending_{};
     int pendingCount_ = 0;
-    int64_t sample_ = 0; // integer clock: hits land on the same sample at any block size
-    size_t entry_ = 0;
-    double entryStart_ = 0;
+    int64_t sample_ = 0; // offline clock: hits land on the same sample at any block size
     bool finished_ = false;
+    const Arrangement* arrangement_ = nullptr;
+    struct External { int lane; float velocity; int frame; };
+    std::array<External, 32> external_{};
+    int externalCount_ = 0;
+    std::array<int, kMaxLanes> laneStep_{};
+    std::array<uint32_t, kMaxLanes> laneHits_{};
+    int playingPart_ = -1;
+    double delayTempo_ = 0;
     float duckEnv_ = 0;
     int duckHold_ = 0;
     uint32_t solo_ = 0xffffffffu;

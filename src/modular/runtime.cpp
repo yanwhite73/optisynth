@@ -25,7 +25,7 @@ void Runtime::prepareBuffers(NodeBuffers& n,AudioModule* module,const ModuleType
     for(auto& output:n.outputs)n.out.push_back(output.data());
     for(auto& output:n.right)n.outRight.push_back(output.data());
     for(const auto& p:r.outputs)n.channels.push_back(p.channels);
-    n.receivesChord=type=="seq.chord_arp";
+    n.receivesChord=type=="seq.chord_arp"||type=="drum.machine"; // whole event blocks, not one held note
     n.parameters=panel(type).parameters;
     if(n.parameters.size()>maxParameters)throw std::invalid_argument("Too many module parameters");
     for(size_t k=0;k<n.parameters.size();++k)n.base[k]=n.module->controls->values[k].load();

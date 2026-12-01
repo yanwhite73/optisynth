@@ -7,6 +7,7 @@
 #include "analog.h"
 #include "performance.h"
 #include "reference_sequencers.h"
+#include "drum_machine_module.h"
 #include "../core/envelope.h"
 #include "../core/effects.h"
 #include "plaits/dsp/drums/analog_bass_drum.h"
@@ -109,6 +110,7 @@ const std::vector<Panel>& panels() {
         for(auto& sequencer:sequencerPanels())p.push_back(std::move(sequencer));
         for(auto& analog:analogPanels())p.push_back(std::move(analog));
         p.push_back(grainSamplerPanel());   // request 216
+        p.push_back(drumMachinePanel());    // request 231: Optidrummer
         return p;
     }();
     return list;
@@ -490,9 +492,11 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
         if(id=="seq.memory")type.outputs={{"notes",SignalType::Event},{"gate",SignalType::Control},{"pitch",SignalType::Control},{"accent",SignalType::Control}};
         if(isReferenceSequencer(id))referenceSequencerPorts(id,type);
         if(id=="sample.grain")grainSamplerPorts(type);
+        if(id=="drum.machine")type.outputs={{"out",SignalType::Audio,false,2}};
         type.create=[id,assets=(id=="sample.player"||id=="sample.grain"||handdrum::isHandDrum(id))?samples:SampleBank{},engines=id=="spectral.engine"?spectral:SpectralBank{}](const NodeSpec& n,const PrepareContext& c)->std::unique_ptr<PreparedModule> {
             if(c.sampleRate!=48000 || c.maximumBlock>quantum) throw std::invalid_argument("Module requires 48 kHz / <=24 frame blocks");
             if(id=="seq.memory")return std::make_unique<MemorySequence>(n);
+            if(id=="drum.machine")return makeDrumMachine(n);
             if(isAnalog(id))return makeAnalog(n,c);
             if(id=="seq.chord_arp")return std::make_unique<ChordArp>(n);
             if(isSequencer(id))return makeSequencer(n);

@@ -17,6 +17,7 @@
 #include <set>
 #include "SequencerEditor.h"
 #include "PerformanceEditor.h"
+#include "OptidrummerEditor.h"
 #include "ReferenceSequencerEditor.h"
 #include "MemoryStrip.h"
 
@@ -45,6 +46,7 @@ Colour panelColour(const std::string& id) {
     if(id=="modal.voice")return Colour(0xffdac9bd);
     if(id=="modal.resonator")return Colour(0xffbecdc2);
     if(id=="drum.analog")return Colour(0xffd7b282);
+    if(id=="drum.machine")return Colour(0xff4b3a30);   // Optidrummer: dark clay
     if(id.rfind("osc.",0)==0||id=="analog.vco")return Colour(0xff8ebecb);
     if(id=="voice.mix")return Colour(0xffc9a96a);
     if(id.rfind("fx.",0)==0)return Colour(0xff6f8f8b);
@@ -55,6 +57,7 @@ Colour panelColour(const std::string& id) {
 Colour panelInk(const std::string& id) {return panelColour(id).getBrightness()>.6f?ink:paper;}
 int panelWidth(const std::string& id) {
     if(id=="seq.performance"||id=="seq.orbit")return 800;
+    if(id=="drum.machine")return 540;
     if(id=="seq.probability")return 650;
     if(isSequencer(id))return 560;
     if(id=="spectral.engine")return 580;
@@ -602,6 +605,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     static constexpr int pad=8,gap=4,headerHeight=50,footerHeight=16;
     std::unique_ptr<optiui::SequencerEditor> sequence;
     std::unique_ptr<optiui::PerformanceLauncher> performance;
+    std::unique_ptr<optiui::DrumLauncher> drum;   // request 231: Optidrummer
     std::unique_ptr<optiui::ReferenceSequenceLauncher> referenceSequence;
     MixerReadout mixMeter;
     bool isMeteredMix() const {return current=="utility.mix"||current=="utility.stereo_mix";}
@@ -1027,7 +1031,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     void show(const std::string& type,Values& state,std::shared_ptr<Controls> controls,std::function<void(const std::string&,float)> changed={}) {
         memoryStrip.reset();
         if(type=="seq.memory"){memoryStrip=std::make_unique<optiui::MemoryStrip>(controls,changed);addAndMakeVisible(*memoryStrip);}
-        current=type;plate=faceplate(type);family=panel(type).family;routed=bool(controls);select(type);sequence.reset();performance.reset();referenceSequence.reset();knobs.clear();jacks.clear();look.markings=panelInk(type);
+        current=type;plate=faceplate(type);family=panel(type).family;routed=bool(controls);select(type);sequence.reset();performance.reset();drum.reset();referenceSequence.reset();knobs.clear();jacks.clear();look.markings=panelInk(type);
         sampleButton.setVisible(type=="sample.player"||type=="sample.grain");sampleName.setVisible(type=="sample.player"||type=="sample.grain");strokeRole.setVisible(type=="sample.player");
         grainControls=type=="sample.grain"?controls:nullptr;grainShown={-1,-1,-1};
         for(auto* b:{&freezeButton,&seedButton,&qualityButton,&assignButton}){b->setVisible(type=="fx.granular_tape");b->legendColour=panelInk(type);}
@@ -1045,7 +1049,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
         const auto& d=panel(type);
         for(size_t i=0;i<d.parameters.size();++i){auto p=d.parameters[i];auto& saved=state[type];if(!saved.count(p.id))saved[p.id]=p.initial;
-            if(isSequencer(type)||type=="seq.performance"||isReferenceSequencer(type))continue;
+            if(isSequencer(type)||type=="seq.performance"||type=="drum.machine"||isReferenceSequencer(type))continue;
             auto knobControl=std::make_unique<Control>(p,saved[p.id],[&,controls,i,type,id=p.id,changed](float v){state[type][id]=v;if(controls)controls->values[i].store(v,std::memory_order_relaxed);if(changed)changed(id,v);},look,panelInk(type),false,family=="filter"&&type.rfind("spectral.",0)==0&&p.id=="env_octaves");
             customiseControl(type,*knobControl,true);
             addAndMakeVisible(*knobControl);knobs.push_back(std::move(knobControl));}
@@ -1081,6 +1085,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         }
         if(isReferenceSequencer(type)){referenceSequence=std::make_unique<optiui::ReferenceSequenceLauncher>(type,state[type],controls);referenceSequence->parameterChanged=changed;addAndMakeVisible(*referenceSequence);}
         if(type=="seq.performance"){performance=std::make_unique<optiui::PerformanceLauncher>(controls,state[type]);performance->parameterChanged=changed;addAndMakeVisible(*performance);}
+        if(type=="drum.machine"){drum=std::make_unique<optiui::DrumLauncher>(controls,state[type]);drum->parameterChanged=changed;addAndMakeVisible(*drum);}
         if(isSequencer(type)){
             sequence=std::make_unique<optiui::SequencerEditor>(type,state[type],controls,[&,type,controls,changed](const std::string& id,float v){
                 state[type][id]=v;const auto& ps=panel(type).parameters;
@@ -1155,14 +1160,17 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     }
     bool sequencerWindowOpen() const {
         return (referenceSequence && referenceSequence->isEditorOpen())
-            || (performance && performance->isEditorOpen()) || (sequence && sequence->isEditorOpen());
+            || (performance && performance->isEditorOpen()) || (sequence && sequence->isEditorOpen())
+            || (drum && drum->isEditorOpen());
     }
     void openSequencerWindow() {
         if (referenceSequence) referenceSequence->openEditor();
         else if (performance) performance->openEditor();
         else if (sequence) sequence->openPerformanceEditor();
+        else if (drum) drum->openEditor();
     }
-    void setValue(const std::string& id,float value){if(referenceSequence){referenceSequence->setValue(id,value);return;}if(performance){performance->setValue(id,value);return;}if(sequence){sequence->setValue(id,value);return;}const auto& ps=panel(current).parameters;for(size_t i=0;i<ps.size();++i)if(ps[i].id==id)knobs[i]->setValue(value);if(current=="sample.player")repaint();}
+    bool isStepSequencer() const {return referenceSequence||performance||sequence;}   // request 232: the header's sequencer shortcut
+    void setValue(const std::string& id,float value){if(drum){drum->setValue(id,value);return;}if(referenceSequence){referenceSequence->setValue(id,value);return;}if(performance){performance->setValue(id,value);return;}if(sequence){sequence->setValue(id,value);return;}const auto& ps=panel(current).parameters;for(size_t i=0;i<ps.size();++i)if(ps[i].id==id)knobs[i]->setValue(value);if(current=="sample.player")repaint();}
     // Cell size follows density, but never below what the label and value text need.
     int spectralTextWidth=0;   // widest label/value over all paged Spectral controls, measured once in show()
     int cellWidth() const {return current=="spectral.engine"?std::max(knob+12,spectralTextWidth+6):std::max(knob+12,64);}   // Spectral: one width for every page
@@ -1184,7 +1192,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     }
     static int total(const std::vector<int>& widths){int w=0;for(int x:widths)w+=x;return w+std::max(0,int(widths.size())-1)*gap;}
     int cellHeight() const {return knob+Control::labelHeight+Control::valueHeight;}
-    bool editorContent() const {return sequence||performance||referenceSequence;}
+    bool editorContent() const {return sequence||performance||referenceSequence||drum;}
     Control* control(const std::string& id) const {const auto& ps=panel(current).parameters;for(size_t i=0;i<ps.size()&&i<knobs.size();++i)if(ps[i].id==id)return knobs[i].get();return nullptr;}
     Rectangle<int> contentSize() const {
         if(hasCustomFace())return tapeContentSize();
@@ -1301,6 +1309,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         }
         if(referenceSequence){referenceSequence->setBounds(content);return;}
         if(performance){performance->setBounds(content);return;}
+        if(drum){drum->setBounds(content);return;}
         if(sequence){sequence->setBounds(content);return;}
         const int ch=cellHeight();
         auto grid=[&](const std::vector<std::vector<Control*>>& rows,Rectangle<int> area){

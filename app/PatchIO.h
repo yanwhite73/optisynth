@@ -6,6 +6,7 @@
 #include "../src/modular/pattern.h"
 #include "../src/modular/analog.h"
 #include "../src/modular/reference_sequencers.h"
+#include "../src/modular/drum_machine_module.h"
 #include "PerformanceStateIO.h"
 #include <set>
 
@@ -135,7 +136,13 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {29,1795714101,{"Pakhawaj / Two hands","Percussion","A dry twelve-beat study with bass, treble and coincident strokes. C bass, D open, E slap, F stopped, G fingers. The wheel adds hand pressure.",{"pakhawaj","dhrupad","hand-percussion","physical-model"}},"panel"},
         {28,1795714100,{"Frame drum / Skin and rim","Percussion","Five articulations across C D E F G. Two strike zones and three strengths per articulation use local frame-drum WAVs when present.",{"frame-drum","multisample","physical-model","hand-percussion"}},"panel"},
         {27,1795531650,{"Skin and vessel","Percussion","Turn Frame to udu while the pattern plays. Strike position moves from palm to rim or shell. Short gates let the hand lift off the pot.",{"frame-drum","udu","physical-model","hand-percussion"}},"panel"},
-        {26,1795523931,{"Clay and water","Percussion","Four interlocking roles at 92 BPM. Fixed low strokes anchor softer rim, droplet and fingertip variations. Drop a local WAV on contact in the Modular view.",{"organic","drum-machine","physical-model","probability"}},"panel"}};
+        {26,1795523931,{"Clay and water","Percussion","Four interlocking roles at 92 BPM. Fixed low strokes anchor softer rim, droplet and fingertip variations. Drop a local WAV on contact in the Modular view.",{"organic","drum-machine","physical-model","probability"}},"panel"},
+        {55,1796148388,{"Optidrummer / Organic drift","Percussion","Frame drum, modelled udu, darbuka, frame-drum triplets, seeds, dust, swishes and drips. Lanes of 7, 9, 10, 11, 12, 13 and 15 steps evolve and shift their sounds. Play seq, then Open Optidrummer.",{"optidrummer","drum-machine","organic","polyrhythm","evolving"}},"modular"},
+        {56,1796148388,{"Optidrummer / Psychedelic 126","Percussion","Minimal psychedelic techno: a swept kick and rumble, drifting hats, live Euclidean rim and FM blip, plate and bell pings on 5 and 9, gourd seeds and triplets.",{"optidrummer","drum-machine","techno","polyrhythm","evolving"}},"modular"},
+        {57,1796148388,{"Optidrummer / Hypnotic 124","Percussion","Hypnotic techno: synth kick with ghost and gallop layers, clap, hats, a 12-step shaker, 5-step perc, 7-step FM blip and an echo tom.",{"optidrummer","drum-machine","techno","hypnotic"}},"modular"},
+        {58,1796148388,{"Optidrummer / Dub 120","Percussion","Dub techno: soft kick and heavy rumble, rim throws into the delay, dark hats, a modal bell ping and conga.",{"optidrummer","drum-machine","dub","techno"}},"modular"},
+        {59,1796148388,{"Optidrummer / Organic 7-8","Percussion","2+2+3 at 100 BPM: frame drum, darbuka, modelled udu and frame slaps, bongos, a 9-step log drum and agogo.",{"optidrummer","drum-machine","organic","odd-meter"}},"modular"},
+        {60,1796148388,{"Optidrummer / Teentaal","Percussion","Modelled tabla and bayan play the Teentaal theka, then the dugun, then a tihai that lands on sam.",{"optidrummer","drum-machine","tala","tabla"}},"modular"}};
     return list;
 }
 inline const FactoryPreset* factoryPreset(int starter) {
@@ -510,7 +517,17 @@ inline RackDocument grainStarter(int which,float) {
     d.samples["grains"]={"builtin:vowels","builtin-vowels-v1",{}};
     return d;
 }
+// Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
+inline RackDocument optidrummerStarter(int which){
+    const int kit=std::clamp(which-55,0,int(drum::factoryKitNames().size())-1);
+    const auto spec=drum::factoryKit(drum::factoryKitNames()[size_t(kit)],[](const std::string&){return drum::SamplePtr{};});
+    RackDocument d;d.gain=.7f;d.tempo=spec.bpm;
+    NodeSpec n{"drums","drum.machine",{{"kit",float(kit)}}};n.drum=drumFactoryArrangement(kit);
+    d.graph.nodes={n};d.graph.outputs={{"drums","out"}};
+    return d;
+}
 inline RackDocument starterDocument(int which,float gain) {
+    if(which>=55&&which<=60)return optidrummerStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
     if(which==49){
         RackDocument d;d.gain=.84f;d.tempo=98;
@@ -845,7 +862,9 @@ inline RackDocument factoryDocument(int which,float gain) {
 // (request 165: Bowed resonance x3 then Halo into Cumulus x1.3 played at x3.9).
 inline RackDocument withCurrentSequence(const RackDocument& current, RackDocument next, bool keepSequence) {
     auto isSequence = [](const NodeSpec& n) { return n.type.rfind("seq.", 0) == 0; };
-    if (!keepSequence || std::any_of(next.graph.nodes.begin(), next.graph.nodes.end(), isSequence))
+    // Optidrummer (request 231) carries its own sequencer, so its patches load as saved.
+    auto playsItself = [&](const NodeSpec& n) { return isSequence(n) || n.type == "drum.machine"; };
+    if (!keepSequence || std::any_of(next.graph.nodes.begin(), next.graph.nodes.end(), playsItself))
         return next;
     const auto& nodes = current.graph.nodes;
     auto seq = std::find_if(nodes.begin(), nodes.end(), isSequence);
@@ -920,7 +939,7 @@ inline const Parameter* findParameter(const std::string& type,const std::string&
 inline bool panelControlValid(const RackDocument& d,const PanelControl& c) {
     const auto n=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& x){return x.id==c.node;});
     if(n==d.graph.nodes.end())return false;
-    return c.parameter.empty()?(isSequencerModule(n->type)||handdrum::isHandDrum(n->type)):findParameter(n->type,c.parameter)!=nullptr;
+    return c.parameter.empty()?(isSequencerModule(n->type)||handdrum::isHandDrum(n->type)||n->type=="drum.machine"):findParameter(n->type,c.parameter)!=nullptr;
 }
 // Patches without a curated layout: one section per module in rack order.
 inline PanelLayout autoPanel(const RackDocument& d) {
@@ -928,6 +947,10 @@ inline PanelLayout autoPanel(const RackDocument& d) {
     for(const auto& n:d.graph.nodes){
         PanelSection s{panelTitle(n.id),{}};
         if(isSequencerModule(n.type))s.controls.push_back({n.id,"",""});
+        else if(n.type=="drum.machine"){   // request 231: the editor, what plays, fill and level
+            s.controls.push_back({n.id,"",""});
+            for(const char* p:{"part","fill","level"})s.controls.push_back({n.id,p,""});
+        }
         else if(n.type=="spectral.engine"){
             for(const char* p:{"main_volume","osc1_wave_mix","osc1_filter_cutoff","osc1_filter_resonance","osc1_filter_envelope","lfo1_rate"})s.controls.push_back({n.id,p,""});
         } else for(const auto& p:panel(n.type).parameters){
@@ -1024,6 +1047,7 @@ inline juce::var rackJSON(const RackDocument& document) {
         if(n.bypassed)node->setProperty("bypassed",true);
         node->setProperty("parameters",juce::var(params));
         if(n.type=="seq.performance")node->setProperty("performance",performanceJSON(n.performance?*n.performance:defaultPerformance()));
+        if(n.type=="drum.machine"&&n.drum)node->setProperty("drum",juce::String(drum::arrangementText(*n.drum)));
         nodes.add(node);
     }
     for(const auto& c:document.graph.connections){auto* link=new juce::DynamicObject;link->setProperty("from",endpointJSON(c.source));link->setProperty("to",endpointJSON(c.destination));links.add(link);}
@@ -1127,6 +1151,10 @@ inline RackDocument readRack(const juce::var& value) {
             for(const auto& p:params->getProperties())n.parameters.push_back({p.name.toString().toStdString(),number(p.value)});
             if(n.type=="seq.performance")n.performance=readPerformance(v["performance"]);
             else if(v.hasProperty("performance"))throw std::invalid_argument("Performance data on incompatible module");
+            if(v.hasProperty("drum")){
+                if(n.type!="drum.machine"||!v["drum"].isString())throw std::invalid_argument("Optidrummer patterns on incompatible module");
+                n.drum=std::make_shared<const drum::Arrangement>(drum::parseArrangement(v["drum"].toString().toStdString()));
+            }
             d.graph.nodes.push_back(std::move(n));
         }
         for(const auto& v:*links)d.graph.connections.push_back({readEndpoint(v["from"]),readEndpoint(v["to"])});

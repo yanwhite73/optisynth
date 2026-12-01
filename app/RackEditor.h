@@ -60,7 +60,7 @@ public:
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
         for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,&dspMeter,&outputLabel,&viewHint,
-            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&browseButton,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
+            &prevPreset,&nextPreset,&favouriteButton,&presetDisplay,&browseButton,&savePreset,&panelViewButton,&modularViewButton,&viewMenu,&variationButton,&seqRollButton,&seqWindowButton,&drumWindowButton,&zoomOut,&zoomLabel,&zoomIn,&zoomFit,&synthPanel})addAndMakeVisible(c);
         addChildComponent(flow);
         addAndMakeVisible(flowButton);flowButton.setClickingTogglesState(true);
         flowButton.setColour(TextButton::buttonOnColourId,teal);
@@ -115,12 +115,15 @@ public:
         variationButton.setTooltip("Vary a module, a patch, or its connections");
         seqRollButton.setTooltip("Roll a sequencer pattern, keep its mode or choose a new one");
         seqRollButton.onClick=[this]{showSequenceRoll();};
+        // Request 232: header shortcuts to the sequencer and Optidrummer windows.
+        seqWindowButton.onClick=[this]{openFirstWindow(false);};
+        drumWindowButton.onClick=[this]{openFirstWindow(true);};
         variationButton.onClick=[this]{showVariations(selected);};
         // Request 184: icons, a Browse button, one settings menu, and a browser that closes when you click away.
         {
             using optiui::Icon;using optiui::HeaderLook;
             for(auto [b,icon]:std::initializer_list<std::pair<TextButton*,Icon>>{{&prevPreset,Icon::prev},{&nextPreset,Icon::next},{&browseButton,Icon::browse},
-                    {&savePreset,Icon::save},{&variationButton,Icon::dice},{&seqRollButton,Icon::dice},{&viewMenu,Icon::gear},{&audio,Icon::power},{&add,Icon::plus},
+                    {&savePreset,Icon::save},{&variationButton,Icon::dice},{&seqRollButton,Icon::dice},{&seqWindowButton,Icon::steps},{&drumWindowButton,Icon::drum},{&viewMenu,Icon::gear},{&audio,Icon::power},{&add,Icon::plus},
                     {&silence,Icon::mute},{&play,Icon::play},{&restart,Icon::restart},{&flowButton,Icon::flow},{&cablesButton,Icon::cables},
                     {&zoomOut,Icon::minus},{&zoomIn,Icon::plus},{&zoomFit,Icon::fit},{&matrixButton,Icon::matrix}})HeaderLook::set(*b,icon);
             for(auto* b:{&prevPreset,&nextPreset,&viewMenu,&zoomOut,&zoomIn,&restart})b->setButtonText({});
@@ -283,7 +286,9 @@ public:
             FlexItem(presetDisplay).withHeight(38).withMinWidth(240).withMaxWidth(560).withFlex(1,1).withMargin(FlexItem::Margin(0,0,0,6)),
             fixed(browseButton,narrow?36.f:100.f,6),fixed(savePreset,narrow?36.f:84.f,6),fixed(variationButton,132,16),space(),
             fixed(panelViewButton,narrow?66.f:74.f),fixed(modularViewButton,narrow?86.f:94.f),fixed(flowButton,narrow?62.f:74.f),fixed(viewMenu,36,14)});
-        lay(rowTwo,{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,110,6),fixed(position,96,10),space(),
+        seqWindowButton.setButtonText(narrow?"":"Sequencer");drumWindowButton.setButtonText(narrow?"":"Drums");
+        lay(rowTwo,{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,110,6),fixed(position,96,10),
+            fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),space(),
             fixed(audio,narrow?124.f:132.f),fixed(dspMeter,118,6),fixed(silence,narrow?36.f:106.f,6)});
         for(auto* c:std::initializer_list<juce::Component*>{&add,&remove,&output,&outputLabel,&matrixButton,&focusMode,&cablesButton})c->setVisible(modular);
         viewHint.setVisible(!modular);
@@ -393,12 +398,72 @@ public:
         player.note(60,false);player.releaseAll();
         require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
     }
+    // Requests 231–232: Optidrummer in the app, and the header shortcuts to its window and the sequencer's.
+    void optidrummerChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Optidrummer: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto snap=[&](Component& c,const String& name){
+            FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()),stream),"capture "+name.toStdString());
+        };
+        require(loadFactory(55),"open the Organic drift starter");drain();
+        auto* card=hardware.find("drums");
+        require(card&&card->drum&&handles.at("drums")&&handles.at("drums")->drum,"the card has a launcher and the node an exchange");
+        require(drumWindowButton.isEnabled()&&!seqWindowButton.isEnabled(),"only the Drums shortcut is enabled without a sequencer");
+        drumWindowButton.onClick();
+        require(card->drum->isEditorOpen(),"the Drums shortcut opens the editor");
+        auto* view=card->drum->openEditor();   // already open: returns the editor and keeps it visible
+        require(view!=nullptr,"editor instance");
+        int sampled=0;
+        if(auto bank=drumSample("HDrumL_Hit_v2_rr1_Sum.wav"))sampled=int(bank->frames());
+        snap(*view,"optidrummer-editor.png");
+        view->setSize(1180,760);snap(*view,"optidrummer-editor-minimum.png");view->setSize(1280,860);
+        snap(*card,"optidrummer-card.png");
+        // Step edits reach the patch, undo restores it, and the text survives a save.
+        const auto before=*document.graph.nodes.front().drum;
+        const bool wasOn=before.parts[0].lanes[0].steps[1].on();
+        view->toggleStep(0,1);
+        const auto& after=*document.graph.nodes.front().drum;
+        require(after.parts[0].lanes[0].steps[1].on()!=wasOn&&presetDirty,"a step click edits the saved pattern");
+        const auto recalled=readRack(rackJSON(document));
+        require(recalled.graph.nodes.front().drum&&*recalled.graph.nodes.front().drum==after,"patterns survive save and load");
+        view->undo();
+        require(*document.graph.nodes.front().drum==before,"undo restores the pattern");
+        // The patch plays offline with the transport, in stereo.
+        {
+            Runtime offline(document.graph);offline.clock.tempo(document.tempo);offline.clock.play(true);
+            std::vector<float> l(48000*2),r(l.size());
+            for(size_t p=0;p<l.size();p+=480)offline.render(l.data()+p,r.data()+p,480,Note{});
+            double e=0;for(size_t i=0;i<l.size();++i){require(std::isfinite(l[i])&&std::isfinite(r[i]),"finite audio");e+=double(l[i])*l[i]+double(r[i])*r[i];}
+            require(e>1.0,"the starter is audible");
+        }
+        // A kit change rebuilds the node with that kit's patterns and keeps the window open.
+        require(changeDrumKit("drums",5),"change to Teentaal");
+        card=hardware.find("drums");
+        int kit=-1;for(const auto& p:document.graph.nodes.front().parameters)if(p.first=="kit")kit=int(p.second);
+        require(kit==5&&*document.graph.nodes.front().drum==*drumFactoryArrangement(5),"the kit change loads the kit's patterns");
+        require(card&&card->drum&&card->drum->isEditorOpen(),"the editor stays open across the kit change");
+        if(auto* v=card->drum->openEditor())snap(*v,"optidrummer-editor-teentaal.png");
+        card->drum->openEditor(false);   // close before the next fixture
+        // With a sequencer patch, the Sequencer shortcut opens its window instead.
+        require(loadFactory(13),"open a performance starter");drain();
+        require(seqWindowButton.isEnabled()&&!drumWindowButton.isEnabled(),"only the Sequencer shortcut is enabled");
+        seqWindowButton.onClick();
+        auto* seq=hardware.find("sequence");
+        require(seq&&seq->sequencerWindowOpen(),"the Sequencer shortcut opens the sequencer window");
+        if(seq&&seq->performance)seq->performance->openEditor(false);
+        require(directory.getChildFile("optidrummer-check.txt").replaceWithText(
+            "PASS: Organic drift starter with launcher and exchange; Drums shortcut opens the editor; captures at 1280 x 860 and 1180 x 760 and of the card; "
+            "a step click edits the saved pattern, survives save and load, and undo restores it; the starter plays offline in stereo; "
+            "a kit change loads Teentaal and its patterns with the window kept open; the Sequencer shortcut opens a performance sequencer. "
+            "Bundled sample check: "+String(sampled>0?"factory samples found":"factory samples NOT found")+" in "+String(drumSampleFolder())+".\n"),"receipt");
+    }
     // Request 210: the header at the minimum and normal window sizes (docs/ui/HEADER_REDESIGN.md).
     void headerChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
         const std::vector<std::pair<Component*,const char*>> header{{&prevPreset,"previous"},{&nextPreset,"next"},{&favouriteButton,"favourite"},{&presetDisplay,"preset"},
             {&browseButton,"browse"},{&savePreset,"save"},{&variationButton,"randomise"},{&panelViewButton,"panel"},{&modularViewButton,"modular"},{&flowButton,"flow"},
-            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&audio,"audio"},
+            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&seqWindowButton,"sequencer window"},{&drumWindowButton,"drum window"},{&audio,"audio"},
             {&dspMeter,"dsp"},{&silence,"silence"},{&add,"add"},{&remove,"remove"},{&cablesButton,"cables"},{&outputLabel,"output label"},{&output,"output"},
             {&matrixButton,"matrix"},{&focusMode,"focus"},{&zoomOut,"zoom out"},{&zoomLabel,"zoom"},{&zoomIn,"zoom in"},{&zoomFit,"fit"},{&viewHint,"hint"}};
         auto verify=[&](const std::string& where){
@@ -1153,6 +1218,7 @@ public:
             patchMatrixChecks(directory);
             rollClarityChecks(directory);
             headerChecks(directory);
+            optidrummerChecks(directory);
             grainSamplerChecks(directory);
         }
         TextEditor typingField;
@@ -2667,6 +2733,7 @@ private:
         setView(policy=="panel"||policy=="modular"?policy.toStdString():document.view,false);
     }
     TextButton seqRollButton{"Roll seq"};
+    TextButton seqWindowButton{"Sequencer"},drumWindowButton{"Drums"};   // request 232
     void showSequenceRoll(){
         PopupMenu menu;
         std::vector<std::string> ids;
@@ -3353,6 +3420,47 @@ private:
                 if(editor.instance==id&&editor.performance)editor.performance->setData(data);
             };
         }
+        if(panel.drum){const auto id=panel.instance;auto* view=panel.drum.get();   // request 231: Optidrummer
+            for(const auto& n:document.graph.nodes)if(n.id==id){
+                int kit=0;for(const auto& p:n.parameters)if(p.first=="kit")kit=int(std::lround(p.second));
+                view->setData(n.drum?*n.drum:*drumFactoryArrangement(kit));
+            }
+            view->getTempo=[this]{return double(document.tempo);};view->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;
+            view->dataChanged=[this,id](const drum::Arrangement& data){cancelLoading();drum::validate(data);auto saved=std::make_shared<const drum::Arrangement>(data);
+                for(auto& n:document.graph.nodes)if(n.id==id)n.drum=saved;
+                if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+                if(auto handle=handles[id])if(handle->drum)handle->drum->publish(data);
+                if(auto* p=hardware.find(id))if(p->drum)p->drum->setData(data);
+                if(editor.instance==id&&editor.drum)editor.drum->setData(data);
+            };
+            // A kit brings its own sounds and patterns: rebuild the node off the audio thread.
+            view->kitChanged=[this,id](int kit){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),id,kit]{if(safe)safe->changeDrumKit(id,kit);});};
+        }
+    }
+    bool changeDrumKit(const std::string& id,int kit){
+        auto next=document;
+        for(auto& n:next.graph.nodes)if(n.id==id&&n.type=="drum.machine"){
+            // Lane offsets belong to the old kit's lanes; what plays, fill, level and run carry over.
+            n.parameters.erase(std::remove_if(n.parameters.begin(),n.parameters.end(),[](const auto& p){return p.first=="kit"||p.first.rfind("lane",0)==0;}),n.parameters.end());
+            n.parameters.push_back({"kit",float(kit)});
+            n.drum=drumFactoryArrangement(kit);
+        }
+        return commit(std::move(next),id);
+    }
+    // Request 232: the first sequencer or Optidrummer in the patch opens its window.
+    void openFirstWindow(bool drums){
+        for(const auto& n:document.graph.nodes)
+            if(auto* card=hardware.find(n.id)){
+                if(drums&&card->drum){card->drum->openEditor();return;}
+                if(!drums&&card->isStepSequencer()){card->openSequencerWindow();return;}
+            }
+    }
+    void updateWindowShortcuts(){
+        bool steps=false,drums=false;
+        for(const auto& card:hardware.modules){steps|=card->isStepSequencer();drums|=bool(card->drum);}
+        seqWindowButton.setEnabled(steps);drumWindowButton.setEnabled(drums);
+        seqWindowButton.setTooltip(steps?"Open the sequencer window (the first sequencer in this patch)":"No sequencer in this patch");
+        drumWindowButton.setTooltip(drums?"Open the Optidrummer window":"No Optidrummer in this patch: add one in the Modular view, or load an Optidrummer preset");
     }
     bool moduleCanRoll(const std::string& id) const {
         const auto node=std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const auto& n){return n.id==id;});
@@ -3408,7 +3516,7 @@ private:
         hardware.wireJacks(document.graph);
     }
     bool replaceModule(const std::string& id,const std::string& nextType) {
-        auto next=document;for(auto& n:next.graph.nodes)if(n.id==id){n.type=nextType;n.parameters.clear();if(nextType=="mod.lfo")n.parameters.emplace_back("rate",defaultLfoHz());if(nextType!="seq.performance")n.performance.reset();}return commit(std::move(next),id);
+        auto next=document;for(auto& n:next.graph.nodes)if(n.id==id){n.type=nextType;n.parameters.clear();if(nextType=="mod.lfo")n.parameters.emplace_back("rate",defaultLfoHz());if(nextType!="seq.performance")n.performance.reset();if(nextType!="drum.machine")n.drum.reset();}return commit(std::move(next),id);
     }
     void applySocketChoice(const std::string& node,const Port& port,bool isOutput,int result,const std::vector<Endpoint>& endpoints) {
         if(result==0)return;auto next=document;
@@ -3565,6 +3673,7 @@ private:
         selectNode(preferred);
         for(const auto& [id,model]:openEditors)
             if(auto* card=hardware.find(id);card && card->current==model)card->openSequencerWindow();
+        updateWindowShortcuts();
         repaint();
     }
     void selectNode(const std::string& id) {
@@ -3653,6 +3762,8 @@ private:
         for(auto& panel:hardware.modules)if(panel->sequence)panel->sequence->setTransportActive(active);
         for(auto& panel:hardware.modules)if(panel->performance)panel->performance->setActive(active);
         for(auto& panel:hardware.modules)if(panel->referenceSequence)panel->referenceSequence->setActive(active);
+        if(editor.drum)editor.drum->setActive(active);
+        for(auto& panel:hardware.modules)if(panel->drum)panel->drum->setActive(active);
         const double beat=std::max(0.0,player.beat.load());
         position.setText(String(int(beat/4)+1)+"."+String(int(std::fmod(beat,4.0))+1)+"."+String(int(std::fmod(beat,1.0)*4)+1),dontSendNotification);
         // Request 211: on only while the device delivers callbacks; stalled if they stop for half a second.
@@ -3713,6 +3824,7 @@ private:
         noteFocus|=editor.referenceSequence&&editor.referenceSequence->hasEditorFocus();
         for(const auto& card:hardware.modules)noteFocus|=card->referenceSequence&&card->referenceSequence->hasEditorFocus();
         for(const auto& card:hardware.modules)noteFocus|=card->performance&&card->performance->hasEditorFocus();
+        for(const auto& card:hardware.modules)noteFocus|=card->drum&&card->drum->hasEditorFocus();
         const bool enabled=noteFocus && Process::isForegroundProcess() && !browser.isVisible()
             && optiui::canPlayTypingKeys(optiui::capsLockOn(), ModifierKeys::getCurrentModifiersRealtime(), focus);
         std::array<bool,18> down{};for(size_t i=0;i<down.size();++i)down[i]=KeyPress::isKeyCurrentlyDown(TypingKeyboard::keys[i]);

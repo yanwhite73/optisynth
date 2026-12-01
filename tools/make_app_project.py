@@ -10,6 +10,8 @@ app = ET.Element('JUCERPROJECT', id='OptiApp2', name='Optisynth', projectType='g
 group = ET.SubElement(app, 'MAINGROUP', id='optiappsrc', name='Optisynth')
 files = ['app/Main.cpp', 'src/modular/graph.cpp', 'src/modular/runtime.cpp',
          'src/modular/timing.cpp', 'src/modular/sequencer.cpp', 'src/modular/pattern.cpp', 'src/modular/performance.cpp', 'src/modular/reference_sequencers.cpp', 'src/modular/analog.cpp', 'src/modular/granular_tape.cpp', 'src/modular/physical_resonator.cpp', 'src/modular/texture_clouds.cpp', 'src/modular/grain_sampler.cpp', 'src/modular/macro_oscillator.cpp', 'src/modular/modal_synth.cpp',
+         'src/modular/drum_machine_module.cpp', 'src/drum/drum_voice.cpp', 'src/drum/drum_pattern.cpp', 'src/drum/drum_fx.cpp',
+         'src/drum/drum_machine.cpp', 'src/drum/drum_files.cpp', 'src/drum/drum_kits.cpp', 'src/drum/drum_arrangement.cpp',
          'src/core/spectrum.cpp', 'src/core/table_bank.cpp', 'src/core/patch.cpp', 'src/core/engine.cpp', 'src/core/arp.cpp', 'src/modular/spectral.cpp', 'src/modular/modules.cpp', 'src/modular/sample.cpp', 'src/core/envelope.cpp', 'src/core/effects.cpp',
          'third_party/mutable/plaits/dsp/physical_modelling/modal_voice.cc',
          'third_party/mutable/plaits/dsp/physical_modelling/resonator.cc',
@@ -25,7 +27,9 @@ for m in list(modules):
     if m.attrib['id']=='juce_audio_plugin_client': modules.remove(m)
 app.append(modules)
 exporters=ET.SubElement(app,'EXPORTFORMATS')
-exporter=ET.SubElement(exporters,'XCODE_MAC', targetFolder='Builds/MacOSX', extraFrameworks='ApplicationServices')
+# Request 231: Optidrummer's CC0 factory samples, staged by tools/drum_samples/stage_bundle.sh.
+exporter=ET.SubElement(exporters,'XCODE_MAC', targetFolder='Builds/MacOSX', extraFrameworks='ApplicationServices',
+                       customXcodeResourceFolders='../build/optidrummer-bundle/Optidrummer')
 configs=ET.SubElement(exporter,'CONFIGURATIONS')
 ET.SubElement(configs,'CONFIGURATION',name='Release',isDebug='0',optimisation='3',targetName='Optisynth')
 paths=ET.SubElement(exporter,'MODULEPATHS')

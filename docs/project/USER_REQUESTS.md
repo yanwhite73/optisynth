@@ -2178,3 +2178,24 @@ Work for this request:
 - **Renders:** all six kits and their voice tours are now in `build/auditions/optidrummer/`. The duplicate `drum-machine-p0` renders were removed.
 - **Checks:** 124 checks pass, also under ASan and UBSan, and the macro audit (84 renders) has no failures.
 - **Next:** Yan listens; then P1, the node and editor.
+
+## 231 — No fine tuning yet: build it
+
+```text
+its fine Im not getting into fine tuning yet, just build
+```
+
+Sound and pattern tuning waits. Next is phase P1 of `docs/architecture/DRUM_MACHINE.md`: Optidrummer as an instrument in the app, a `drum.machine` rack node with its own editor, playing the factory kits with the transport, saved with the patch.
+
+## 232 — Header shortcuts for the sequencer and drum machine windows
+
+```text
+give header shortcuts for sequencer and drum machine window opens
+```
+
+Sent during the P1 build (request 231). The header gets two buttons: one opens the patch's sequencer window and one opens the Optidrummer window. Each acts on the first such module in the patch and is disabled, with a tooltip saying why, when the patch has none.
+
+**Outcome (231–232).** Built and checked on branch `optidrummer-p1`; not yet delivered (`docs/architecture/DRUM_MACHINE.md` §13).
+- **What's built:** Optidrummer is a rack module with its own editor window, six factory presets, CC0 samples inside the app, and Sequencer and Drums shortcuts in the header.
+- **Checks:** the modular suite (734 checks), make test, the drum and sanitizer suites, and the full native suite on the candidate app all pass.
+- **Blocker:** delivery waits on uncommitted request 220 work in the main checkout's `RackEditor.h`, `PatchIO.h` and project files. Its owner is unknown, so Yan decides.

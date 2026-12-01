@@ -1,6 +1,6 @@
 # Optidrummer: concept and prototype design (requests 224, 227–230)
 
-Status: phase P0 built (request 229), then extended with evolving patterns, shifting sounds, textures and two new kits (request 230); see sections 11 and 12. The rack node and editor (P1) are next. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
+Status: P0 built (request 229) and extended (request 230). P1 is built on branch `optidrummer-p1` (request 231): the `drum.machine` rack node with its own editor and the header shortcuts (request 232). See sections 11–13. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
 
 The instrument is called **Optidrummer** (request 230). The file names keep "drum machine".
 
@@ -325,3 +325,58 @@ These combine with lane lengths and step sizes. The new kits use lengths of 5, 7
 - pan spread moving hits across the stereo field.
 
 The macro audit now covers six kits: 84 renders, no failures (`build/reviews/optidrummer/macro-audit.csv`).
+
+## 13. P1 in the app (requests 231–232)
+
+Yan: "its fine Im not getting into fine tuning yet, just build". During the build, Yan asked for "header shortcuts for sequencer and drum machine window opens".
+
+**The node.** `drum.machine` ("Optidrummer", Engines family) is one rack module.
+- **Ports:** a stereo output and a notes input. Every octave from C plays the 12 lanes, so the keyboard, the typing keys or a patched sequencer can play lanes.
+- **Transport:** it follows the shared clock. It loops the song, or one part without resetting its lanes. When stopped, only the tails ring.
+- **Runs once:** it is global-only, so it never runs per voice.
+- **Parameters** (101) can be moved, saved and rolled like any other:
+  - globals: kit, what plays (the song or part A–L), fill, level, and run with transport;
+  - per lane: mute, level and offsets on the six macros.
+
+  Rolls vary only the continuous lane macros (decay, tone, snap, blend, drive). The kit and part choices never roll.
+- **Patterns** are saved with the patch as plain text (`drum` on the node, `src/drum/drum_arrangement.*`). A patch without them uses the kit's own.
+- **Edits on the audio thread:** step edits publish whole snapshots through a lock-free exchange, like the Performance sequencer's, so the sound keeps playing. Playheads, lane hit counters and editor pads come back through atomics.
+- **Kit changes** rebuild the node off the audio thread with that kit's patterns. The lane offsets reset; what plays, fill, level and run carry over.
+- **Samples:** the CC0 factory samples ship inside the app at `Contents/Resources/Optidrummer`. They are staged at build time by `tools/drum_samples/stage_bundle.sh` (which fetches them when missing) and loaded once from there. The loader uses POSIX calls, because the app's macOS target lacks `std::filesystem`.
+
+**The editor** (`app/OptidrummerEditor.h`), 1280 × 860, minimum 1180 × 760:
+- **Header:** kit, what plays, Play, Hold Fill, tempo, level, Undo and Redo (Cmd-Z, Shift-Cmd-Z, 64 levels).
+- **Part tabs** (editing is separate from what plays; the playing part is underlined), Copy to new part, and Delete part.
+- **Twelve lanes:**
+  - Each lane shows its role colour, a hit light, its name (click to hear it), length, rate, its live or rotating state, and M to mute.
+  - Each lane's steps run at its own length. Velocity shows as bar height, probability as opacity, plus marks for articulation, ratchets and fill-only steps, and the playhead.
+  - Click toggles a step; Shift-click sets velocity, right-click articulation, and Alt-click probability.
+- **Lane inspector:**
+  - length and rate (1/32 to 1/2, with triplets);
+  - Write Euclid (hits and rotation), Role pattern (the role's idiom) and Clear lane;
+  - live Euclid (from, to, and over how many cycles), rotation every N loops, and the density swell;
+  - the six macro offsets and the lane level.
+- **Song strip:** each entry is a part and its cycles, with Add, Remove, Part, −, + and Fill.
+
+The rack card is a launcher like the Performance sequencer's. It shows the kit, what plays and the twelve lanes with their lights, and has an Open Optidrummer button. In the Panel view the automatic layout gives Open Optidrummer, Plays, Fill and Level.
+
+**Header shortcuts (request 232).** Row two of the header gains Sequencer (step icon) and Drums (drum icon), after the position display. Each opens the window of the first such module in the patch: a pattern, performance or reference sequencer, or an Optidrummer. A button is disabled when the patch has none, and its tooltip says so. At the 1120 px minimum the buttons show their icons only. The header layout checks cover both.
+
+**Factory presets.** Optidrummer / Organic drift, Psychedelic 126, Hypnotic 124, Dub 120, Organic 7-8 and Teentaal (starters 55–60, Percussion, Modular view). "Keep current sequence" no longer adds the old sequencer to an Optidrummer patch, which carries its own.
+
+**Checks.**
+- **Command line:**
+  - The modular suite has 734 checks (up from 695), and make test, the 124 drum checks and the sanitizer runs all pass.
+  - The new modular checks cover: the module's ports and parameter layout; every kit playing in stereo with the transport; playheads and hit counters; silence when stopped while a key still plays lane 1; saved and live patterns; muting; refused out-of-range values; the text round trip for every kit; refused damaged text; and rendering without allocation.
+- **Native suite** (candidate app, no audio device): every receipt passes. The Optidrummer receipt covers:
+  - the starter with its launcher and exchange, and the Drums shortcut opening the editor;
+  - captures at the normal and minimum sizes and of the card;
+  - a step click editing the saved pattern, surviving save and load, and undone by Undo;
+  - the starter playing offline in stereo;
+  - a kit change to Teentaal with the window kept open;
+  - the Sequencer shortcut opening a performance sequencer;
+  - the bundled samples found.
+
+  Captures and receipts: `branches/optidrummer-p1/build/reviews/optidrummer-p1/`.
+
+**Not yet.** Parameter locks and conditions in the editor (the engine has them), Morph, the groove map, the effects graph, multi-step undo across kit changes, saving kits or lanes on their own, and the Drum voice, Groove generator and Rumble as separate modules (P2–P3).

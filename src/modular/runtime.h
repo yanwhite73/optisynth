@@ -13,6 +13,7 @@ namespace optisynth {
 class ArpCapture;
 class PerformanceExchange;
 struct ReferenceSequenceState;
+namespace drum { class Exchange; }
 class VoiceMixer;
 constexpr int quantum = 24, maxParameters = 768, maximumVoices = 16;
 struct Parameter {
@@ -50,6 +51,7 @@ struct Controls {
     std::shared_ptr<ArpCapture> arp;
     std::shared_ptr<PerformanceExchange> performance;
     std::shared_ptr<ReferenceSequenceState> referenceSequence;
+    std::shared_ptr<drum::Exchange> drum; // Optidrummer patterns, playheads and pads (request 231)
 };
 struct RouteControls { std::array<std::atomic<float>,kMaximumModulations> amounts{}; };
 // bend is in semitones and wheel in 0..1; both are shared performance controls.

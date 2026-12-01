@@ -2101,3 +2101,9 @@ Ten merged local branches had also accumulated.
 - A 9 dB cut to the organic kick came through as 2.4 dB because the bus compressor absorbed it. The fix was a shorter exciter, not more cut.
 
 **Prevention.** Before handing over drum renders, measure each lane's K-weighted loudness from stems and compare block sizes. Both are now part of `make test-drum` and the `build/reviews/drum-machine-p0/` receipts.
+
+## 1 December 2026 — Optidrummer in the app: three integration findings (requests 231–232)
+
+- **"Keep current sequence" adds the old sequencer to Optidrummer patches.** The rule added the previous sequencer to any loaded patch without a `seq.*` module. It wired that sequencer into Optidrummer's notes input, which plays lanes. The native check of the header shortcuts caught it, because the Sequencer button lit for a drum-only preset. Now a patch with `drum.machine` counts as carrying its own sequence.
+- **The app target has no `std::filesystem`.** The offline tools and tests built, but the app build failed (`weakly_canonical` is unavailable before macOS 10.15). Module code compiled into the app uses POSIX calls for paths and folders.
+- **A build step downloaded files outside the workload launcher.** The first bundle staging in a new worktree fetched the 122 samples, because `build/` is not shared between worktrees. Downloads should go through `agent-workload --kind download`. Run `tools/drum_samples/fetch_vcsl.sh` through the launcher before building a fresh worktree.
