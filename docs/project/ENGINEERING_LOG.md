@@ -2088,4 +2088,4 @@ Ten merged local branches had also accumulated.
 
 **Correction.** The three worktrees were clean and were removed with their merged branches; `power-220` stays as a branch, locally and on origin. `build/drums-checkout-135` (26 November) has 12 files of uncommitted changes and was left for Yan's decision.
 
-**Prevention.** `AGENTS.md` now puts worktrees at `build/worktrees/<task>` inside the project. A worktree is removed, and its branch deleted, as soon as the branch is merged or abandoned. A handoff checks `git worktree list`.
+**Prevention.** `AGENTS.md` now puts branch versions at `branches/<branch-name>` inside the project folder (request 226). A worktree is removed, and its branch deleted, as soon as the branch is merged or abandoned. A handoff checks `git worktree list`.

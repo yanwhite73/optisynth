@@ -2110,3 +2110,11 @@ either you or codex, or both, have been very poor in file organisational hygiene
 
 The locations are recorded in `docs/project/REFERENCE_MATERIAL.md`. The clone folders were Git worktrees placed beside the checkout under the rule in `AGENTS.md` (27 November): `optisynth-dld` and `optisynth-memory` (Codex, 29 November, merged but never removed) and `optisynth-power` (Claude, 1 December, request 221 awaiting delivery). All three were clean; they were removed, with ten merged local branches. `power-220` remains as a branch, locally and on origin. The rule now puts worktrees at `build/worktrees/<task>`. One older worktree, `build/drums-checkout-135` (detached at 6b71b1c), holds 12 files of uncommitted changes from 26 November and was left for Yan's decision.
 
+## 226 — One Optisynth folder, with branch versions inside it
+
+```text
+so have a main optisynth folder and put branch versions inside that, its so simple
+```
+
+Branch versions (Git worktrees) now live in `optisynth/branches/<branch-name>`, ignored by Git, instead of `build/worktrees/` from request 225. The old `drums-checkout-135` worktree was moved there with `git worktree move`, with its uncommitted changes intact.
+
