@@ -219,3 +219,7 @@ The [organic percussion study](modules/ORGANIC_PERCUSSION.md) covers bubble synt
 
 [SAMPLE_GRANULAR_ENGINE.md](modules/SAMPLE_GRANULAR_ENGINE.md) covers what the sample player, Cumulus and Mala can and cannot do. It also covers Granulator III and Morphagene as references, time and pitch libraries (Signalsmith Stretch, MIT; Bungee, MPL-2.0), interpolation, and SFZ with sfizz (BSD-2-Clause, archived). It proposes a sampler, slices and grains source and lists open questions for Yan. The Pigments sample-engine chapter is still to read.
 
+## Filters and the harsh top end (request 217)
+
+[FILTERS_AND_CHARACTER.md](modules/FILTERS_AND_CHARACTER.md) contains the measurements and the filter sources. Both the analog VCO and the Plaits VA saw alias at −40 dB (C3) to −26 dB (G7) against a −50 dB method floor; the filter's oversampling makes no difference because the aliasing arrives with the oscillator. The sources are the literature (Zavalishin's TPT book, ADAA), adoptable code (Faust `moog_vcf` under an MIT-style licence, MoogLadders, Airwindows) and study-only GPL collections (Surge XT, Vital, OB-Xf). Proposed order: oscillator anti-aliasing, ADAA saturators, a modelled filter family, an optional analog output character, and listening comparisons.
+

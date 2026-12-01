@@ -2034,3 +2034,9 @@ The Voice mixer's input is mono, and the mixer sums each voice to mono before sp
 
 Delivered as 0.0.65 from the main checkout (executable SHA-256 `8083381f6a38…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/grain-0.0.65/`.
 
+## 1 December 2026 — Filters and the harsh top end: research and first measurements (request 217)
+
+The measurement probe is `build/studies/character-217/probe.cpp`. The first version reported aliasing for two different oscillators identical to 0.1 dB, at implausible levels. Its fixed ±4-bin harmonic windows missed high harmonics when the fundamental was a fraction of a hertz off. The probe now follows each harmonic from its measured peak and includes an ideal additive saw to show its floor (−50 dB). With that, the aliasing is real: −40 dB at C3 to −26 dB at G7 for both two-point polyBLEP saws. The filter's oversampling makes no difference because the aliasing comes from the oscillator. The pulse waveforms need an odd-harmonic version of the method; those figures are not reported.
+
+The research and the proposed order of work are in `docs/research/modules/FILTERS_AND_CHARACTER.md`. Nothing is implemented yet. Yan is asked which patches sound harshest, so the next measurements target them.
+
