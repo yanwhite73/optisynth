@@ -1,6 +1,6 @@
 # Optidrummer: concept and prototype design (requests 224, 227–230)
 
-Status: P0 built (request 229) and extended (request 230). P1 is built on branch `optidrummer-p1` (request 231): the `drum.machine` rack node with its own editor and the header shortcuts (request 232). See sections 11–13. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
+Status: P0 built (request 229) and extended (request 230). P1 shipped in 0.0.67 (requests 231–233): the `drum.machine` rack node with its own editor and the header shortcuts (request 232). See sections 11–13. Research and sources: [DRUM_MACHINE_RESEARCH.md](../research/instruments/DRUM_MACHINE_RESEARCH.md). Interface mockup: [docs/ui/drum_machine/mockup.html](../ui/drum_machine/mockup.html).
 
 The instrument is called **Optidrummer** (request 230). The file names keep "drum machine".
 
@@ -377,6 +377,6 @@ The rack card is a launcher like the Performance sequencer's. It shows the kit, 
   - the Sequencer shortcut opening a performance sequencer;
   - the bundled samples found.
 
-  Captures and receipts: `branches/optidrummer-p1/build/reviews/optidrummer-p1/`.
+  Captures and receipts: `build/reviews/optidrummer-p1/` (branch build) and `build/reviews/0.0.67/` (the delivered build).
 
 **Not yet.** Parameter locks and conditions in the editor (the engine has them), Morph, the groove map, the effects graph, multi-step undo across kit changes, saving kits or lanes on their own, and the Drum voice, Groove generator and Rumble as separate modules (P2–P3).

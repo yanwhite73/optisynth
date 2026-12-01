@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<JUCERPROJECT id="OptiApp2" name="Optisynth" projectType="guiapp" version="0.0.66" companyName="Yan White" bundleIdentifier="com.yanwhite.optisynth.app" useAppConfig="0" addUsingNamespaceToJuceHeader="0" cppLanguageStandard="17" jucerFormatVersion="1" defines="TEST=1" headerPath="/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/mutable">
+<JUCERPROJECT id="OptiApp2" name="Optisynth" projectType="guiapp" version="0.0.67" companyName="Yan White" bundleIdentifier="com.yanwhite.optisynth.app" useAppConfig="0" addUsingNamespaceToJuceHeader="0" cppLanguageStandard="17" jucerFormatVersion="1" defines="TEST=1" headerPath="/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/mutable">
   <MAINGROUP id="optiappsrc" name="Optisynth">
     <FILE id="optifile0" name="Main.cpp" compile="1" resource="0" file="../app/Main.cpp" />
     <FILE id="optifile1" name="graph.cpp" compile="1" resource="0" file="../src/modular/graph.cpp" />
@@ -16,85 +16,93 @@
     <FILE id="optifile12" name="grain_sampler.cpp" compile="1" resource="0" file="../src/modular/grain_sampler.cpp" />
     <FILE id="optifile13" name="macro_oscillator.cpp" compile="1" resource="0" file="../src/modular/macro_oscillator.cpp" />
     <FILE id="optifile14" name="modal_synth.cpp" compile="1" resource="0" file="../src/modular/modal_synth.cpp" />
-    <FILE id="optifile15" name="spectrum.cpp" compile="1" resource="0" file="../src/core/spectrum.cpp" />
-    <FILE id="optifile16" name="table_bank.cpp" compile="1" resource="0" file="../src/core/table_bank.cpp" />
-    <FILE id="optifile17" name="patch.cpp" compile="1" resource="0" file="../src/core/patch.cpp" />
-    <FILE id="optifile18" name="engine.cpp" compile="1" resource="0" file="../src/core/engine.cpp" />
-    <FILE id="optifile19" name="arp.cpp" compile="1" resource="0" file="../src/core/arp.cpp" />
-    <FILE id="optifile20" name="spectral.cpp" compile="1" resource="0" file="../src/modular/spectral.cpp" />
-    <FILE id="optifile21" name="modules.cpp" compile="1" resource="0" file="../src/modular/modules.cpp" />
-    <FILE id="optifile22" name="sample.cpp" compile="1" resource="0" file="../src/modular/sample.cpp" />
-    <FILE id="optifile23" name="envelope.cpp" compile="1" resource="0" file="../src/core/envelope.cpp" />
-    <FILE id="optifile24" name="effects.cpp" compile="1" resource="0" file="../src/core/effects.cpp" />
-    <FILE id="optifile25" name="modal_voice.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/modal_voice.cc" />
-    <FILE id="optifile26" name="resonator.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/resonator.cc" />
-    <FILE id="optifile27" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/plaits/resources.cc" />
-    <FILE id="optifile28" name="chord_bank.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/chords/chord_bank.cc" />
-    <FILE id="optifile29" name="additive_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/additive_engine.cc" />
-    <FILE id="optifile30" name="bass_drum_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/bass_drum_engine.cc" />
-    <FILE id="optifile31" name="chord_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/chord_engine.cc" />
-    <FILE id="optifile32" name="fm_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/fm_engine.cc" />
-    <FILE id="optifile33" name="grain_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/grain_engine.cc" />
-    <FILE id="optifile34" name="hi_hat_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/hi_hat_engine.cc" />
-    <FILE id="optifile35" name="modal_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/modal_engine.cc" />
-    <FILE id="optifile36" name="noise_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/noise_engine.cc" />
-    <FILE id="optifile37" name="particle_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/particle_engine.cc" />
-    <FILE id="optifile38" name="snare_drum_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/snare_drum_engine.cc" />
-    <FILE id="optifile39" name="speech_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/speech_engine.cc" />
-    <FILE id="optifile40" name="string_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/string_engine.cc" />
-    <FILE id="optifile41" name="swarm_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/swarm_engine.cc" />
-    <FILE id="optifile42" name="virtual_analog_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/virtual_analog_engine.cc" />
-    <FILE id="optifile43" name="waveshaping_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/waveshaping_engine.cc" />
-    <FILE id="optifile44" name="wavetable_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/wavetable_engine.cc" />
-    <FILE id="optifile45" name="chiptune_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/chiptune_engine.cc" />
-    <FILE id="optifile46" name="phase_distortion_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/phase_distortion_engine.cc" />
-    <FILE id="optifile47" name="six_op_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/six_op_engine.cc" />
-    <FILE id="optifile48" name="string_machine_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/string_machine_engine.cc" />
-    <FILE id="optifile49" name="virtual_analog_vcf_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/virtual_analog_vcf_engine.cc" />
-    <FILE id="optifile50" name="wave_terrain_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/wave_terrain_engine.cc" />
-    <FILE id="optifile51" name="algorithms.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/fm/algorithms.cc" />
-    <FILE id="optifile52" name="dx_units.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/fm/dx_units.cc" />
-    <FILE id="optifile53" name="string.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/string.cc" />
-    <FILE id="optifile54" name="string_voice.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/string_voice.cc" />
-    <FILE id="optifile55" name="lpc_speech_synth.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth.cc" />
-    <FILE id="optifile56" name="lpc_speech_synth_controller.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth_controller.cc" />
-    <FILE id="optifile57" name="lpc_speech_synth_phonemes.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth_phonemes.cc" />
-    <FILE id="optifile58" name="lpc_speech_synth_words.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth_words.cc" />
-    <FILE id="optifile59" name="naive_speech_synth.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/naive_speech_synth.cc" />
-    <FILE id="optifile60" name="sam_speech_synth.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/sam_speech_synth.cc" />
-    <FILE id="optifile61" name="voice.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/voice.cc" />
-    <FILE id="optifile62" name="units.cc" compile="1" resource="0" file="../third_party/mutable/stmlib/dsp/units.cc" />
-    <FILE id="optifile63" name="random.cc" compile="1" resource="0" file="../third_party/mutable/stmlib/utils/random.cc" />
-    <FILE id="optifile64" name="granular_processor.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/granular_processor.cc" />
-    <FILE id="optifile65" name="correlator.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/correlator.cc" />
-    <FILE id="optifile66" name="mu_law.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/mu_law.cc" />
-    <FILE id="optifile67" name="frame_transformation.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/pvoc/frame_transformation.cc" />
-    <FILE id="optifile68" name="phase_vocoder.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/pvoc/phase_vocoder.cc" />
-    <FILE id="optifile69" name="stft.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/pvoc/stft.cc" />
-    <FILE id="optifile70" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/clouds/resources.cc" />
-    <FILE id="optifile71" name="atan.cc" compile="1" resource="0" file="../third_party/mutable/stmlib/dsp/atan.cc" />
-    <FILE id="optifile72" name="part.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/part.cc" />
-    <FILE id="optifile73" name="string_synth_part.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/string_synth_part.cc" />
-    <FILE id="optifile74" name="resonator.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/resonator.cc" />
-    <FILE id="optifile75" name="string.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/string.cc" />
-    <FILE id="optifile76" name="fm_voice.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/fm_voice.cc" />
-    <FILE id="optifile77" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/rings/resources.cc" />
-    <FILE id="optifile78" name="processor.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/processor.cc" />
-    <FILE id="optifile79" name="delay_controller.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/delay_controller.cc" />
-    <FILE id="optifile80" name="delay_clock.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/delay_clock.cc" />
-    <FILE id="optifile81" name="mu_law.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/mu_law.cc" />
-    <FILE id="optifile82" name="synth.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/synth.cc" />
-    <FILE id="optifile83" name="trigger_generator.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/trigger_generator.cc" />
-    <FILE id="optifile84" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/beads/resources.cc" />
-    <FILE id="optifile85" name="part.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/part.cc" />
-    <FILE id="optifile86" name="voice.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/voice.cc" />
-    <FILE id="optifile87" name="exciter.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/exciter.cc" />
-    <FILE id="optifile88" name="resonator.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/resonator.cc" />
-    <FILE id="optifile89" name="string.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/string.cc" />
-    <FILE id="optifile90" name="tube.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/tube.cc" />
-    <FILE id="optifile91" name="multistage_envelope.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/multistage_envelope.cc" />
-    <FILE id="optifile92" name="ominous_voice.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/ominous_voice.cc" />
-    <FILE id="optifile93" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/elements/resources.cc" />
+    <FILE id="optifile15" name="drum_machine_module.cpp" compile="1" resource="0" file="../src/modular/drum_machine_module.cpp" />
+    <FILE id="optifile16" name="drum_voice.cpp" compile="1" resource="0" file="../src/drum/drum_voice.cpp" />
+    <FILE id="optifile17" name="drum_pattern.cpp" compile="1" resource="0" file="../src/drum/drum_pattern.cpp" />
+    <FILE id="optifile18" name="drum_fx.cpp" compile="1" resource="0" file="../src/drum/drum_fx.cpp" />
+    <FILE id="optifile19" name="drum_machine.cpp" compile="1" resource="0" file="../src/drum/drum_machine.cpp" />
+    <FILE id="optifile20" name="drum_files.cpp" compile="1" resource="0" file="../src/drum/drum_files.cpp" />
+    <FILE id="optifile21" name="drum_kits.cpp" compile="1" resource="0" file="../src/drum/drum_kits.cpp" />
+    <FILE id="optifile22" name="drum_arrangement.cpp" compile="1" resource="0" file="../src/drum/drum_arrangement.cpp" />
+    <FILE id="optifile23" name="spectrum.cpp" compile="1" resource="0" file="../src/core/spectrum.cpp" />
+    <FILE id="optifile24" name="table_bank.cpp" compile="1" resource="0" file="../src/core/table_bank.cpp" />
+    <FILE id="optifile25" name="patch.cpp" compile="1" resource="0" file="../src/core/patch.cpp" />
+    <FILE id="optifile26" name="engine.cpp" compile="1" resource="0" file="../src/core/engine.cpp" />
+    <FILE id="optifile27" name="arp.cpp" compile="1" resource="0" file="../src/core/arp.cpp" />
+    <FILE id="optifile28" name="spectral.cpp" compile="1" resource="0" file="../src/modular/spectral.cpp" />
+    <FILE id="optifile29" name="modules.cpp" compile="1" resource="0" file="../src/modular/modules.cpp" />
+    <FILE id="optifile30" name="sample.cpp" compile="1" resource="0" file="../src/modular/sample.cpp" />
+    <FILE id="optifile31" name="envelope.cpp" compile="1" resource="0" file="../src/core/envelope.cpp" />
+    <FILE id="optifile32" name="effects.cpp" compile="1" resource="0" file="../src/core/effects.cpp" />
+    <FILE id="optifile33" name="modal_voice.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/modal_voice.cc" />
+    <FILE id="optifile34" name="resonator.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/resonator.cc" />
+    <FILE id="optifile35" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/plaits/resources.cc" />
+    <FILE id="optifile36" name="chord_bank.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/chords/chord_bank.cc" />
+    <FILE id="optifile37" name="additive_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/additive_engine.cc" />
+    <FILE id="optifile38" name="bass_drum_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/bass_drum_engine.cc" />
+    <FILE id="optifile39" name="chord_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/chord_engine.cc" />
+    <FILE id="optifile40" name="fm_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/fm_engine.cc" />
+    <FILE id="optifile41" name="grain_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/grain_engine.cc" />
+    <FILE id="optifile42" name="hi_hat_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/hi_hat_engine.cc" />
+    <FILE id="optifile43" name="modal_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/modal_engine.cc" />
+    <FILE id="optifile44" name="noise_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/noise_engine.cc" />
+    <FILE id="optifile45" name="particle_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/particle_engine.cc" />
+    <FILE id="optifile46" name="snare_drum_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/snare_drum_engine.cc" />
+    <FILE id="optifile47" name="speech_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/speech_engine.cc" />
+    <FILE id="optifile48" name="string_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/string_engine.cc" />
+    <FILE id="optifile49" name="swarm_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/swarm_engine.cc" />
+    <FILE id="optifile50" name="virtual_analog_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/virtual_analog_engine.cc" />
+    <FILE id="optifile51" name="waveshaping_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/waveshaping_engine.cc" />
+    <FILE id="optifile52" name="wavetable_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine/wavetable_engine.cc" />
+    <FILE id="optifile53" name="chiptune_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/chiptune_engine.cc" />
+    <FILE id="optifile54" name="phase_distortion_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/phase_distortion_engine.cc" />
+    <FILE id="optifile55" name="six_op_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/six_op_engine.cc" />
+    <FILE id="optifile56" name="string_machine_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/string_machine_engine.cc" />
+    <FILE id="optifile57" name="virtual_analog_vcf_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/virtual_analog_vcf_engine.cc" />
+    <FILE id="optifile58" name="wave_terrain_engine.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/engine2/wave_terrain_engine.cc" />
+    <FILE id="optifile59" name="algorithms.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/fm/algorithms.cc" />
+    <FILE id="optifile60" name="dx_units.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/fm/dx_units.cc" />
+    <FILE id="optifile61" name="string.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/string.cc" />
+    <FILE id="optifile62" name="string_voice.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/physical_modelling/string_voice.cc" />
+    <FILE id="optifile63" name="lpc_speech_synth.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth.cc" />
+    <FILE id="optifile64" name="lpc_speech_synth_controller.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth_controller.cc" />
+    <FILE id="optifile65" name="lpc_speech_synth_phonemes.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth_phonemes.cc" />
+    <FILE id="optifile66" name="lpc_speech_synth_words.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/lpc_speech_synth_words.cc" />
+    <FILE id="optifile67" name="naive_speech_synth.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/naive_speech_synth.cc" />
+    <FILE id="optifile68" name="sam_speech_synth.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/speech/sam_speech_synth.cc" />
+    <FILE id="optifile69" name="voice.cc" compile="1" resource="0" file="../third_party/mutable/plaits/dsp/voice.cc" />
+    <FILE id="optifile70" name="units.cc" compile="1" resource="0" file="../third_party/mutable/stmlib/dsp/units.cc" />
+    <FILE id="optifile71" name="random.cc" compile="1" resource="0" file="../third_party/mutable/stmlib/utils/random.cc" />
+    <FILE id="optifile72" name="granular_processor.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/granular_processor.cc" />
+    <FILE id="optifile73" name="correlator.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/correlator.cc" />
+    <FILE id="optifile74" name="mu_law.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/mu_law.cc" />
+    <FILE id="optifile75" name="frame_transformation.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/pvoc/frame_transformation.cc" />
+    <FILE id="optifile76" name="phase_vocoder.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/pvoc/phase_vocoder.cc" />
+    <FILE id="optifile77" name="stft.cc" compile="1" resource="0" file="../third_party/mutable/clouds/dsp/pvoc/stft.cc" />
+    <FILE id="optifile78" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/clouds/resources.cc" />
+    <FILE id="optifile79" name="atan.cc" compile="1" resource="0" file="../third_party/mutable/stmlib/dsp/atan.cc" />
+    <FILE id="optifile80" name="part.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/part.cc" />
+    <FILE id="optifile81" name="string_synth_part.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/string_synth_part.cc" />
+    <FILE id="optifile82" name="resonator.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/resonator.cc" />
+    <FILE id="optifile83" name="string.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/string.cc" />
+    <FILE id="optifile84" name="fm_voice.cc" compile="1" resource="0" file="../third_party/mutable/rings/dsp/fm_voice.cc" />
+    <FILE id="optifile85" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/rings/resources.cc" />
+    <FILE id="optifile86" name="processor.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/processor.cc" />
+    <FILE id="optifile87" name="delay_controller.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/delay_controller.cc" />
+    <FILE id="optifile88" name="delay_clock.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/delay_clock.cc" />
+    <FILE id="optifile89" name="mu_law.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/mu_law.cc" />
+    <FILE id="optifile90" name="synth.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/synth.cc" />
+    <FILE id="optifile91" name="trigger_generator.cc" compile="1" resource="0" file="../third_party/mutable/beads/dsp/trigger_generator.cc" />
+    <FILE id="optifile92" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/beads/resources.cc" />
+    <FILE id="optifile93" name="part.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/part.cc" />
+    <FILE id="optifile94" name="voice.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/voice.cc" />
+    <FILE id="optifile95" name="exciter.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/exciter.cc" />
+    <FILE id="optifile96" name="resonator.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/resonator.cc" />
+    <FILE id="optifile97" name="string.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/string.cc" />
+    <FILE id="optifile98" name="tube.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/tube.cc" />
+    <FILE id="optifile99" name="multistage_envelope.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/multistage_envelope.cc" />
+    <FILE id="optifile100" name="ominous_voice.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/ominous_voice.cc" />
+    <FILE id="optifile101" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/elements/resources.cc" />
   </MAINGROUP>
   <MODULES>
     <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0" />
@@ -110,7 +118,7 @@
     <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0" />
   </MODULES>
   <EXPORTFORMATS>
-    <XCODE_MAC targetFolder="Builds/MacOSX" extraFrameworks="ApplicationServices">
+    <XCODE_MAC targetFolder="Builds/MacOSX" extraFrameworks="ApplicationServices" customXcodeResourceFolders="../build/optidrummer-bundle/Optidrummer">
       <CONFIGURATIONS>
         <CONFIGURATION name="Release" isDebug="0" optimisation="3" targetName="Optisynth" />
       </CONFIGURATIONS>

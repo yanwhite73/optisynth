@@ -2111,3 +2111,23 @@ Ten merged local branches had also accumulated.
 - **"Keep current sequence" adds the old sequencer to Optidrummer patches.** The rule added the previous sequencer to any loaded patch without a `seq.*` module. It wired that sequencer into Optidrummer's notes input, which plays lanes. The native check of the header shortcuts caught it, because the Sequencer button lit for a drum-only preset. Now a patch with `drum.machine` counts as carrying its own sequence.
 - **The app target has no `std::filesystem`.** The offline tools and tests built, but the app build failed (`weakly_canonical` is unavailable before macOS 10.15). Module code compiled into the app uses POSIX calls for paths and folders.
 - **A build step downloaded files outside the workload launcher.** The first bundle staging in a new worktree fetched the 122 samples, because `build/` is not shared between worktrees. Downloads should go through `agent-workload --kind download`. Run `tools/drum_samples/fetch_vcsl.sh` through the launcher before building a fresh worktree.
+
+## 1 December 2026 — 0.0.67 delivered: Optidrummer, header shortcuts, power switches (requests 221, 231–233)
+
+Delivered from the main checkout as 0.0.67 (executable SHA-256 `59ddd3385db8…`). It contains:
+- Optidrummer in the rack, with its editor, presets 55–60 and bundled CC0 samples;
+- the Sequencer and Drums header shortcuts;
+- the power-switch fix from branch `power-220`.
+
+**Before the build.** The uncommitted request 220 work (sample folders, saved paths and tags), owner unknown and probably unfinished, moved to branch `sample-browser-220-wip` (02963f9, also on origin) at Yan's direction (request 233). It went there through a temporary index, and its diff was checked byte for byte before main was cleared. Merged and removed afterwards: `optidrummer-p1` (fast-forward) and `power-220`.
+
+**Evidence.**
+- make test: 28 graph, 734 modular, 47 timing and 124 drum checks, plus the Python tests.
+- The full native suite on the candidate: 17 receipts, including `optidrummer-check.txt` and the power-switch captures, in `build/reviews/0.0.67/`.
+- Under the sanitizers, the modular suite passed the Optidrummer checks, then stopped at the existing grain wall-clock benchmark.
+
+**Not done: the roll audit (lesson 187).**
+- **Path with a space.** `--roll-audit` splits its arguments on spaces. The unquoted folder path, which contains "Music docs", reached the audit as a broken folder name and wrote nothing. Pass the folder in quotes inside the argument (`'"…/folder"'`). `--snapshot` takes the rest of the line and is not affected.
+- **Memory pressure.** With the path quoted, the workload launcher stopped the audit three times (after 0.4 s, 26 s and, for the sanitizer run, 93 s). Its host-pressure policy ends owned jobs during sustained heavy paging; swap use was about 29 GB.
+
+The audit across all factory and library patches, at default and extreme settings, is owed for 0.0.67. The delivery receipt says so.
