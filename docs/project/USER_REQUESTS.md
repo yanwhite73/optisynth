@@ -2006,3 +2006,19 @@ dont tell me to uncheck keep sequencer and then have no alternative seq
 ```
 
 Sent during the request 218 fix. The three grain presets (0.0.65) shipped without a sequencer, unlike other factory sounds. The agent then advised unticking Keep sequence without saying that this left nothing to play. Each preset gets its own sequence.
+
+## 220 — Sample folders, normalization, saved paths and tags
+
+```text
+allow opening last folder again
+add normalize checkbox
+add saved paths and tagging functionality
+```
+
+## 220 — Module power buttons show the reverse state
+
+```text
+the device on/off states seem reversed - peach should be on and grey should be off (lighter than black)
+```
+
+About 0.0.66. The module power (bypass) buttons light peach when a module is bypassed and stay dark when it is on. Reverse it: peach when the module is on, and a grey lighter than black when it is bypassed.
