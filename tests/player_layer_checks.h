@@ -1,0 +1,74 @@
+// Request 234: layers A–D play together through the Player, each with a mixer strip.
+static void playerLayerChecks() {
+    auto drums = [] {
+        GraphSpec g; g.nodes = {{"drums", "drum.machine", {}}}; g.outputs = {{"drums", "out"}};
+        return g;
+    };
+    auto run = [](Player& p, double seconds) {
+        std::vector<float> l(size_t(seconds * 48000)), r(l.size());
+        float peakA = 0, peakB = 0;
+        for (size_t i = 0; i < l.size(); i += 480) {
+            p.render(l.data() + i, r.data() + i, int(std::min<size_t>(480, l.size() - i)));
+            if (i >= 9600) { peakA = std::max(peakA, p.mix(0).peak.load()); peakB = std::max(peakB, p.mix(1).peak.load()); } // after gain ramps settle
+        }
+        double el = 0, er = 0;
+        for (size_t i = 0; i < l.size(); ++i) { el += double(l[i]) * l[i]; er += double(r[i]) * r[i]; }
+        return std::array<double, 4>{el, er, peakA, peakB};
+    };
+    {   // A synth in A and Optidrummer in B sound together on one transport.
+        Player p; p.gain = .5f; p.setLayerGain(1, .7f);
+        p.publish(0, std::make_unique<Runtime>(rackPreset(0)));
+        p.publish(1, std::make_unique<Runtime>(drums()));
+        check(p.mix(0).loaded && p.mix(1).loaded && !p.mix(2).loaded, "Layers report what is loaded");
+        p.playing = true; p.note(57, true);
+        const auto both = run(p, 2);
+        check(both[2] > 1e-3 && both[3] > 1e-3, "Layers A and B sound together");
+        p.mix(1).mute = true;
+        const auto muted = run(p, 1);
+        check(muted[3] < 1e-6 && muted[2] > 1e-3, "Muting B leaves A");
+        p.mix(1).mute = false; p.mix(1).solo = true;
+        const auto solo = run(p, 1);
+        check(solo[2] < 1e-6 && solo[3] > 1e-3, "Soloing B silences A");
+        p.mix(1).solo = false;
+    }
+    {   // Keys reach the selected layer, and others only with their Keys switch on.
+        Player p; p.setLayerGain(1, .7f);
+        p.publish(0, std::make_unique<Runtime>(rackPreset(0)));
+        p.publish(1, std::make_unique<Runtime>(drums()));
+        run(p, .1);
+        p.noteEvent(36, .9f, true);
+        const auto unkeyed = run(p, .5);
+        check(unkeyed[3] < 1e-6, "A layer that is not selected ignores the keys");
+        p.noteEvent(36, 0, false);
+        p.mix(1).keys = true; p.noteEvent(36, .9f, true);
+        const auto keyed = run(p, .5);
+        check(keyed[3] > 1e-3, "Keys switched on: the drums play from the keyboard");
+        p.noteEvent(36, 0, false); p.mix(1).keys = false;
+        p.selectLayer(1); p.noteEvent(37, .9f, true);
+        const auto selected = run(p, .5);
+        check(selected[3] > 1e-3, "The selected layer plays from the keys");
+    }
+    {   // Pan and clearing a layer.
+        Player p; p.gain = .5f;
+        p.publish(0, std::make_unique<Runtime>(rackPreset(0)));
+        p.mix(0).pan = -1; p.note(57, true);
+        const auto left = run(p, 1);
+        check(left[0] > 1e-3 && left[1] < left[0] * 1e-6, "Pan hard left keeps the layer on the left");
+        p.publish(1, std::make_unique<Runtime>(drums())); p.playing = true;
+        run(p, .5); p.clearLayer(1);
+        const auto cleared = run(p, .5);
+        check(!p.mix(1).loaded && cleared[3] < 1e-6, "Clearing a layer fades it out and frees it");
+        p.collect();
+    }
+    {   // Four loaded layers render without allocation.
+        Player p; p.playing = true;
+        for (int l = 0; l < Player::layerCount; ++l)
+            p.publish(l, std::make_unique<Runtime>(l % 2 ? drums() : rackPreset(0)));
+        std::vector<float> l(480), r(480);
+        p.render(l.data(), r.data(), 480); p.collect();
+        allocations = 0; watchAllocations = true;
+        for (int i = 0; i < 100; ++i) p.render(l.data(), r.data(), 480);
+        watchAllocations = false;
+        check(allocations == 0, "Four layers render without allocation");
+    }
+}

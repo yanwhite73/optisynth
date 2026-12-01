@@ -8,6 +8,13 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.68 — Layers A–D with a mixer; new categories and tag completion
+
+- **Layers** (request 234): A B C D in the header choose which of four sounds you are editing. All four play together on one transport, so Optidrummer can run in B under a synth in A.
+  - **Mix** gives each layer a fader, pan, mute, solo and Keys (play it from the keyboard while editing another), with meters and Clear.
+  - Settings > Save set and Open set keep all four layers with the mixer and tempo. Design: `docs/architecture/LAYERS.md`.
+- **Categories and tags** (request 235): the save form's category list includes every category in the library, plus "New category…". While you type tags, the form suggests ones already in use; Tab or a click completes.
+
 ## 0.0.67 — Optidrummer, header shortcuts to the sequencer and drum windows, and power switches that show On
 
 - **Optidrummer** (requests 224, 227–231): a drum machine in the rack, with 12 lanes of sampled, synthesised and modelled drums. Its CC0 samples are inside the app.

@@ -1,0 +1,33 @@
+# Layers A–D and the layer mixer (request 234)
+
+Yan: "we need layers ABCD where drums can play alongside other elements / or an intuitive mixer". Delivered in 0.0.68.
+
+**Model.** Up to four layers, each a complete patch with its own runtime, play together on the shared transport.
+- **Player:** `src/modular/player.h`. Every layer has its own crossfade, patch gain and mixer strip:
+  - level (0–1.5), pan, mute and solo;
+  - Keys: play from the keyboard while another layer is selected;
+  - a post-fader meter.
+
+  The layers are summed before the master compressor and limiter. `publish()` and `gain` address the selected layer, so single-patch code and tests are unchanged.
+- **Editor:** `app/RackEditor.h`. The selected layer lives in the usual `document`, `handles` and `routeHandles`. Selecting another layer stores those and restores the other's; runtimes are not touched, so every layer keeps playing.
+  - An empty layer starts from the plain template when first selected.
+  - Rolls, undo, views, the Sequencer and Drums shortcuts and the windows all follow the edited layer.
+  - Windows of the layer being left close.
+- **Keys** reach the selected layer, and any layer with Keys on.
+- **Tempo** is shared. A preset brings its tempo only when no other layer is in use.
+
+**Interface.** In row two of the header, A B C D select the layer being edited: the edited one is lit, and empty ones are dimmed. Their tooltips name what each plays. **Mix** opens the mixer. Each strip has its name, Edit, a fader with meter, pan, M, S, Keys and Clear. Clear stops a layer that is not being edited and frees it.
+
+**Saving.** Save still saves one sound, the edited layer, as a preset. Settings > Layers A to D has **Save set** and **Open set** (`*.optisynthset`, in the library's `Sets` folder). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
+
+**Checks.** Ten Player checks in the modular suite:
+- A and B sound together;
+- mute and solo;
+- keys reach only the selected layer unless Keys is on;
+- pan;
+- clearing a layer;
+- four layers render without allocation.
+
+The native suite's `layers-check.txt` covers selecting, tempo, the shortcuts, the mixer, set save and open, and Clear. A mixer capture is in `build/reviews/0.0.68/layer-mixer.png`.
+
+**Not yet.** Per-layer effects sends, MIDI channel routing, and layers saved as part of an ordinary preset.

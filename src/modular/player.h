@@ -43,20 +43,43 @@ private:
 
 // Single UI producer / audio consumer. No deletion in the audio callback.
 // Caller must stop audio before destruction. A 5 ms crossfade retires old plans.
+// Request 234: four layers (A–D), each a complete patch with its own runtime,
+// crossfade and mixer strip, play together on one transport into the master.
+// publish() and gain address the selected layer, so single-patch callers are unchanged.
 class Player {
 public:
-    ~Player() { delete active_;delete fading_;delete pending_.load();delete retired_.load(); }
-    void publish(std::unique_ptr<Runtime> next,bool movementEdit=false) {
-        if(!movementEdit){cancelAudition();++generation_;}
-        next->patchGeneration_=generation_;
-        delete pending_.exchange(next.release());collect();
+    static constexpr int layerCount=4;
+    struct LayerMix {
+        std::atomic<float> level{1},pan{0};      // fader 0..1.5, pan −1..1
+        std::atomic<bool> mute{false},solo{false};
+        std::atomic<bool> keys{false};           // receives keys while another layer is selected
+        std::atomic<float> peak{0};              // post-fader peak of the last block
+        std::atomic<bool> loaded{false};         // UI bookkeeping: a runtime has been published
+    };
+    ~Player() {
+        for(auto& s:layers_){delete s.active;delete s.fading;delete s.pending.load();delete s.retired.load();}
     }
-    void collect() { delete retired_.exchange(nullptr); }
+    void publish(std::unique_ptr<Runtime> next,bool movementEdit=false) {publish(selectedLayer(),std::move(next),movementEdit);}
+    void publish(int layer,std::unique_ptr<Runtime> next,bool movementEdit=false) {
+        auto& s=slot(layer);
+        if(!movementEdit){if(layer==selectedLayer())cancelAudition();++s.generation;}
+        next->patchGeneration_=s.generation;
+        s.clear.store(false,std::memory_order_release);
+        delete s.pending.exchange(next.release());s.mix.loaded=true;collect();
+    }
+    // Fade a layer out and drop its patch.
+    void clearLayer(int layer){auto& s=slot(layer);delete s.pending.exchange(nullptr);s.clear.store(true,std::memory_order_release);s.mix.loaded=false;++s.generation;collect();}
+    void collect() { for(auto& s:layers_)delete s.retired.exchange(nullptr); }
+    LayerMix& mix(int layer) {return slot(layer).mix;}
+    // The patch gain of a layer that is not selected (the selected one follows gain).
+    void setLayerGain(int layer,float patchGain) {slot(layer).patchGain.store(patchGain,std::memory_order_relaxed);}
+    void selectLayer(int layer) {selected.store(std::clamp(layer,0,layerCount-1),std::memory_order_release);}
+    int selectedLayer() const {return std::clamp(selected.load(std::memory_order_acquire),0,layerCount-1);}
     // Bind the preview to the published rack. A previous rack may still be fading
     // when the UI requests an audition, so its start is timed by the audio consumer.
     void auditionGenerated(bool sequenced) noexcept {
         if((sequenced && playing.load()) || (!sequenced && (packed_.load() & 1)))return;
-        auditionRequest_.store((generation_<<1) | uint64_t(sequenced),std::memory_order_release);
+        auditionRequest_.store((slot(selectedLayer()).generation<<1) | uint64_t(sequenced),std::memory_order_release);
     }
     void cancelAudition() noexcept {auditionRequest_.store(0,std::memory_order_release);}
     // UI thread only. A packed event prevents torn pitch/gate/sequence reads.
@@ -70,7 +93,8 @@ public:
     void releaseAll() noexcept {pushKey(0,3,0);}
     std::atomic<float> bend{0},wheel{0}; // semitones, 0..1 (MIDI thread may write)
     std::atomic<float> load{0}; // smoothed DSP time / real time of the rendered audio
-    std::atomic<float> gain{.25f};
+    std::atomic<float> gain{.25f};          // patch gain of the selected layer
+    std::atomic<int> selected{0};
     std::atomic<bool> masterDynamicsEnabled{true};
     std::atomic<float> peak{0};
     std::atomic<float> tempo{120};
@@ -100,59 +124,109 @@ public:
             note.bend=std::isfinite(b)?std::clamp(b,-24.f,24.f):0.f;note.wheel=std::isfinite(w)?std::clamp(w,0.f,1.f):0.f;
             keys_.begin(uint32_t(count));
             drainKeys();
-            if(!fading_ && !retired_.load(std::memory_order_acquire)) {
-                if(auto* next=pending_.exchange(nullptr,std::memory_order_acq_rel)) {
-                    if(active_ && active_->patchGeneration_==next->patchGeneration_){
-                        next->continueMovementFrom(*active_);
-                        retired_.store(active_,std::memory_order_release);
-                        active_=next;
-                    }else{
-                        fading_=active_;active_=next;fade_=0;note.trigger=note.gate;
-                        // A new patch receives every key still held.
-                        keys_.begin(uint32_t(count));
-                        for(int k=0;k<128;++k)if(held_[size_t(k)]>0)keys_.push({0,1,uint64_t(k)+1,NoteEventKind::On,k,held_[size_t(k)]});
-                    }
-                }
-            }
+            const int sel=selectedLayer();
+            for(int l=0;l<layerCount;++l)swapIn(layers_[size_t(l)],count);
             std::fill_n(output,count,0.f);
             std::fill_n(right,count,0.f);
             const auto started=std::chrono::steady_clock::now();
             applyAudition(note,time,count,bpm);
-            if(active_)active_->render(output,right,count,note,time.data(),&keys_);
-            if(fading_) {
-                Note oldNote=note;oldNote.trigger=false;oldNote.gate=false;
-                for(int i=0;i<count;++i)time[i].playing=false;
-                fading_->render(old_.data(),oldRight_.data(),count,oldNote,time.data());
-            }
+            bool anySolo=false;
+            for(const auto& s:layers_)anySolo|=s.mix.solo.load(std::memory_order_relaxed);
+            float selectedGain=gain.load(std::memory_order_relaxed);
+            if(!std::isfinite(selectedGain))selectedGain=0;
+            for(int l=0;l<layerCount;++l)renderLayer(layers_[size_t(l)],l==sel,selectedGain,anySolo,note,time,count,output,right);
             const float spent=std::chrono::duration<float>(std::chrono::steady_clock::now()-started).count();
             smoothedLoad_+=(spent*48000.f/float(count)-smoothedLoad_)*.002f;
             load.store(smoothedLoad_,std::memory_order_relaxed);
             float max=0;
             const bool dynamicsOn=masterDynamicsEnabled.load(std::memory_order_relaxed);
-            float target=gain.load(std::memory_order_relaxed);
-            if(!std::isfinite(target))target=0;
-            target=std::clamp(target,0.f,1.f);
             for(int i=0;i<count;++i) {
-                fade_=std::min(240,fade_+1);
-                const float mix=fade_/240.f;
-                float x=output[i]*mix+(fading_?old_[i]*(1-mix):0);
-                smoothedGain_ += (target-smoothedGain_)*.004f;
-                x*=smoothedGain_;
-                float y=(right[i]*mix+(fading_?oldRight_[i]*(1-mix):0))*smoothedGain_;
+                float x=output[i],y=right[i];
                 dynamics_.process(x,y,dynamicsOn);
                 output[i]=std::clamp(x,-.95f,.95f);
                 right[i]=std::clamp(y,-.95f,.95f);
                 max=std::max(max,std::max(std::abs(output[i]),std::abs(right[i])));
             }
-            if(fading_ && fade_>=240) { retired_.store(fading_,std::memory_order_release);fading_=nullptr; }
             peak.store(max,std::memory_order_relaxed);
             output+=count;right+=count;n-=count;
         }
     }
 private:
+    struct Slot {
+        std::atomic<Runtime*> pending{nullptr},retired{nullptr};
+        std::atomic<bool> clear{false};
+        Runtime *active=nullptr,*fading=nullptr;
+        uint64_t generation=0;   // UI producer only
+        int fade=240;
+        bool fresh=false,hadKeys=false;
+        std::atomic<float> patchGain{.25f};
+        float smoothedGain=0;
+        LayerMix mix;
+        std::array<float,quantum> left{},right{},oldLeft{},oldRight{};
+    };
+    Slot& slot(int layer){return layers_[size_t(std::clamp(layer,0,layerCount-1))];}
+    // Takes a newly published plan, or a clear request, at a block boundary.
+    void swapIn(Slot& s,int) noexcept {
+        if(s.fading||s.retired.load(std::memory_order_acquire))return;
+        if(s.clear.exchange(false,std::memory_order_acq_rel)){
+            if(s.active){s.fading=s.active;s.active=nullptr;s.fade=0;}
+            return;
+        }
+        if(auto* next=s.pending.exchange(nullptr,std::memory_order_acq_rel)) {
+            if(s.active && s.active->patchGeneration_==next->patchGeneration_){
+                next->continueMovementFrom(*s.active);
+                s.retired.store(s.active,std::memory_order_release);
+                s.active=next;
+            }else{s.fading=s.active;s.active=next;s.fade=0;s.fresh=true;}
+        }
+    }
+    void renderLayer(Slot& s,bool isSelected,float selectedGain,bool anySolo,const Note& note,
+                     const std::array<ClockFrame,quantum>& time,int count,float* output,float* right) noexcept {
+        if(!s.active&&!s.fading){s.mix.peak.store(0,std::memory_order_relaxed);s.fresh=false;return;}
+        const bool keyed=isSelected||s.mix.keys.load(std::memory_order_relaxed);
+        Note layerNote=keyed?note:Note{note.midi,.8f,false,false,note.bend,note.wheel};
+        const NoteEventBlock* events=nullptr;
+        if(keyed && s.fresh){
+            // A new patch receives every key still held.
+            layerNote.trigger=layerNote.gate;
+            fresh_.begin(uint32_t(count));
+            for(int k=0;k<128;++k)if(held_[size_t(k)]>0)fresh_.push({0,1,uint64_t(k)+1,NoteEventKind::On,k,held_[size_t(k)]});
+            events=&fresh_;
+        }else if(keyed)events=&keys_;
+        else if(s.hadKeys){resetKeys_.begin(uint32_t(count));resetKeys_.push({0,1,0,NoteEventKind::Reset,0,0});events=&resetKeys_;}
+        s.hadKeys=keyed;s.fresh=false;
+        auto t=time;
+        if(s.active)s.active->render(s.left.data(),s.right.data(),count,layerNote,t.data(),events);
+        else{std::fill_n(s.left.data(),count,0.f);std::fill_n(s.right.data(),count,0.f);}
+        if(s.fading){
+            Note oldNote=layerNote;oldNote.trigger=false;oldNote.gate=false;
+            for(int i=0;i<count;++i)t[size_t(i)]=time[size_t(i)],t[size_t(i)].playing=false;
+            s.fading->render(s.oldLeft.data(),s.oldRight.data(),count,oldNote,t.data());
+        }
+        const auto& m=s.mix;
+        const bool audible=!m.mute.load(std::memory_order_relaxed)&&(!anySolo||m.solo.load(std::memory_order_relaxed));
+        float level=m.level.load(std::memory_order_relaxed);if(!std::isfinite(level))level=0;
+        float patch=isSelected?selectedGain:s.patchGain.load(std::memory_order_relaxed);if(!std::isfinite(patch))patch=0;
+        const float target=audible?std::clamp(patch,0.f,1.f)*std::clamp(level,0.f,1.5f):0.f;
+        float pan=m.pan.load(std::memory_order_relaxed);pan=std::isfinite(pan)?std::clamp(pan,-1.f,1.f):0.f;
+        const float angle=(pan+1.f)*.78539816f,panLeft=std::cos(angle)*1.41421356f,panRight=std::sin(angle)*1.41421356f;
+        float max=0;
+        for(int i=0;i<count;++i){
+            s.fade=std::min(240,s.fade+1);
+            const float mixIn=float(s.fade)/240.f;
+            s.smoothedGain+=(target-s.smoothedGain)*.004f;
+            const float x=(s.left[size_t(i)]*mixIn+(s.fading?s.oldLeft[size_t(i)]*(1-mixIn):0.f))*s.smoothedGain*panLeft;
+            const float y=(s.right[size_t(i)]*mixIn+(s.fading?s.oldRight[size_t(i)]*(1-mixIn):0.f))*s.smoothedGain*panRight;
+            output[i]+=std::isfinite(x)?x:0.f;right[i]+=std::isfinite(y)?y:0.f;
+            max=std::max(max,std::max(std::abs(x),std::abs(y)));
+        }
+        if(s.fading && s.fade>=240){s.retired.store(s.fading,std::memory_order_release);s.fading=nullptr;}
+        s.mix.peak.store(max,std::memory_order_relaxed);
+    }
     void applyAudition(Note& note,std::array<ClockFrame,quantum>& time,int count,float bpm) noexcept {
         const auto request=auditionRequest_.load(std::memory_order_acquire);
-        if(!request || !active_ || (request>>1)!=active_->patchGeneration_){releaseAuditionKey();return;}
+        const auto* active=layers_[size_t(selectedLayer())].active;
+        if(!request || !active || (request>>1)!=active->patchGeneration_){releaseAuditionKey();return;}
         if(request!=lastAudition_){
             lastAudition_=request;
             auditionFrame_=0;
@@ -207,20 +281,15 @@ private:
     std::array<Key,256> ring_{};
     std::atomic<uint64_t> keyHead_{0},keyTail_{0};
     std::array<float,128> held_{};
-    NoteEventBlock keys_;
-    std::atomic<Runtime*> pending_{nullptr},retired_{nullptr};
-    Runtime *active_=nullptr,*fading_=nullptr;
-    uint64_t generation_=0; // UI producer only
+    NoteEventBlock keys_,fresh_,resetKeys_;
+    std::array<Slot,layerCount> layers_;
     SampleClock clock_;
     std::atomic<uint64_t> restart_{0};
     uint64_t seenRestart_=0;float lastTempo_=120;
     std::atomic<uint64_t> packed_{48<<1};
     uint64_t serial_=0,seen_=0;
-    int fade_=0;
     MasterDynamics dynamics_;
-    float smoothedGain_=0,smoothedLoad_=0;
-    std::array<float,quantum> old_{};
-    std::array<float,quantum> oldRight_{};
+    float smoothedLoad_=0;
 };
 
 // Bounded, causal 32-tap / 256-phase windowed-sinc output conversion. Tables

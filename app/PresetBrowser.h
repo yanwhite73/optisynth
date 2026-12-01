@@ -59,10 +59,16 @@ public:
         description.setFont(font(12));description.setColour(Label::textColourId,paper.withAlpha(.8f));description.setJustificationType(Justification::topLeft);
         note.setFont(font(11));note.setColour(Label::textColourId,paper.withAlpha(.6f));note.setJustificationType(Justification::topLeft);
         for(auto* l:{&nameLabel,&categoryLabel,&tagsLabel,&notesLabel}){l->setFont(font(10));l->setColour(Label::textColourId,paper.withAlpha(.6f));}
-        nameLabel.setText("NAME",dontSendNotification);categoryLabel.setText("CATEGORY",dontSendNotification);
-        tagsLabel.setText("TAGS  (comma separated)",dontSendNotification);notesLabel.setText("DESCRIPTION",dontSendNotification);
+        nameLabel.setText("NAME",dontSendNotification);categoryLabel.setText("CATEGORY  (choose, or type a new one)",dontSendNotification);
+        tagsLabel.setText("TAGS  (comma separated; Tab completes)",dontSendNotification);notesLabel.setText("DESCRIPTION",dontSendNotification);
         style(nameEdit);style(tagsEdit);style(notesEdit);notesEdit.setMultiLine(true,true);notesEdit.setReturnKeyStartsNewLine(true);
-        categoryBox.setEditableText(true);for(size_t i=0;i<presetCategories().size();++i)categoryBox.addItem(presetCategories()[i],int(i)+1);
+        categoryBox.setEditableText(true);refreshCategoryChoices();
+        // Request 235: the last item starts a new category in the box.
+        categoryBox.onChange=[this]{if(categoryBox.getSelectedId()==kNewCategory){categoryBox.setText({},dontSendNotification);categoryBox.showEditor();}};
+        // Request 235: tag suggestions under the field; Tab or a click completes the word being typed.
+        tagsEdit.onTextChange=[this]{updateTagSuggestions();};
+        tagsEdit.addKeyListener(&tabCompleter);
+        tabCompleter.complete=[this]{return acceptTagSuggestion(0);};
         categoryBox.setColour(ComboBox::backgroundColourId,Colour(0xff262b2f));categoryBox.setColour(ComboBox::textColourId,paper);categoryBox.setColour(ComboBox::outlineColourId,Colour(0xff3c4449));
         panelToggle.setButtonText("Open in synth panel view");panelToggle.setColour(ToggleButton::textColourId,paper);panelToggle.setColour(ToggleButton::tickColourId,paper);
         loadButton.onClick=[this]{if(const auto* e=selectedEntry())if(load)load(*e);};
@@ -152,7 +158,7 @@ public:
         applyFilter();if(favouritesChanged)favouritesChanged();
     }
     void showSaveForm(const PresetInfo& info,bool panelView){
-        saving=true;title.setText("Save current sound",dontSendNotification);
+        saving=true;title.setText("Save current sound",dontSendNotification);refreshCategoryChoices();
         nameEdit.setText(info.name.empty()?"Untitled":info.name,false);setCategory(info.category.empty()?"Pad":info.category);
         tagsEdit.setText(joinTags(info.tags),false);notesEdit.setText(info.description,false);panelToggle.setToggleState(panelView,dontSendNotification);
         layoutDetails();nameEdit.grabKeyboardFocus();nameEdit.selectAll();
@@ -164,6 +170,28 @@ public:
         if(row>=0){table.selectRow(row,false,true);table.scrollToEnsureRowIsOnscreen(row);}else table.deselectAllRows();
         if(!saving)showDetails();
     }
+    // Request 235: every category in use, built-in ones first, then the library's own.
+    std::vector<std::string> categoryChoices() const {
+        std::vector<std::string> names=presetCategories();
+        for(const auto& e:entries)if(!e.category().empty()&&std::find(names.begin(),names.end(),e.category())==names.end())names.push_back(e.category());
+        return names;
+    }
+    // Tags in use across the factory and the library, most used first.
+    std::vector<std::string> knownTags() const {
+        std::map<std::string,int> frequency;for(const auto& e:entries)for(const auto& t:e.info.tags)++frequency[t];
+        std::vector<std::pair<std::string,int>> list(frequency.begin(),frequency.end());
+        std::stable_sort(list.begin(),list.end(),[](const auto& a,const auto& b){return a.second>b.second;});
+        std::vector<std::string> out;for(const auto& t:list)out.push_back(t.first);return out;
+    }
+    std::vector<std::string> tagSuggestions() const {return suggested;}
+    // Replaces the word being typed with a suggestion and starts the next tag.
+    bool acceptTagSuggestion(int index){
+        if(index<0||index>=int(suggested.size()))return false;
+        auto text=tagsEdit.getText();const int comma=text.lastIndexOfChar(',');
+        text=(comma>=0?text.substring(0,comma+1)+" ":String())+String(suggested[size_t(index)])+", ";
+        tagsEdit.setText(text,false);tagsEdit.moveCaretToEnd();updateTagSuggestions();return true;
+    }
+    void typeTags(const String& text){tagsEdit.setText(text,false);tagsEdit.moveCaretToEnd();updateTagSuggestions();}
     // Tests: fill the save form and confirm overwrite without a dialog.
     std::string saveFromForm(bool overwrite){return applyEdits(overwrite);}
     void setFormFields(const std::string& name,const std::string& category,const std::string& tags,const std::string& notes){
@@ -218,6 +246,43 @@ private:
     Label title,meta,description,note,nameLabel,categoryLabel,tagsLabel,notesLabel,folderLabel;
     TextButton loadButton{"Load"},favouriteButton{starOff+" Favourite"},apply{"Save details"},cancel{"Cancel"},saveNew{"Save current sound..."};
     TextEditor nameEdit,tagsEdit,notesEdit;ComboBox categoryBox;ToggleButton panelToggle;
+    static constexpr int kNewCategory=1000;
+    std::vector<std::string> suggested;std::vector<std::unique_ptr<TextButton>> suggestionChips;
+    struct TabCompleter final : KeyListener {
+        std::function<bool()> complete;
+        bool keyPressed(const KeyPress& k,Component*) override {return k==KeyPress::tabKey&&complete&&complete();}
+    } tabCompleter;
+    void refreshCategoryChoices(){
+        const auto text=categoryBox.getText();categoryBox.clear(dontSendNotification);
+        const auto names=categoryChoices();
+        for(size_t i=0;i<names.size();++i)categoryBox.addItem(String(names[i]),int(i)+1);
+        categoryBox.addSeparator();categoryBox.addItem("New category...",kNewCategory);
+        categoryBox.setText(text,dontSendNotification);
+    }
+    void updateTagSuggestions(){
+        const auto text=tagsEdit.getText();const int comma=text.lastIndexOfChar(',');
+        const auto word=normaliseTag((comma>=0?text.substring(comma+1):text).trim().toStdString());
+        const auto have=parseTags(text.toStdString());
+        suggested.clear();
+        if(!word.empty()){
+            const auto known=knownTags();
+            for(int pass=0;pass<2&&suggested.size()<6;++pass)   // words that start with it, then words that contain it
+                for(const auto& t:known){
+                    if(suggested.size()>=6)break;
+                    const bool match=pass==0?t.rfind(word,0)==0:t.find(word)!=std::string::npos&&t.rfind(word,0)!=0;
+                    if(match&&t!=word&&std::find(have.begin(),have.end(),t)==have.end()&&std::find(suggested.begin(),suggested.end(),t)==suggested.end())suggested.push_back(t);
+                }
+        }
+        suggestionChips.clear();
+        for(size_t i=0;i<suggested.size();++i){
+            auto chip=std::make_unique<TextButton>(String(suggested[i]));
+            chip->setColour(TextButton::buttonColourId,Colour(0xff2f3a3f));chip->setColour(TextButton::textColourOffId,paper);
+            chip->onClick=[this,i]{MessageManager::callAsync([safe=Component::SafePointer<PresetBrowser>(this),i]{if(safe)safe->acceptTagSuggestion(int(i));});};
+            chip->setTooltip(i==0?"Tab completes this tag":"Click to complete");
+            addAndMakeVisible(*chip);suggestionChips.push_back(std::move(chip));
+        }
+        layoutDetails();
+    }
     TextButton addFolder{"Add folder..."},reveal{"Reveal"},importButton{"Import file..."},exportButton{"Export file..."},closeButton{"Close"};ToggleButton keepSequence;
     std::unique_ptr<FileChooser> chooser;
     static String joinLines(const std::vector<std::string>& lines){String s;for(const auto& l:lines)s+=String(l)+"\n";return s.trimEnd();}
@@ -290,7 +355,10 @@ private:
         if(editable){
             nameLabel.setBounds(x,y,w,16);nameEdit.setBounds(x,y+16,w,28);y+=50;
             categoryLabel.setBounds(x,y,w,16);categoryBox.setBounds(x,y+16,w,28);y+=50;
-            tagsLabel.setBounds(x,y,w,16);tagsEdit.setBounds(x,y+16,w,28);y+=50;
+            tagsLabel.setBounds(x,y,w,16);tagsEdit.setBounds(x,y+16,w,28);y+=48;
+            {int cx=x;for(auto& chip:suggestionChips){const int cw=std::min(w,chip->getBestWidthForHeight(22)+14);
+                 if(cx+cw>x+w){chip->setVisible(false);continue;}chip->setBounds(cx,y,cw,22);chip->setVisible(true);cx+=cw+6;}
+             if(!suggestionChips.empty())y+=28;}
             const int notesHeight=std::max(34,bottom-y-16-(saving?30:0)-44-38);
             notesLabel.setBounds(x,y,w,16);notesEdit.setBounds(x,y+16,w,notesHeight);y+=16+notesHeight+6;
             if(saving){panelToggle.setBounds(x,y,w,26);y+=30;}
@@ -300,6 +368,7 @@ private:
     }
     std::string applyEdits(bool overwrite){
         PresetInfo info{nameEdit.getText().trim().toStdString(),categoryBox.getText().trim().substring(0,32).toStdString(),notesEdit.getText().substring(0,2000).toStdString(),parseTags(tagsEdit.getText().toStdString())};
+        if(info.category.empty()||info.category=="New category..."){note.setText("Choose a category, or type a new one.",dontSendNotification);note.setVisible(true);return "A preset needs a category.";}
         if(info.name.empty()){note.setText("A preset needs a name.",dontSendNotification);note.setVisible(true);return "A preset needs a name.";}
         info.name=info.name.substr(0,80);
         try{

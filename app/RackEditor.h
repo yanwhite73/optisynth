@@ -13,6 +13,7 @@
 #include "DrumStrokeMap.h"
 #include "SignalFlow.h"
 #include "PresetBrowser.h"
+#include "LayerMixer.h"
 #include <chrono>
 #include <fstream>
 
@@ -118,6 +119,15 @@ public:
         // Request 232: header shortcuts to the sequencer and Optidrummer windows.
         seqWindowButton.onClick=[this]{openFirstWindow(false);};
         drumWindowButton.onClick=[this]{openFirstWindow(true);};
+        // Request 234: layers A–D and their mixer.
+        for(int i=0;i<Player::layerCount;++i){auto& b=layerButtons[size_t(i)];
+            b.setButtonText(String::charToString(juce_wchar('A'+i)));
+            b.setColour(TextButton::buttonOnColourId,teal);b.setColour(TextButton::textColourOnId,ink);
+            b.setConnectedEdges((i>0?Button::ConnectedOnLeft:0)|(i<Player::layerCount-1?Button::ConnectedOnRight:0));
+            b.onClick=[this,i]{selectLayer(i);};addAndMakeVisible(b);}
+        mixButton.setTooltip("Mixer: level, pan, mute, solo and keys for layers A to D");
+        mixButton.onClick=[this]{showMixer();};addAndMakeVisible(mixButton);
+        layers[0].used=true;
         variationButton.onClick=[this]{showVariations(selected);};
         // Request 184: icons, a Browse button, one settings menu, and a browser that closes when you click away.
         {
@@ -288,7 +298,8 @@ public:
             fixed(panelViewButton,narrow?66.f:74.f),fixed(modularViewButton,narrow?86.f:94.f),fixed(flowButton,narrow?62.f:74.f),fixed(viewMenu,36,14)});
         seqWindowButton.setButtonText(narrow?"":"Sequencer");drumWindowButton.setButtonText(narrow?"":"Drums");
         lay(rowTwo,{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,110,6),fixed(position,96,10),
-            fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),space(),
+            fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),
+            fixed(layerButtons[0],30,12),fixed(layerButtons[1],30),fixed(layerButtons[2],30),fixed(layerButtons[3],30),fixed(mixButton,narrow?44.f:56.f,6),space(),
             fixed(audio,narrow?124.f:132.f),fixed(dspMeter,118,6),fixed(silence,narrow?36.f:106.f,6)});
         for(auto* c:std::initializer_list<juce::Component*>{&add,&remove,&output,&outputLabel,&matrixButton,&focusMode,&cablesButton})c->setVisible(modular);
         viewHint.setVisible(!modular);
@@ -458,12 +469,80 @@ public:
             "a kit change loads Teentaal and its patterns with the window kept open; the Sequencer shortcut opens a performance sequencer. "
             "Bundled sample check: "+String(sampled>0?"factory samples found":"factory samples NOT found")+" in "+String(drumSampleFolder())+".\n"),"receipt");
     }
+    // Request 235: new categories, and tags that complete as you type.
+    void categoryTagChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Categories and tags: "+why);};
+        require(loadFactory(55),"open a fixture");
+        showSaveForm();
+        browser.typeTags("drum-ma");
+        auto s=browser.tagSuggestions();
+        require(!s.empty()&&s.front()=="drum-machine","typing suggests a tag already in use");
+        require(browser.acceptTagSuggestion(0),"a suggestion completes the word");
+        browser.typeTags("drum-machine, poly");
+        s=browser.tagSuggestions();
+        require(!s.empty()&&std::find(s.begin(),s.end(),"polyrhythm")!=s.end()&&std::find(s.begin(),s.end(),"drum-machine")==s.end(),
+                "suggestions follow the last word and skip tags already listed");
+        {FileOutputStream stream(directory.getChildFile("preset-save-tags.png"));stream.setPosition(0);stream.truncate();
+         require(PNGImageFormat().writeImageToStream(browser.createComponentSnapshot(browser.getLocalBounds()),stream),"save form capture");}
+        browser.setFormFields("Category check","Field recordings","drum-machine, texture","Saved by the native check.");
+        const auto result=browser.saveFromForm(true);
+        browser.rescan();
+        const auto c=browser.categoryChoices();
+        require(std::find(c.begin(),c.end(),"Field recordings")!=c.end(),"a new category is offered once a preset uses it ("+result+")");
+        // Remove the fixture so later checks see the library as they left it.
+        for(const auto& f:browser.libraryFolder().findChildFiles(File::findFiles,true,"Category check*"))f.deleteFile();
+        browser.rescan();
+        showBrowser(false);
+        require(directory.getChildFile("categories-tags-check.txt").replaceWithText(
+            "PASS: tags suggest known words while typing (drum-ma -> drum-machine), a suggestion completes the word, suggestions skip listed tags; "
+            "a preset saved with a new category puts that category in the save form's list.\n"),"receipt");
+    }
+    // Request 234: layers A–D play together, with a mixer and sets.
+    void layerChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Layers: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        require(loadFactory(1),"A: modal percussion");drain();
+        const auto aName=document.info.name;const double startTempo=tempo.getValue();
+        selectLayer(1);drain();
+        require(layer==1&&player.selectedLayer()==1&&player.mix(0).loaded&&player.mix(1).loaded&&layers[0].used,"B starts a sound while A keeps playing");
+        require(loadFactory(55),"B: Optidrummer");drain();
+        require(std::abs(tempo.getValue()-startTempo)<1e-3,"a preset loaded beside another layer keeps the shared tempo");
+        require(!document.graph.nodes.empty()&&document.graph.nodes.front().type=="drum.machine"&&drumWindowButton.isEnabled(),"B holds the drums, and Drums follows the edited layer");
+        selectLayer(0);
+        require(document.info.name==aName&&layers[1].used&&layers[1].document.graph.nodes.front().type=="drum.machine","A returns and B is kept");
+        require(!drumWindowButton.isEnabled()&&layerButtons[0].getToggleState()&&!layerButtons[1].getToggleState(),"the header shows A selected and no drums in A");
+        showMixer();
+        optiui::LayerMixer* mixer=nullptr;
+        if(auto* box=mixerBox.getComponent())for(auto* c:box->getChildren())if(auto* m=dynamic_cast<optiui::LayerMixer*>(c))mixer=m;
+        require(mixer!=nullptr,"the Mix button opens the mixer");
+        mixer->muteButton(1).setToggleState(true,dontSendNotification);mixer->muteButton(1).onClick();
+        mixer->levelSlider(0).setValue(.8,sendNotificationSync);
+        require(player.mix(1).mute.load()&&std::abs(player.mix(0).level.load()-.8f)<1e-6,"mute and fader reach the player");
+        {FileOutputStream stream(directory.getChildFile("layer-mixer.png"));stream.setPosition(0);stream.truncate();
+         require(PNGImageFormat().writeImageToStream(mixer->createComponentSnapshot(mixer->getLocalBounds()),stream),"mixer capture");}
+        if(auto* box=mixerBox.getComponent()){box->setVisible(false);box->dismiss();}
+        const auto file=directory.getChildFile("check.optisynthset");
+        require(saveSet(file),"save the set");
+        player.mix(1).mute=false;player.mix(0).level=1;
+        clearLayer(1);
+        require(!player.mix(1).loaded&&!layers[1].used,"Clear frees layer B");
+        require(openSet(file),"open the set");drain();
+        require(layers[1].used&&layers[1].document.graph.nodes.front().type=="drum.machine"&&player.mix(1).loaded,"the set restores layer B");
+        require(player.mix(1).mute.load()&&std::abs(player.mix(0).level.load()-.8f)<1e-6,"the set restores the mixer");
+        require(layer==0&&document.info.name==aName,"the set restores the edited layer");
+        for(int i=1;i<Player::layerCount;++i)clearLayer(i);
+        player.mix(0).level=1;player.mix(0).mute=false;
+        require(directory.getChildFile("layers-check.txt").replaceWithText(
+            "PASS: A keeps playing while B starts a sound; a preset loaded into B keeps the shared tempo; the Drums shortcut follows the edited layer; "
+            "returning to A restores its editor and keeps B; the header shows the edited layer; the mixer's mute and fader reach the player; "
+            "a set saves and reopens with its layers, mixer and edited layer; Clear frees a layer.\n"),"receipt");
+    }
     // Request 210: the header at the minimum and normal window sizes (docs/ui/HEADER_REDESIGN.md).
     void headerChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
         const std::vector<std::pair<Component*,const char*>> header{{&prevPreset,"previous"},{&nextPreset,"next"},{&favouriteButton,"favourite"},{&presetDisplay,"preset"},
             {&browseButton,"browse"},{&savePreset,"save"},{&variationButton,"randomise"},{&panelViewButton,"panel"},{&modularViewButton,"modular"},{&flowButton,"flow"},
-            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&seqWindowButton,"sequencer window"},{&drumWindowButton,"drum window"},{&audio,"audio"},
+            {&viewMenu,"settings"},{&play,"play"},{&restart,"restart"},{&tempo,"tempo"},{&seqRollButton,"roll seq"},{&position,"position"},{&seqWindowButton,"sequencer window"},{&drumWindowButton,"drum window"},{&layerButtons[0],"layer A"},{&layerButtons[1],"layer B"},{&layerButtons[2],"layer C"},{&layerButtons[3],"layer D"},{&mixButton,"mix"},{&audio,"audio"},
             {&dspMeter,"dsp"},{&silence,"silence"},{&add,"add"},{&remove,"remove"},{&cablesButton,"cables"},{&outputLabel,"output label"},{&output,"output"},
             {&matrixButton,"matrix"},{&focusMode,"focus"},{&zoomOut,"zoom out"},{&zoomLabel,"zoom"},{&zoomIn,"zoom in"},{&zoomFit,"fit"},{&viewHint,"hint"}};
         auto verify=[&](const std::string& where){
@@ -1225,6 +1304,8 @@ public:
             rollClarityChecks(directory);
             headerChecks(directory);
             optidrummerChecks(directory);
+            layerChecks(directory);
+            categoryTagChecks(directory);
             grainSamplerChecks(directory);
         }
         TextEditor typingField;
@@ -2668,6 +2749,9 @@ private:
         menu.addSectionHeader("Presets");
         menu.addItem(30,"Keep the current sequence when loading",true,browser.keepCurrentSequence());
         menu.addItem(31,"Show the preset library folder");
+        menu.addSectionHeader("Layers A to D");
+        menu.addItem(50,"Save set (all layers and the mixer)...");
+        menu.addItem(51,"Open set...");
         menu.addSectionHeader("Audio");
         menu.addItem(41,"Master compressor / limiter",true,player.masterDynamicsEnabled.load());
         menu.addItem(40,"Audio and MIDI devices...");
@@ -2681,6 +2765,16 @@ private:
         else if(result==29)fitDensity();
         else if(result==30)browser.setKeepSequence(!browser.keepCurrentSequence());
         else if(result==31)browser.libraryFolder().revealToUser();
+        else if(result==50||result==51){
+            const auto folder=browser.libraryFolder().getChildFile("Sets");folder.createDirectory();
+            setChooser=std::make_unique<FileChooser>(result==50?"Save set":"Open set",folder,"*.optisynthset");
+            const int flags=result==50?FileBrowserComponent::saveMode|FileBrowserComponent::warnAboutOverwriting:FileBrowserComponent::openMode;
+            setChooser->launchAsync(flags|FileBrowserComponent::canSelectFiles,[safe=SafePointer<RackSynth>(this),save=result==50](const FileChooser& c){
+                if(!safe)return;const auto file=c.getResult();if(file==File())return;
+                if(save){const auto target=file.withFileExtension("optisynthset");if(safe->saveSet(target))safe->message("Saved set "+target.getFileName());}
+                else if(safe->openSet(file))safe->message("Opened set "+file.getFileName());
+            });
+        }
         else if(result==41){
             const bool enabled=!player.masterDynamicsEnabled.load();
             player.masterDynamicsEnabled.store(enabled);prefs.set("masterDynamics",int(enabled));
@@ -2740,6 +2834,13 @@ private:
     }
     TextButton seqRollButton{"Roll seq"};
     TextButton seqWindowButton{"Sequencer"},drumWindowButton{"Drums"};   // request 232
+    // Request 234: layers A–D. The selected layer lives in document, handles and routeHandles
+    // as before; the others are kept here while their runtimes play in the Player.
+    struct StoredLayer { bool used=false; RackDocument document; std::map<std::string,std::shared_ptr<Controls>> handles;
+        std::shared_ptr<RouteControls> routes; std::string presetKey,selected; bool presetDirty=false; int activeCount=0; };
+    std::array<StoredLayer,Player::layerCount> layers;int layer=0;bool switchingLayer=false;
+    std::array<TextButton,Player::layerCount> layerButtons;TextButton mixButton{"Mix"};
+    Component::SafePointer<CallOutBox> mixerBox;std::unique_ptr<FileChooser> setChooser;
     void showSequenceRoll(){
         PopupMenu menu;
         std::vector<std::string> ids;
@@ -3461,6 +3562,140 @@ private:
                 if(!drums&&card->isStepSequencer()){card->openSequencerWindow();return;}
             }
     }
+    // ----- Request 234: layers A–D -----
+    bool otherLayersInUse() const {
+        for(int i=0;i<Player::layerCount;++i)if(i!=layer&&layers[size_t(i)].used)return true;
+        return false;
+    }
+    String layerName(int i) const {
+        const bool used=i==layer||layers[size_t(i)].used;
+        if(!used)return {};
+        const auto& d=i==layer?document:layers[size_t(i)].document;
+        return d.info.name.empty()?String("Untitled patch"):String(d.info.name);
+    }
+    // Switch the layer being edited. Every layer keeps playing; only the editor changes.
+    void selectLayer(int next){
+        next=std::clamp(next,0,Player::layerCount-1);
+        if(next==layer){updateLayerButtons();return;}
+        cancelLoading();closeMovement();
+        auto& out=layers[size_t(layer)];
+        out.used=true;out.document=document;out.handles=handles;out.routes=routeHandles;
+        out.presetKey=presetKey;out.presetDirty=presetDirty;out.activeCount=activeCount;out.selected=selected;
+        player.setLayerGain(layer,document.gain);
+        layer=next;player.selectLayer(next);player.releaseAll();
+        rollUndo.reset();if(variations)variations->setUndoEnabled(false);
+        auto& in=layers[size_t(next)];
+        switchingLayer=true;
+        if(in.used){
+            document=in.document;handles=in.handles;routeHandles=in.routes;activeCount=in.activeCount;
+            presetKey=in.presetKey;presetDirty=in.presetDirty;
+            document.tempo=float(tempo.getValue());
+            player.gain.store(document.gain);gain.setValue(document.gain,dontSendNotification);
+            refresh(in.selected.empty()&&!document.graph.nodes.empty()?document.graph.nodes.front().id:in.selected);
+            if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
+            if(matrixWindow)matrixWindow->refresh(document);
+            updatePresetDisplay();
+        }else{
+            // A free layer starts from the plain template at the shared tempo.
+            RackDocument fresh{rackPreset(0),.25f};fresh.tempo=float(tempo.getValue());
+            if(const auto* f=factoryPreset(0))fresh.info=f->info;
+            commit(std::move(fresh),"source","factory:0");
+        }
+        switchingLayer=false;
+        layers[size_t(next)].used=true;
+        updateLayerButtons();
+        message("Editing layer "+String::charToString(juce_wchar('A'+next))+": "+layerName(next)+". Every layer keeps playing.");
+    }
+    // Stop a layer that is not being edited and free it.
+    void clearLayer(int i){
+        if(i<0||i>=Player::layerCount||i==layer)return;
+        player.clearLayer(i);layers[size_t(i)]=StoredLayer{};
+        auto& m=player.mix(i);m.level=1;m.pan=0;m.mute=false;m.solo=false;m.keys=false;
+        updateLayerButtons();
+    }
+    void updateLayerButtons(){
+        for(int i=0;i<Player::layerCount;++i){
+            auto& b=layerButtons[size_t(i)];
+            const bool used=i==layer||layers[size_t(i)].used;
+            b.setToggleState(i==layer,dontSendNotification);
+            b.setColour(TextButton::textColourOffId,used?paper:Colour(0xff7d878c));
+            const auto letter=String::charToString(juce_wchar('A'+i));
+            b.setTooltip(used?"Layer "+letter+": "+layerName(i)+(i==layer?" (editing)":". Click to edit; it keeps playing."):"Layer "+letter+": empty. Click to start a sound here.");
+        }
+        if(mixerBox)if(auto* m=dynamic_cast<optiui::LayerMixer*>(mixerBox->getChildComponent(0)))m->refresh();
+    }
+    void showMixer(){
+        auto mixer=std::make_unique<optiui::LayerMixer>(player);
+        mixer->layerName=[this](int i){return layerName(i);};
+        mixer->selectedLayer=[this]{return layer;};
+        mixer->editLayer=[this](int i){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),i]{if(safe)safe->selectLayer(i);});};
+        mixer->clearLayer=[this](int i){clearLayer(i);};
+        mixerBox=&CallOutBox::launchAsynchronously(std::move(mixer),mixButton.getScreenBounds(),nullptr);
+    }
+    // A set is every layer's patch, the mixer and the shared tempo.
+    bool saveSet(const File& file){
+        try{
+            juce::Array<var> list;
+            for(int i=0;i<Player::layerCount;++i){
+                auto* o=new DynamicObject;const bool used=i==layer||layers[size_t(i)].used;
+                o->setProperty("used",used);
+                if(used){
+                    o->setProperty("patch",rackJSON(i==layer?document:layers[size_t(i)].document));
+                    o->setProperty("preset",String(i==layer?presetKey:layers[size_t(i)].presetKey));
+                }
+                const auto& m=player.mix(i);auto* mix=new DynamicObject;
+                mix->setProperty("level",double(m.level.load()));mix->setProperty("pan",double(m.pan.load()));
+                mix->setProperty("mute",m.mute.load());mix->setProperty("solo",m.solo.load());mix->setProperty("keys",m.keys.load());
+                o->setProperty("mix",var(mix));list.add(var(o));
+            }
+            auto* root=new DynamicObject;
+            root->setProperty("format","optisynth-set");root->setProperty("version",1);
+            root->setProperty("tempo",tempo.getValue());root->setProperty("selected",layer);root->setProperty("layers",list);
+            if(!file.replaceWithText(JSON::toString(var(root),false)))throw std::runtime_error("Could not write the set");
+            return true;
+        }catch(const std::exception& e){message(String("Set not saved: ")+e.what(),true);return false;}
+    }
+    bool openSet(const File& file){
+        try{
+            const auto root=JSON::parse(file.loadFileAsString());
+            if(root["format"].toString()!="optisynth-set"||int(root["version"])!=1)throw std::runtime_error("Not an Optisynth set");
+            const auto* list=root["layers"].getArray();
+            if(!list||list->size()!=Player::layerCount)throw std::runtime_error("A set has four layers");
+            const int chosen=std::clamp(int(root["selected"]),0,Player::layerCount-1);
+            const float setTempo=std::clamp(float(double(root["tempo"])),20.f,300.f);
+            // Prepare every layer first, so a bad file leaves the current set playing.
+            std::array<std::optional<RackDocument>,Player::layerCount> docs;
+            for(int i=0;i<Player::layerCount;++i){
+                const auto& v=(*list)[i];
+                if(!bool(v["used"]))continue;
+                auto d=readRack(v["patch"]);d.tempo=setTempo;prepareSamples(d);docs[size_t(i)]=std::move(d);
+            }
+            if(!docs[size_t(chosen)])throw std::runtime_error("The selected layer of the set is empty");
+            cancelLoading();closeMovement();
+            for(int i=0;i<Player::layerCount;++i){
+                const auto& v=(*list)[i];
+                auto& m=player.mix(i);const auto& mv=v["mix"];
+                m.level=std::clamp(float(double(mv.getProperty("level",1.0))),0.f,1.5f);m.pan=std::clamp(float(double(mv.getProperty("pan",0.0))),-1.f,1.f);
+                m.mute=bool(mv.getProperty("mute",false));m.solo=bool(mv.getProperty("solo",false));m.keys=bool(mv.getProperty("keys",false));
+                if(i==chosen)continue;
+                if(!docs[size_t(i)]){player.clearLayer(i);layers[size_t(i)]=StoredLayer{};continue;}
+                auto& d=*docs[size_t(i)];
+                auto runtime=std::make_unique<Runtime>(d.graph,sampleBank(d),d.spectral);
+                StoredLayer s;s.used=true;s.document=d;s.routes=runtime->routeControls();s.activeCount=int(runtime->activeModules());
+                for(const auto& n:d.graph.nodes)s.handles[n.id]=runtime->controls(n.id);
+                s.presetKey=v["preset"].toString().toStdString();s.presetDirty=false;
+                player.setLayerGain(i,d.gain);player.publish(i,std::move(runtime));
+                layers[size_t(i)]=std::move(s);
+            }
+            layer=chosen;player.selectLayer(chosen);layers[size_t(chosen)]=StoredLayer{};layers[size_t(chosen)].used=true;
+            tempo.setValue(setTempo,dontSendNotification);player.tempo.store(setTempo);
+            switchingLayer=true;
+            const bool ok=commit(std::move(*docs[size_t(chosen)]),"",(*list)[chosen]["preset"].toString().toStdString());
+            switchingLayer=false;
+            updateLayerButtons();
+            return ok;
+        }catch(const std::exception& e){switchingLayer=false;message(String(file.getFileName())+": "+e.what(),true);return false;}
+    }
     void updateWindowShortcuts(){
         bool steps=false,drums=false;
         for(const auto& card:hardware.modules){steps|=card->isStepSequencer();drums|=bool(card->drum);}
@@ -3553,6 +3788,8 @@ private:
         } catch(const std::exception& e){refresh(selected);message(String("Route unchanged: ")+e.what(),true);return false;}
     }
     void install(RackDocument next,std::unique_ptr<Runtime> runtime,const std::string& target,const std::string& presetLoad={},bool movementEdit=false) {
+        // Request 234: one tempo for all layers; a preset brings its tempo only when it plays alone.
+        if(otherLayersInUse())next.tempo=float(tempo.getValue());
         rollUndo.reset();
         if(variations)variations->setUndoEnabled(false);
         if(movementEdit){
@@ -3579,6 +3816,7 @@ private:
         if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
         if(matrixWindow)matrixWindow->refresh(document);
         message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");updatePresetDisplay();
+        updateLayerButtons();
     }
     void cancelLoading(){if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
     void collectSamples(){if(auto r=sampleLoader.take()){
@@ -3671,7 +3909,7 @@ private:
         routes.setText(text,false);rack.updateContent();refreshing=false;
         std::map<std::string,std::string> openEditors;
         auto remember=[&](const ModulePanel& p){
-            if(p.sequencerWindowOpen())openEditors[p.instance]=p.current;
+            if(!switchingLayer&&p.sequencerWindowOpen())openEditors[p.instance]=p.current;   // a layer switch closes the old layer's windows
         };
         remember(editor);
         for(const auto& card:hardware.modules)remember(*card);

@@ -2212,3 +2212,42 @@ Answers the question in requests 231–232: the uncommitted request 220 work in 
 - **Next:** build, check and install 0.0.67.
 
 Delivered as 0.0.67 (executable SHA-256 `59ddd3385db8…`). make test and the native suite passed. The roll audit could not run because the workload launcher stopped it under host memory pressure; it is still owed.
+
+## 234 — Layers A–D so drums play alongside other sounds, or an intuitive mixer
+
+```text
+we need layers ABCD where drums can play alongside other elements
+or an intuitive mixer
+```
+
+Today one patch plays at a time, so adding Optidrummer to a synth sound means patching it into that sound's rack. Plan: four layers (A–D), each a complete patch, playing together on the shared transport, with a mixer giving each layer level, pan, mute, solo and a keys switch.
+
+**Outcome.** Delivered in 0.0.68 (executable `0dfc0422614f…`): layers A–D, the Mix panel, and Save set and Open set. See `docs/architecture/LAYERS.md`.
+
+## 235 — New categories, and tags that auto-complete
+
+```text
+I also need to be able to add new categories and tags should auto-complete
+```
+
+Sent during the request 234 build. Today the save form offers a fixed category list (Pad, Keys, Lead … Template), and tags are typed by hand. Plan:
+- **Categories:** let the save form add a new category, remembered in the library and offered in the browser's filter.
+- **Tags:** suggest existing tags from the factory presets and the library while you type.
+
+**Outcome.** Delivered in 0.0.68:
+- the category list offers the library's own categories and "New category…";
+- an empty category is refused with a note;
+- tags suggest up to six words in use (words that start with what you typed first, then ones containing it), skipping tags already listed. Tab or a click completes.
+
+## 236 — Keep backups of the presets
+
+```text
+also I'd like to keep backups of the presets
+```
+
+Sent while 0.0.68 was being qualified. Plan for the user preset library:
+- a dated copy each day the app saves or opens presets, with the last 30 kept;
+- the previous version of a preset kept whenever a save replaces it;
+- "Back up presets now" and "Show preset backups" in Settings.
+
+Backups never delete or move a preset in the library itself.
