@@ -343,6 +343,51 @@ public:
         if((!down.mods.isPopupMenu() && !button.isDown()) || window->getComponentAt(pos)!=hit)throw std::runtime_error("Module die lost the pointer before release");
         hit->mouseUp(down);
     }
+    // Request 216: the grain sampler in the app (docs/architecture/GRAIN_SAMPLER.md).
+    void grainSamplerChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
+        auto capture=[&](const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"Grain capture");};
+        std::string levels;
+        for(int which:{52,53,54}){
+            // Render the patch as shipped: loading in the app may keep the current sequencer.
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto ref=shipped.samples.find("grains");
+            require(ref!=shipped.samples.end()&&ref->second.data&&!ref->second.data->left.empty(),"The built-in vowels load in stereo");
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            require(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f,"Grain factory patch sounds: "+shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+        }
+        require(loadFactory(52),"Grain card fixture");drain();
+        focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+        auto* card=hardware.find("grains");require(card&&card->isShowing(),"The grain sampler card shows in the rack");
+        require(card->sampleButton.isVisible()&&card->sampleName.getText()=="Built-in vowels","The card offers Load WAV and names the recording");
+        // The waveform follows the scan point and the latest grain.
+        card->grainControls->meters[kGrainScan].store(.61f);card->grainControls->meters[kGrainLastStart].store(.6f);card->grainControls->meters[kGrainEnvelope].store(.9f);
+        card->tickMovement();require(std::abs(card->grainShown[0]-.61f)<1e-4f&&std::abs(card->grainShown[2]-.9f)<1e-4f,"The waveform follows the playing voice");
+        rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("grain-card.png");
+        setSize(1120,800);resized();rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("grain-card-minimum.png");setSize(1440,940);resized();
+        card->grainControls->meters[kGrainEnvelope].store(0.f);
+        // Load a stereo WAV through the panel path, then save and recall the reference.
+        {
+            const auto wav=directory.getChildFile("grain-stereo-fixture.wav");wav.deleteFile();
+            std::unique_ptr<FileOutputStream> stream(wav.createOutputStream());require(stream!=nullptr,"Fixture stream");
+            WavAudioFormat format;std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,16,{},0));require(writer!=nullptr,"Fixture writer");stream.release();
+            AudioBuffer<float> audio(2,48000);for(int i=0;i<48000;++i){audio.setSample(0,i,.4f*std::sin(.02f*float(i)));audio.setSample(1,i,.4f*std::sin(.031f*float(i)));}
+            require(writer->writeFromAudioSampleBuffer(audio,0,48000),"Fixture write");writer.reset();
+            card->sampleDropped(wav);drain();
+            const auto ref=document.samples.find("grains");
+            require(ref!=document.samples.end()&&ref->second.path==wav.getFullPathName().toStdString()&&ref->second.data&&ref->second.data->left.size()==48000,"A dropped stereo WAV replaces the recording in stereo");
+            const auto again=readRack(rackJSON(document));
+            require(again.samples.count("grains")&&again.samples.at("grains").path==ref->second.path,"The recording reference saves and recalls with the patch");
+            require(rollListen(document).rms>1e-3,"The grain sampler plays the dropped WAV");
+        }
+        setView("panel",false);resized();capture("grain-panel.png");
+        require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
+    }
     // Request 210: the header at the minimum and normal window sizes (docs/ui/HEADER_REDESIGN.md).
     void headerChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
@@ -1102,6 +1147,7 @@ public:
             patchMatrixChecks(directory);
             rollClarityChecks(directory);
             headerChecks(directory);
+            grainSamplerChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -2212,7 +2258,8 @@ public:
         require(render(factoryDocument(3,.25f).graph)==render(starterDocument(3,.25f).graph),"Catalogue load keeps starter audio");
         require(parseTags(" Warm, Berlin School ,poly_mod,warm,, ")==std::vector<std::string>{"warm","berlin-school","poly-mod"},"Tag normalisation and de-duplication");
         auto filterCount=[&](PresetFilter f){browser.filter=std::move(f);browser.applyFilter();return browser.visibleCount();};
-        {PresetFilter f;f.category="Pad";require(filterCount(f)==5,"Pad category");}
+        {PresetFilter f;f.category="Pad";require(filterCount(f)==6,"Pad category");}   // five analog and wavetable pads, and Frozen vowels (request 216)
+        {PresetFilter f;f.tags={"granular","sample"};require(filterCount(f)==3,"The granular and sample tags find the grain sampler patches");}
         {PresetFilter f;f.category="Ostinato";require(filterCount(f)==2&&((browser.visibleEntry(0).starter==24&&browser.visibleEntry(1).starter==49)||(browser.visibleEntry(0).starter==49&&browser.visibleEntry(1).starter==24)),"Ostinato category");}
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
         {PresetFilter f;f.tags={"analog","ambient"};require(filterCount(f)==2,"Tags combine with AND");}
@@ -3456,7 +3503,7 @@ private:
     }
     void loadSample(const std::string& id,const File& file){
         auto next=document;
-        if(std::none_of(next.graph.nodes.begin(),next.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id&&n.type=="sample.player";}))return;
+        if(std::none_of(next.graph.nodes.begin(),next.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id&&(n.type=="sample.player"||n.type=="sample.grain");}))return;
         next.samples[id]={file.getFullPathName().toStdString(),{},{}};commit(std::move(next),id);
     }
     void bindSamplePanel(ModulePanel& p,const std::string& id){

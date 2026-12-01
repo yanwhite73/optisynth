@@ -1,5 +1,7 @@
 #include "sample.h"
 #include <algorithm>
+#include <array>
+#include <vector>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -149,6 +151,8 @@ SamplePtr decodeWave(const std::vector<uint8_t>& bytes,const CancelSample& cance
     need(u32(fmt+8)==uint64_t(rate)*align,"Invalid WAV byte rate");
     const auto frames=dataSize/align;need(frames<=maximumSampleFrames,"Decoded sample exceeds 32 MiB");
     auto s=std::make_shared<SampleData>();s->rate=rate;s->sourceChannels=channels;s->mono.resize(frames);
+    const bool keepStereo=channels==2&&frames<=maximumStereoFrames;
+    if(keepStereo){s->left.resize(frames);s->right.resize(frames);}
     uint64_t hash=14695981039346656037ull;
     for(size_t i=0;i<bytes.size();++i){if((i&65535)==0)cancel(cancelled);hash=(hash^bytes[i])*1099511628211ull;}
     std::ostringstream hex;hex<<std::hex<<std::setfill('0')<<std::setw(16)<<hash;s->fingerprint=hex.str();
@@ -161,6 +165,7 @@ SamplePtr decodeWave(const std::vector<uint8_t>& bytes,const CancelSample& cance
                 const int64_t signedValue=(word&(uint32_t(1)<<(bits-1)))?int64_t(word)-(int64_t(1)<<bits):word;
                 value=double(signedValue)/double(int64_t(1)<<(bits-1));}
             need(std::isfinite(value)&&std::abs(value)<=16,"WAV contains nonfinite or extreme sample values");sum+=value;
+            if(keepStereo)(channel?s->right:s->left)[i]=float(value);
         }
         s->mono[i]=float(sum/channels);
     }
@@ -175,6 +180,49 @@ SamplePtr loadWave(const std::string& path,const CancelSample& cancelled){
     std::vector<uint8_t> bytes(static_cast<size_t>(size));file.seekg(0);
     for(size_t p=0;p<bytes.size();){cancel(cancelled);auto n=std::min(size_t(65536),bytes.size()-p);file.read(reinterpret_cast<char*>(bytes.data()+p),std::streamsize(n));need(bool(file),"Could not read complete WAV");p+=n;}
     return decodeWave(bytes,cancelled);
+}
+SamplePtr vowelSample(){
+    // Three voices of an A major chord, harmonics shaped by three formants that move ah > oh > oo > eh,
+    // with a slow vibrato that differs between the channels and a little breath noise.
+    constexpr double rate=48000,seconds=6;const size_t frames=size_t(rate*seconds);
+    auto s=std::make_shared<SampleData>();s->fingerprint="builtin-vowels-v1";s->sourceChannels=2;
+    s->left.assign(frames,0.f);s->right.assign(frames,0.f);s->mono.resize(frames);
+    std::array<float,4096> table{};for(size_t i=0;i<table.size();++i)table[i]=float(std::sin(6.283185307179586*double(i)/double(table.size())));
+    struct Vowel{double f[3],a[3];};
+    const Vowel vowels[4]={{{730,1090,2440},{1,.5,.25}},{{570,840,2410},{1,.45,.12}},{{300,870,2240},{1,.25,.06}},{{530,1840,2480},{1,.4,.2}}};
+    const double roots[3]={110.0,164.8138,277.1826};
+    for(int channel=0;channel<2;++channel){
+        auto& out=channel?s->right:s->left;
+        for(int v=0;v<3;++v){
+            const double detune=std::exp2((channel?2.0:-2.0)/1200.0),vibratoPhase=channel*1.3+v*2.1;
+            const int harmonics=std::max(1,int(5000.0/roots[v]));
+            std::vector<double> phase(size_t(harmonics),0.0);
+            for(size_t start=0;start<frames;start+=64){
+                const double t=double(start)/rate,where=std::clamp(t/seconds*3.0,0.0,2.999);
+                const int k=int(where);const double m=where-k;
+                double f[3],a[3];for(int j=0;j<3;++j){f[j]=vowels[k].f[j]+(vowels[k+1].f[j]-vowels[k].f[j])*m;a[j]=vowels[k].a[j]+(vowels[k+1].a[j]-vowels[k].a[j])*m;}
+                const double vibrato=1+.004*std::sin(6.283185307179586*5.1*t+vibratoPhase),swell=.75+.25*std::sin(6.283185307179586*.23*t+v);
+                for(int h=1;h<=harmonics;++h){
+                    const double fh=roots[v]*detune*vibrato*h;double gain=0;
+                    for(int j=0;j<3;++j){const double x=(fh-f[j])/(60+.06*f[j]);gain+=a[j]/(1+x*x);}
+                    gain*=swell/std::sqrt(double(h));
+                    const double step=fh/rate*double(table.size());auto& p=phase[size_t(h-1)];
+                    for(size_t i=start;i<std::min(frames,start+64);++i){const size_t at=size_t(p);const double frac=p-double(at);
+                        const double value=table[at&4095]+frac*(table[(at+1)&4095]-table[at&4095]);out[i]+=float(gain*value);p+=step;if(p>=4096)p-=4096;}
+                }
+            }
+        }
+        uint32_t noise=channel?91u:17u;double low=0,high=0;
+        for(size_t i=0;i<frames;++i){noise=noise*1664525u+1013904223u;const double white=double(noise)/4294967295.*2-1;
+            low+=.08*(white-low);high=white-low;out[i]+=float(.02*high);}
+    }
+    float peak=0;for(size_t i=0;i<frames;++i)peak=std::max({peak,std::abs(s->left[i]),std::abs(s->right[i])});
+    const float scale=peak>0?.8f/peak:1.f;
+    for(size_t i=0;i<frames;++i){
+        const float fade=float(std::min({1.0,double(i)/2400.0,double(frames-1-i)/2400.0}));
+        s->left[i]*=scale*fade;s->right[i]*=scale*fade;s->mono[i]=.5f*(s->left[i]+s->right[i]);}
+    preview(*s);s->strikePeak=std::max(.001f,*std::max_element(s->peaks.begin(),s->peaks.end()));
+    s->strike=describeStrike(s->mono,s->rate);return s;
 }
 SamplePtr demoSample(){
     auto s=std::make_shared<SampleData>();s->fingerprint="builtin-click-v1";s->mono.resize(4800);uint32_t noise=17;

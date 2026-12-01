@@ -2017,3 +2017,18 @@ Yan heard little change at 81% Amount with route reroll enabled. The 0.0.62 audi
 The handover now applies changed parameters, bypass and sequencer scores to retained handles for matching module instances and types. The new wiring retains the existing transport. A regression linked against 0.0.63 failed when a filter cutoff change accompanied a live rewire. The regression compares playback during the edit and undo, sample by sample, to an uninterrupted reference with a direct cutoff edit. The native Vary check also compares playing controls to the accepted patch. The library impact audit checks the transferred controls after a render block when rerouting is enabled. Use these playback checks alongside fresh patch renders when changing structural edits.
 
 Delivered standalone 0.0.64 at the canonical Release path. The installed executable matches the signed candidate (SHA-256 `3a596e617089…`). Passed 673 optimised modular checks, 659 under ASan/UBSan, the native suite and device output check. Across 62 factory and repository presets, all 118 accepted rolls matched live controls: 56 at default ranges with rerouting on, 62 at the saved 100% settings. Six default draws found no eligible control. Receipts are in `build/studies/live-vary-218/` and `build/reviews/live-vary-0.0.64/`.
+
+## 1 December 2026 — Grain sampler, slice 1 (request 216)
+
+**Design.** The contract is in `docs/architecture/GRAIN_SAMPLER.md`. Grains latch their settings at onset, so knob moves never click, and reads use cubic Hermite interpolation. The module keeps a preallocated pool of 32 grains per voice, with Poisson onsets in Cloud mode and a deterministic seed for each voice. Stereo WAVs now keep their channels, up to 87 s. A deterministic built-in vowel recording lets the factory sounds work without files.
+
+The Voice mixer's input is mono, and the mixer sums each voice to mono before spreading the voices across the field. So the module has a mono output for voice groups in addition to its stereo output.
+
+**Mistakes caught by checks.**
+- *Frozen vowels measured at rms 0.0007.* The new native check loaded it through the browser with "keep current sequence" on. It inherited a stopped sequencer, so no notes played. The check now renders each patch as shipped. A probe also showed that the polyphonic patch really was about 20 dB below the other factory sounds. The patch gains now come from measurement, giving rms 0.0296, 0.0301 and 0.0288.
+- *An existing browser check expected five Pad presets.* It now expects six, and a second check finds the three new sounds by their tags.
+
+**Display.** Size, Attack and Release first read in milliseconds with three decimals ("180.000 ms"). They now use seconds, like the envelopes.
+
+**Evidence.** 695 modular checks, the native suite, and roll audits at the default settings (45 patches) and at Yan's settings (148 patches, 1 draw per mode). All are recorded in the contract.
+

@@ -6,6 +6,7 @@
 #include "Icons.h"
 #include "../src/modular/player.h"
 #include "../src/modular/granular_tape.h"
+#include "../src/modular/grain_sampler.h"
 #include "../src/modular/physical_resonator.h"
 #include "../src/modular/texture_clouds.h"
 #include "../src/modular/macro_oscillator.h"
@@ -29,6 +30,7 @@ Colour panelColour(const std::string& id) {
     if(id=="seq.memory")return Colour(0xffb9cdbd);
     if(isSequencer(id))return Colour(0xffc9bf91);
     if(id=="sample.player")return Colour(0xffd7ca96);
+    if(id=="sample.grain")return Colour(0xffc6b4dc);
     if(id=="spectral.engine")return Colour(0xff8ebecb);
     if(id=="analog.dual_lpg")return Colour(0xff30383b);
     if(id=="fx.prism_tank")return Colour(0xffabb8d7);
@@ -57,6 +59,7 @@ int panelWidth(const std::string& id) {
     if(isSequencer(id))return 560;
     if(id=="spectral.engine")return 580;
     if(id=="sample.player")return 340;
+    if(id=="sample.grain")return 470;
     if(id=="spectral.ahdsfr")return 330;
     if(id.rfind("spectral.",0)==0&&panel(id).family=="filter")return 290;
     if(id=="analog.vco"||id=="analog.filter")return 290;
@@ -914,6 +917,30 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             y+=h+gap;
         }
     }
+    // Request 216: the recording, the scan point with its spray range, the grain window and the latest grain.
+    void paintGrainWave(Graphics& g){
+        const auto wave=waveArea.toFloat();g.setColour(Colour(0xff15181a));g.fillRoundedRectangle(wave,3);
+        if(!sample){g.setColour(paper.withAlpha(.6f));g.setFont(font(text::label));g.drawText(samplePath.empty()?"LOAD OR DROP A WAV":"CONNECT TO LOAD THE RECORDING",waveArea,Justification::centred);return;}
+        const auto accent=Colour(0xffc6b4dc);const float mid=wave.getCentreY(),half=wave.getHeight()*.42f;
+        const double seconds=double(sample->mono.size())/sample->rate;
+        auto value=[&](const char* id,float fallback){auto* c=control(id);return c?float(c->slider.getValue()):fallback;};
+        const bool playing=grainControls&&grainShown[2]>0;
+        const float scan=playing?grainShown[0]:value("position",.3f);
+        const float spray=float(grainSpraySeconds(value("spray",.15f))/seconds),size=float(value("size",.12f)/seconds);
+        auto x=[&](float at){return wave.getX()+(at-std::floor(at))*wave.getWidth();};
+        g.setColour(accent.withAlpha(.14f));
+        for(float s0:{scan-spray,scan-spray+1.f,scan-spray-1.f}){const float a=std::max(wave.getX(),wave.getX()+s0*wave.getWidth()),b=std::min(wave.getRight(),wave.getX()+(s0+2*spray+size)*wave.getWidth());if(b>a)g.fillRect(a,wave.getY(),b-a,wave.getHeight());}
+        g.setColour(accent.withAlpha(.85f));
+        for(size_t i=0;i<sample->peaks.size();++i){const float px=wave.getX()+(float(i)+.5f)*wave.getWidth()/128.f,amplitude=std::min(1.f,sample->peaks[i]/std::max(.001f,sample->strikePeak))*half;g.drawLine(px,mid-amplitude,px,mid+amplitude,1.2f);}
+        // The grain window from the scan point, drawn at the recording's own speed.
+        Path window;const float wx=x(scan),ww=std::max(2.f,size*wave.getWidth());
+        for(int i=0;i<=24;++i){const float t=float(i)/24.f,y=wave.getBottom()-2-(wave.getHeight()-6)*(.5f-.5f*std::cos(6.2831853f*t));if(i==0)window.startNewSubPath(wx,y);else window.lineTo(std::min(wave.getRight(),wx+t*ww),y);}
+        g.setColour(Colour(0xffe6b450).withAlpha(.8f));g.strokePath(window,PathStrokeType(1.3f));
+        g.setColour(teal);g.drawLine(wx,wave.getY(),wx,wave.getBottom(),1.6f);
+        if(playing){g.setColour(Colours::white.withAlpha(std::clamp(grainShown[2],.25f,1.f)));g.fillEllipse(Rectangle<float>(6,6).withCentre({x(grainShown[1]),mid}));}
+        g.setColour(paper.withAlpha(.6f));g.setFont(font(10.5f));
+        g.drawText(String(seconds,1)+" s  "+(sample->left.empty()?"mono":"stereo"),wave.reduced(5,2).toNearestInt(),Justification::bottomRight);
+    }
     void paintTapeLegends(Graphics& g,Colour ink2){
         int y=content.getY();
         for(const auto& [legend,items]:customRows()){
@@ -977,14 +1004,14 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(activated && !dynamic_cast<Jack*>(e.eventComponent))activated();
         if(e.mods.isPopupMenu()&&e.eventComponent==this&&rowMenu)rowMenu();   // right-click on the card body or header
     }
-    bool isInterestedInFileDrag(const StringArray& files) override {return current=="sample.player"&&files.size()==1&&files[0].endsWithIgnoreCase(".wav");}
+    bool isInterestedInFileDrag(const StringArray& files) override {return (current=="sample.player"||current=="sample.grain")&&files.size()==1&&files[0].endsWithIgnoreCase(".wav");}
     void filesDropped(const StringArray& files,int,int) override {
         if(!isInterestedInFileDrag(files))return;
         // Loading can replace this panel. Dispatch after the drag callback returns.
         auto callback=sampleDropped;auto file=File(files[0]);MessageManager::callAsync([safe=SafePointer<ModulePanel>(this),callback,file]{if(safe&&callback)callback(file);});
     }
     void setSample(const std::string& path,SamplePtr data){samplePath=path;sample=std::move(data);
-        const String name=path.empty()?"Drop a WAV here":path=="builtin:click"?"Built-in percussive click":File(String(path)).getFileName();
+        const String name=path.empty()?"Drop a WAV here":path=="builtin:click"?"Built-in percussive click":path=="builtin:vowels"?"Built-in vowels":File(String(path)).getFileName();
         strokeRole.setText(sample?"Suggested: "+String(sample->strike.role):String(),dontSendNotification);
         if(sample){
             const auto& profile=sample->strike;
@@ -993,7 +1020,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             if(profile.bodyHz>0)details+="\nEstimated ringing body "+String(profile.bodyHz,0)+" Hz";
             strokeRole.setTooltip(details);
         }else strokeRole.setTooltip({});
-        sampleName.setText(name,dontSendNotification);sampleName.setTooltip(String(path)+(sample?"\n"+String(sample->mono.size()/sample->rate,2)+" s / "+String(sample->sourceChannels)+" channel(s) to mono\nWAV files stay external to the saved patch.":"\nSample loads when this module is connected."));repaint();
+        sampleName.setText(name,dontSendNotification);sampleName.setTooltip(String(path)+(sample?"\n"+String(sample->mono.size()/sample->rate,2)+" s / "+String(sample->sourceChannels)+(sample->left.empty()?String(" channel(s) to mono"):String(" channels kept in stereo"))+"\nWAV files stay external to the saved patch.":"\nSample loads when this module is connected."));repaint();
     }
     std::string selected() const {int i=choice.getSelectedId()-1;return i>=0&&i<int(types.size())?types[size_t(i)]:types.front();}
     void select(const std::string& type) {auto it=std::find(types.begin(),types.end(),type);if(it==types.end())throw std::invalid_argument("Wrong module family: "+type);choice.setSelectedId(int(it-types.begin())+1,dontSendNotification);}
@@ -1001,7 +1028,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         memoryStrip.reset();
         if(type=="seq.memory"){memoryStrip=std::make_unique<optiui::MemoryStrip>(controls,changed);addAndMakeVisible(*memoryStrip);}
         current=type;plate=faceplate(type);family=panel(type).family;routed=bool(controls);select(type);sequence.reset();performance.reset();referenceSequence.reset();knobs.clear();jacks.clear();look.markings=panelInk(type);
-        sampleButton.setVisible(type=="sample.player");sampleName.setVisible(type=="sample.player");strokeRole.setVisible(type=="sample.player");
+        sampleButton.setVisible(type=="sample.player"||type=="sample.grain");sampleName.setVisible(type=="sample.player"||type=="sample.grain");strokeRole.setVisible(type=="sample.player");
+        grainControls=type=="sample.grain"?controls:nullptr;grainShown={-1,-1,-1};
         for(auto* b:{&freezeButton,&seedButton,&qualityButton,&assignButton}){b->setVisible(type=="fx.granular_tape");b->legendColour=panelInk(type);}
         tapeControls=type=="fx.granular_tape"?controls:nullptr;seedHeld=false;
         for(auto* b:{&polyButton,&modelButton}){b->setVisible(type=="resonator.physical");b->legendColour=panelInk(type);}
@@ -1106,7 +1134,15 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){if(memoryStrip)memoryStrip->repaint();for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();tickAether();}
+    void tickMovement(){if(memoryStrip)memoryStrip->repaint();for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();tickAether();tickGrains();}
+    // Request 216: the grain sampler's waveform follows the scan point, the latest grain and the voice level.
+    void tickGrains(){
+        if(current!="sample.grain"||!grainControls)return;
+        const std::array<float,3> now{grainControls->meters[kGrainScan].load(std::memory_order_relaxed),grainControls->meters[kGrainLastStart].load(std::memory_order_relaxed),
+                                      grainControls->meters[kGrainEnvelope].load(std::memory_order_relaxed)};
+        if(std::abs(now[0]-grainShown[0])>.001f||std::abs(now[1]-grainShown[1])>.001f||std::abs(now[2]-grainShown[2])>.01f){grainShown=now;repaint(waveArea.expanded(2));}
+    }
+    std::shared_ptr<Controls> grainControls;std::array<float,3> grainShown{-1,-1,-1};
     void paintOverChildren(Graphics& g) override {if(isTape())paintTapeLights(g);if(isClouds())paintCloudLights(g);if(isAether())paintAetherLights(g);}
     void setConnections(const GraphSpec& graph) {
         bindMovement(graph);
@@ -1140,6 +1176,9 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     }
     std::vector<std::vector<Control*>> gridRows() const {
         if(current=="sample.player")return {{control("transpose"),control("root_note"),control("level")},{control("start"),control("end")}};
+        if(current=="sample.grain")return {{control("position"),control("scan"),control("size"),control("density"),control("shape")},
+                                           {control("spray"),control("pitch"),control("pitch_spray"),control("reverse"),control("spread")},
+                                           {control("mode"),control("root_note"),control("attack"),control("release"),control("level")}};
         std::vector<std::vector<Control*>> rows;for(const auto& r:controlRows(current)){rows.emplace_back();for(const auto& id:r)rows.back().push_back(control(id));}
         return rows;
     }
@@ -1162,6 +1201,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(editorContent())return {0,0,panelWidth(current)-2*pad,300};   // sequencer editors keep their own layouts
         if(current=="spectral.engine")return {0,0,3*cw+2*gap,28+gap+28+gap+2*ch+gap};
         if(current=="sample.player")return {0,0,std::max(total(columnWidths(gridRows())),3*cw+2*gap),26+gap+36+gap+44+gap+2*ch+gap};
+        if(current=="sample.grain")return {0,0,std::max(total(columnWidths(gridRows())),5*cw+4*gap),26+gap+18+gap+72+gap+3*ch+2*gap};
         if(knobs.empty())return {0,0,150,48};
         const auto rows=gridRows();
         if(isMeteredMix())return {0,0,total(columnWidths(rows))+gap+176,std::max(80,int(rows.size())*ch+int(rows.size()-1)*gap)};
@@ -1201,6 +1241,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             }
         }
         if(hasCustomFace())paintTapeLegends(g,ink2);
+        if(current=="sample.grain")paintGrainWave(g);
         if(current=="sample.player"){
             const auto wave=waveArea.toFloat();g.setColour(ink);g.fillRoundedRectangle(wave,2);
             if(sample&&knobs.size()>3){const float start=float(knobs[2]->slider.getValue()),end=float(knobs[3]->slider.getValue());const float mid=wave.getCentreY(),half=wave.getHeight()*.45f;
@@ -1282,6 +1323,12 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 for(int i=0;i<6&&subpage*6+i<int(visible.size());++i)rows[size_t(i/3)].push_back(knobs[size_t(visible[size_t(subpage*6+i)])].get());
                 if(rows[1].empty())rows.pop_back();grid(rows,area);
             }
+            return;
+        }
+        if(current=="sample.grain"){
+            auto area=content;sampleButton.setBounds(area.removeFromTop(26));
+            area.removeFromTop(gap);sampleName.setBounds(area.removeFromTop(18));area.removeFromTop(gap);waveArea=area.removeFromTop(72);area.removeFromTop(gap);
+            grid(gridRows(),area);
             return;
         }
         if(current=="sample.player"){

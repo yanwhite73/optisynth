@@ -8,6 +8,27 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.65 — Grain sampler
+
+A new source module, **Grain sampler** (request 216), plays a stereo recording as grains.
+- **Modes:** **Grains** (regular onsets) or **Cloud** (random onsets).
+- **Controls:**
+  - Position, and Scan, which moves the read point: 0 freezes it, and 1 plays at the recording's own speed at any pitch, which is time-stretching.
+  - Size (0.002–2 s), Density (overlapping grains), and Shape (a percussive, bell or swell window).
+  - Spray (random start up to 2 s), Pitch and Pitch spray, Reverse probability and stereo Spread.
+  - Attack and Release.
+- **Grain behaviour:** each grain fixes its settings when it starts, so turning knobs never clicks.
+- **Card:** **Load WAV**, or drop a file. The waveform shows the scan point, the spray range, the grain window and the latest grain.
+- **Sockets:** Position, Size and Density CV, Trigger in, and a grain trigger out. A mono output feeds the Voice mixer for chords.
+- **Stereo:** stereo WAVs up to 87 s now keep both channels.
+
+**Three factory sounds** use a built-in vowel recording, so they need no files:
+- **Vowel cloud** (Texture);
+- **Frozen vowels** (Pad, 8 voices);
+- **Vowel stretch** (Keys).
+
+**Not in this version:** slices, a crossfaded sampler mode, live capture, Generate using the grain sampler, and higher-quality interpolation for large upward transpositions (see `docs/architecture/GRAIN_SAMPLER.md`).
+
 ## 0.0.64 — Vary during playback
 
 With **Vary patch rerolls routes too** enabled, the playing rack now takes the accepted knob values and sequencer score along with the new routing. Undo restores the previous values on the same running processors.

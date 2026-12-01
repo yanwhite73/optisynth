@@ -1,5 +1,7 @@
 # Advanced sample and granular engine — research (request 209)
 
+Implementation began with request 216: [GRAIN_SAMPLER.md](../../architecture/GRAIN_SAMPLER.md) (slice 1 delivered in 0.0.65).
+
 Yan, 30 November 2026: "I also need some research for an advanced sample / granular engine". This document is research only; nothing here is implemented yet. Claims carry a source link, or are marked as unverified.
 
 ## 1. What Optisynth has today

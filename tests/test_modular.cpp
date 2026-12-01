@@ -34,6 +34,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 }
 #include "sample_checks.h"
 #include "hand_drum_checks.h"
+#include "grain_checks.h"
 #include "spectral_checks.h"
 #include "sequencer_checks.h"
 #include "analog_checks.h"
@@ -188,7 +189,7 @@ int main(int argc,char** argv){try {
     analogChecks();
     sequencerChecks();patternChecks();performanceChecks();referenceSequencerChecks();memorySequenceChecks();
     spectralChecks();
-    sampleChecks();handDrumChecks();
+    sampleChecks();handDrumChecks();grainChecks();
     for(int i=0;i<4;++i){auto g=rackPreset(i);validateRack(g);auto x=render(g);check(energy(x)>1e-6,"Rack starter audible");check(x==render(g),"Rack starter deterministic");wav("build/auditions/tests/rack-"+std::to_string(i)+".wav",x);}
     for(const auto* source:{"osc.variable","osc.sine"})for(const auto* filter:{"mutable.lowpass","mutable.bandpass","mutable.highpass"}){
         auto g=instrumentPatch(source,"spectral.adsr",filter,true,true);Runtime r(g);

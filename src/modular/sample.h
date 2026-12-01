@@ -21,6 +21,8 @@ struct SampleData {
     int sourceChannels=1;
     std::string fingerprint;
     std::vector<float> mono;
+    // Request 216: stereo recordings up to 87 s keep both channels (empty for mono or longer files).
+    std::vector<float> left,right;
     std::array<float,128> peaks{};
     size_t strikeStart=0;float strikePeak=1;
     StrikeProfile strike;
@@ -33,4 +35,7 @@ StrikeProfile describeStrike(const std::vector<float>& mono,double rate,const Ca
 SamplePtr decodeWave(const std::vector<uint8_t>&,const CancelSample& cancelled={});
 SamplePtr loadWave(const std::string& path,const CancelSample& cancelled={});
 SamplePtr demoSample();
+// Request 216: about six seconds of a stereo vowel chord, generated identically every time.
+SamplePtr vowelSample();
+constexpr std::size_t maximumStereoFrames=maximumSampleFrames/2;
 }

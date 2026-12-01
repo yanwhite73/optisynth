@@ -1,3 +1,4 @@
+#include "grain_sampler.h"
 #include "runtime.h"
 #include "hand_drum.h"
 #include "memory_sequence.h"
@@ -107,6 +108,7 @@ const std::vector<Panel>& panels() {
         p.push_back(chordArpPanel());
         for(auto& sequencer:sequencerPanels())p.push_back(std::move(sequencer));
         for(auto& analog:analogPanels())p.push_back(std::move(analog));
+        p.push_back(grainSamplerPanel());   // request 216
         return p;
     }();
     return list;
@@ -487,7 +489,8 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
         if(id=="seq.performance"){type.outputs.clear();for(int t=1;t<=4;++t){const auto prefix="t"+std::to_string(t)+"_";type.outputs.push_back({prefix+"notes",SignalType::Event});for(const char* name:{"gate","bend","cv"})type.outputs.push_back({prefix+name,SignalType::Control});}type.outputs.push_back({"all_notes",SignalType::Event});}
         if(id=="seq.memory")type.outputs={{"notes",SignalType::Event},{"gate",SignalType::Control},{"pitch",SignalType::Control},{"accent",SignalType::Control}};
         if(isReferenceSequencer(id))referenceSequencerPorts(id,type);
-        type.create=[id,assets=(id=="sample.player"||handdrum::isHandDrum(id))?samples:SampleBank{},engines=id=="spectral.engine"?spectral:SpectralBank{}](const NodeSpec& n,const PrepareContext& c)->std::unique_ptr<PreparedModule> {
+        if(id=="sample.grain")grainSamplerPorts(type);
+        type.create=[id,assets=(id=="sample.player"||id=="sample.grain"||handdrum::isHandDrum(id))?samples:SampleBank{},engines=id=="spectral.engine"?spectral:SpectralBank{}](const NodeSpec& n,const PrepareContext& c)->std::unique_ptr<PreparedModule> {
             if(c.sampleRate!=48000 || c.maximumBlock>quantum) throw std::invalid_argument("Module requires 48 kHz / <=24 frame blocks");
             if(id=="seq.memory")return std::make_unique<MemorySequence>(n);
             if(isAnalog(id))return makeAnalog(n,c);
@@ -496,6 +499,7 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
             if(isReferenceSequencer(id))return makeReferenceSequencer(n);
             if(id=="seq.performance")return makePerformance(n);
             if(id=="sample.player"){auto it=assets.find(n.id);return std::make_unique<SamplePlayer>(n,it==assets.end()?SamplePtr{}:it->second);}
+            if(id=="sample.grain"){auto it=assets.find(n.id);return makeGrainSampler(n,it==assets.end()?SamplePtr{}:it->second,c.voice);}
             if(id=="spectral.engine"){auto it=engines.find(n.id);return makeSpectral(n,it==engines.end()?SpectralPtr{}:it->second);}
             if(id=="mod.lfo")return std::make_unique<Lfo>(n);
             if(id=="utility.downmix")return std::make_unique<StereoUtility>(n,0);
