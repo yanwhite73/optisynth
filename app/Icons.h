@@ -106,10 +106,14 @@ inline juce::Path iconPath(Icon icon, juce::Rectangle<float> b, float& stroke, b
 struct HeaderLook final : juce::LookAndFeel_V4 {
     static HeaderLook& instance(){static HeaderLook look;return look;}
     static void set(juce::TextButton& b,Icon icon){b.getProperties().set("icon",int(icon));b.setLookAndFeel(&instance());}
+    // Request 220: a power switch reads like one. Peach with a dark icon while the module is on;
+    // a mid grey, lighter than the black card furniture, with a light icon while it is bypassed.
     static void moduleBypass(juce::TextButton& b,bool bypassed,const juce::String& name){
-        set(b,Icon::power);b.setToggleState(bypassed,juce::dontSendNotification);
+        set(b,Icon::power);b.setToggleState(!bypassed,juce::dontSendNotification);
         b.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xffdd947c));
         b.setColour(juce::TextButton::textColourOnId,juce::Colour(0xff171b1e));
+        b.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff6c7377));
+        b.setColour(juce::TextButton::textColourOffId,juce::Colour(0xffe4e8ea));
         const auto action=(bypassed?"Enable ":"Bypass ")+name;
         b.setTitle(action);b.setTooltip(action);
     }

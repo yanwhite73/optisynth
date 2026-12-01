@@ -2065,6 +2065,10 @@ After trimming, the three presets measure rms 0.0304, 0.0308 and 0.0296 with the
 
 Delivered as 0.0.66 from the main checkout (executable SHA-256 `88201d0ca862…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/keys-0.0.66/`.
 
+## 1 December 2026 — Power switch states reversed (request 221, logged on its branch as 220)
+
+`HeaderLook::moduleBypass` set the toggle state to *bypassed*, so the lit (peach) state meant off. Every power switch (card, Randomise module list, synth-panel section) draws through that one function. It now sets the toggle state to *on*, with grey (`0xff6c7377`) and a light icon for bypassed. No click handler read the toggle state, since all of them call `toggleModuleBypass`, so behaviour is unchanged. The two native checks that read the state were updated, and captures of both states are in `build/reviews/power-220/power-on.png` and `power-bypassed.png`.
+
 ## 1 December 2026 — Explaining the wrong patch (requests 222–223)
 
 **What happened.** Yan asked why Structure was causing pitch changes and also mentioned "persistent lithophone" in a separate question about undo. I analysed the lithophone preset and described its LFOs on FM amount. Yan was playing "Halo driving dulcimer 1b": "the fm control has no lfo / you did not mention the structure lfo / I still dont understand where pitch shifting is coming from". In that patch an LFO sweeps Structure on the Sympathetic strings resonator, which slides the sympathetic strings between intervals (`docs/research/modules/HALO_STRUCTURE_PITCH.md`).

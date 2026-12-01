@@ -8,6 +8,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.67 — Power switches show On in peach
+
+Request 221 (logged on its branch as 220). A module's power switch, on its card, in the Randomise module list and on synth-panel sections, used to light peach when the module was *bypassed*. It now lights peach with a dark icon while the module is on. While bypassed it is a mid grey, lighter than the black card furniture, with a light icon. Clicking still switches the module on or off; the tooltip names the action.
+
 ## 0.0.66 — Grain presets play their own sequences; a key starts audio
 
 - **Grain presets** (request 219): Vowel cloud, Frozen vowels and Vowel stretch each have their own Memory loom sequence, so Play seq plays them, with or without Keep sequence. Frozen vowels builds slow chords from overlapping half notes across its eight voices.
