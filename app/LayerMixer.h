@@ -59,7 +59,7 @@ public:
             for (juce::Component* c : {static_cast<juce::Component*>(&s.level), static_cast<juce::Component*>(&s.pan),
                                        static_cast<juce::Component*>(&s.mute), static_cast<juce::Component*>(&s.solo)})
                 c->setEnabled(loaded);
-            s.clear.setEnabled(loaded && i != selected);
+            s.clear.setEnabled(loaded);   // request 239: any layer, including the one being edited, can be emptied
             s.edit.setToggleState(i == selected, juce::dontSendNotification);
         }
         repaint();
@@ -87,7 +87,7 @@ public:
             if (i == selected) { g.setColour(juce::Colour(0xff86b9c7).withAlpha(.16f)); g.fillRoundedRectangle(float(x - 4), 4.f, float(w + 8), 384.f, 6.f); }
             g.setColour(name.isEmpty() ? juce::Colour(0xff7d878c) : juce::Colour(0xffe8e5d8));
             g.setFont(juce::Font(juce::FontOptions(11)));
-            g.drawFittedText(name.isEmpty() ? juce::String("Empty: Edit starts a sound") : name, x, 42, w, 28, juce::Justification::centredTop, 2);
+            g.drawFittedText(name.isEmpty() ? juce::String("Empty") : name, x, 42, w, 28, juce::Justification::centredTop, 2);
             // Post-fader meter beside the fader, -48 to 0 dB.
             const float peak = shown_[size_t(i)];
             const float db = peak > 0 ? 20.f * std::log10(peak) : -100.f;

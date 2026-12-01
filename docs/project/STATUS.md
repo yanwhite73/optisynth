@@ -8,6 +8,18 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.71 — Drums category; layers start empty
+
+- **Drums** (request 238): a built-in category beside Percussion. It holds the six Optidrummer kits, Clay and water, Skin and vessel, Frame drum / Skin and rim, and Pakhawaj / Two hands.
+  - Yan's stored copies of factories 26–28 in `Presets/Factory` were moved too.
+  - All ten stored copies lost their module-name tags.
+  - Frame drum now has descriptive tags (multisample, physical-model, hand-percussion), with its modules listed in the details.
+  - The originals are in `Preset backups/Replaced`.
+- **Empty layers** (request 239): B, C and D stay empty and silent until a preset is loaded into them.
+  - Clear empties any layer, including the one being edited.
+  - Save and the rolls explain when a layer is empty.
+  - The first module added to an empty layer is routed to the output.
+
 ## 0.0.70 — Tags describe the sound; modules are listed in the details
 
 Request 237:

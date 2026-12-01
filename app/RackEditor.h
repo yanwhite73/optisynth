@@ -546,8 +546,14 @@ public:
         require(loadFactory(1),"A: modal percussion");drain();
         const auto aName=document.info.name;const double startTempo=tempo.getValue();
         selectLayer(1);drain();
-        require(layer==1&&player.selectedLayer()==1&&player.mix(0).loaded&&player.mix(1).loaded&&layers[0].used,"B starts a sound while A keeps playing");
+        require(layer==1&&player.selectedLayer()==1&&player.mix(0).loaded&&!player.mix(1).loaded&&layers[0].used&&layerEmpty()&&hardware.modules.empty(),
+                "B starts empty and silent while A keeps playing (request 239)");
+        require(rollPatch(Roll::patch,"")=="This layer is empty","an empty layer refuses a roll");
+        showSaveForm();require(!browser.isVisible(),"an empty layer refuses Save");
         require(loadFactory(55),"B: Optidrummer");drain();
+        require(player.mix(1).loaded&&!layerEmpty(),"loading a preset fills the empty layer");
+        selectLayer(2);require(layerEmpty()&&!player.mix(2).loaded&&!layers[1].document.graph.nodes.empty(),"C stays empty; B is kept");
+        selectLayer(1);require(!layerEmpty()&&document.graph.nodes.front().type=="drum.machine","B returns with its drums");
         require(std::abs(tempo.getValue()-startTempo)<1e-3,"a preset loaded beside another layer keeps the shared tempo");
         require(!document.graph.nodes.empty()&&document.graph.nodes.front().type=="drum.machine"&&drumWindowButton.isEnabled(),"B holds the drums, and Drums follows the edited layer");
         selectLayer(0);
@@ -572,10 +578,13 @@ public:
         require(layers[1].used&&layers[1].document.graph.nodes.front().type=="drum.machine"&&player.mix(1).loaded,"the set restores layer B");
         require(player.mix(1).mute.load()&&std::abs(player.mix(0).level.load()-.8f)<1e-6,"the set restores the mixer");
         require(layer==0&&document.info.name==aName,"the set restores the edited layer");
+        selectLayer(1);clearLayer(1);
+        require(layerEmpty()&&!player.mix(1).loaded&&!layers[1].used,"Clear empties the layer being edited");
+        selectLayer(0);
         for(int i=1;i<Player::layerCount;++i)clearLayer(i);
         player.mix(0).level=1;player.mix(0).mute=false;
         require(directory.getChildFile("layers-check.txt").replaceWithText(
-            "PASS: A keeps playing while B starts a sound; a preset loaded into B keeps the shared tempo; the Drums shortcut follows the edited layer; "
+            "PASS: B starts empty and silent while A keeps playing; an empty layer refuses rolls and Save; loading a preset fills it; C stays empty; Clear empties the edited layer; a preset loaded into B keeps the shared tempo; the Drums shortcut follows the edited layer; "
             "returning to A restores its editor and keeps B; the header shows the edited layer; the mixer's mute and fader reach the player; "
             "a set saves and reopens with its layers, mixer and edited layer; Clear frees a layer.\n"),"receipt");
     }
@@ -2460,7 +2469,8 @@ public:
         require(render(factoryDocument(3,.25f).graph)==render(starterDocument(3,.25f).graph),"Catalogue load keeps starter audio");
         require(parseTags(" Warm, Berlin School ,poly_mod,warm,, ")==std::vector<std::string>{"warm","berlin-school","poly-mod"},"Tag normalisation and de-duplication");
         auto filterCount=[&](PresetFilter f){browser.filter=std::move(f);browser.applyFilter();return browser.visibleCount();};
-        {PresetFilter f;f.category="Pad";require(filterCount(f)==6,"Pad category");}   // five analog and wavetable pads, and Frozen vowels (request 216)
+        {PresetFilter f;f.category="Pad";require(filterCount(f)==6,"Pad category");}
+        {PresetFilter f;f.category="Drums";f.collection="factory";require(filterCount(f)==10,"Drums category: the six Optidrummer kits and four hand-drum patches (request 238)");}   // five analog and wavetable pads, and Frozen vowels (request 216)
         {PresetFilter f;f.tags={"granular","sample"};require(filterCount(f)==3,"The granular and sample tags find the grain sampler patches");}
         {PresetFilter f;f.category="Ostinato";require(filterCount(f)==2&&((browser.visibleEntry(0).starter==24&&browser.visibleEntry(1).starter==49)||(browser.visibleEntry(0).starter==49&&browser.visibleEntry(1).starter==24)),"Ostinato category");}
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
@@ -2765,7 +2775,9 @@ private:
         browser.setVisible(show);presetDisplay.setToggleState(show,dontSendNotification);browseButton.setToggleState(show,dontSendNotification);
         if(show){browser.toFront(false);browser.focusList();}else grabKeyboardFocus();
     }
-    void showSaveForm(){showBrowser(true);browser.showSaveForm(document.info,currentView=="panel");}
+    void showSaveForm(){
+        if(layerEmpty()){message("This layer is empty: load a preset or add a module before saving.",true);return;}
+        showBrowser(true);browser.showSaveForm(document.info,currentView=="panel");}
     // A press anywhere else in this window closes the browser. Menus, dialogs and file choosers are
     // separate windows and leave it open, as does a save form with typing in progress.
     struct ClickAway final : MouseListener { std::function<void(Component*)> pressed; void mouseDown(const MouseEvent& e) override {if(pressed)pressed(e.eventComponent);} } clickAway;
@@ -2890,6 +2902,7 @@ private:
     std::array<TextButton,Player::layerCount> layerButtons;TextButton mixButton{"Mix"};
     Component::SafePointer<CallOutBox> mixerBox;std::unique_ptr<FileChooser> setChooser;
     void showSequenceRoll(){
+        if(layerEmpty()){message("This layer is empty: load a preset with a sequencer first.",true);return;}
         PopupMenu menu;
         std::vector<std::string> ids;
         for(const auto& n:document.graph.nodes)if(n.type.rfind("seq.",0)==0)ids.push_back(n.id);
@@ -2975,6 +2988,7 @@ private:
     static Loudness probe(const RackDocument& d){const auto l=rollListen(d);return {l.rms,l.finite?l.peak:99.f};}
     String rollPatch(Roll mode,const std::string& id){return rollPatch(mode,id,rollSettings());}
     String rollPatch(Roll mode,const std::string& id,const RollSettings& settings,const std::vector<std::string>& displayed={}){
+        if(layerEmpty()){message("This layer is empty: load a preset before rolling.",true);return "This layer is empty";}
         if(loading)return "Wait for the patch to finish loading";
         try{
             // Level check (request 185): up to ten draws, easing a bold Amount after five refusals.
@@ -3135,6 +3149,7 @@ private:
         CallOutBox::launchAsynchronously(std::move(popup),getLocalArea(anchor,anchor->getLocalBounds()),this);
     }
     void showVariations(const std::string& id){
+        if(layerEmpty()){message("This layer is empty: load a preset before randomising.",true);return;}
         auto popup=std::make_unique<VariationPanel>(document,id,rollSettings(),
             [safe=SafePointer<RackSynth>(this)](Roll mode,const std::string& node)->String{if(!safe)return {};return mode==Roll::module?safe->rollModule(node):safe->rollPatch(mode,node);},
             [safe=SafePointer<RackSynth>(this)]()->String{return safe?safe->undoRoll():String();},bool(rollUndo),
@@ -3611,13 +3626,22 @@ private:
             }
     }
     // ----- Request 234: layers A–D -----
+    // Request 239: a layer is in use only while it holds a patch; empty layers stay empty.
+    bool layerUsed(int i) const {return i==layer?!document.graph.nodes.empty():layers[size_t(i)].used;}
+    bool layerEmpty() const {return document.graph.nodes.empty();}
+    void showEmptyLayer(){
+        document=RackDocument{};document.tempo=float(tempo.getValue());
+        handles.clear();routeHandles=nullptr;activeCount=0;presetKey.clear();presetDirty=false;selected.clear();
+        player.gain.store(document.gain);gain.setValue(document.gain,dontSendNotification);
+        refresh("");updatePresetDisplay();
+        message("Layer "+String::charToString(juce_wchar('A'+layer))+" is empty: choose a preset in Browse to load it here, or add a module.");
+    }
     bool otherLayersInUse() const {
         for(int i=0;i<Player::layerCount;++i)if(i!=layer&&layers[size_t(i)].used)return true;
         return false;
     }
     String layerName(int i) const {
-        const bool used=i==layer||layers[size_t(i)].used;
-        if(!used)return {};
+        if(!layerUsed(i))return {};
         const auto& d=i==layer?document:layers[size_t(i)].document;
         return d.info.name.empty()?String("Untitled patch"):String(d.info.name);
     }
@@ -3627,7 +3651,7 @@ private:
         if(next==layer){updateLayerButtons();return;}
         cancelLoading();closeMovement();
         auto& out=layers[size_t(layer)];
-        out.used=true;out.document=document;out.handles=handles;out.routes=routeHandles;
+        out.used=!layerEmpty();out.document=document;out.handles=handles;out.routes=routeHandles;
         out.presetKey=presetKey;out.presetDirty=presetDirty;out.activeCount=activeCount;out.selected=selected;
         player.setLayerGain(layer,document.gain);
         layer=next;player.selectLayer(next);player.releaseAll();
@@ -3643,32 +3667,27 @@ private:
             if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
             if(matrixWindow)matrixWindow->refresh(document);
             updatePresetDisplay();
-        }else{
-            // A free layer starts from the plain template at the shared tempo.
-            RackDocument fresh{rackPreset(0),.25f};fresh.tempo=float(tempo.getValue());
-            if(const auto* f=factoryPreset(0))fresh.info=f->info;
-            commit(std::move(fresh),"source","factory:0");
-        }
+            message("Editing layer "+String::charToString(juce_wchar('A'+next))+": "+layerName(next)+". Every layer keeps playing.");
+        }else showEmptyLayer();   // request 239: an empty layer stays empty until a preset is loaded
         switchingLayer=false;
-        layers[size_t(next)].used=true;
         updateLayerButtons();
-        message("Editing layer "+String::charToString(juce_wchar('A'+next))+": "+layerName(next)+". Every layer keeps playing.");
     }
     // Stop a layer that is not being edited and free it.
     void clearLayer(int i){
-        if(i<0||i>=Player::layerCount||i==layer)return;
+        if(i<0||i>=Player::layerCount)return;
         player.clearLayer(i);layers[size_t(i)]=StoredLayer{};
+        if(i==layer){cancelLoading();closeMovement();rollUndo.reset();switchingLayer=true;showEmptyLayer();switchingLayer=false;}
         auto& m=player.mix(i);m.level=1;m.pan=0;m.mute=false;m.solo=false;m.keys=false;
         updateLayerButtons();
     }
     void updateLayerButtons(){
         for(int i=0;i<Player::layerCount;++i){
             auto& b=layerButtons[size_t(i)];
-            const bool used=i==layer||layers[size_t(i)].used;
+            const bool used=layerUsed(i);
             b.setToggleState(i==layer,dontSendNotification);
             b.setColour(TextButton::textColourOffId,used?paper:Colour(0xff7d878c));
             const auto letter=String::charToString(juce_wchar('A'+i));
-            b.setTooltip(used?"Layer "+letter+": "+layerName(i)+(i==layer?" (editing)":". Click to edit; it keeps playing."):"Layer "+letter+": empty. Click to start a sound here.");
+            b.setTooltip(used?"Layer "+letter+": "+layerName(i)+(i==layer?" (editing)":". Click to edit; it keeps playing."):"Layer "+letter+": empty. Select it, then load a preset to play it here.");
         }
         if(mixerBox)if(auto* m=dynamic_cast<optiui::LayerMixer*>(mixerBox->getChildComponent(0)))m->refresh();
     }
@@ -3685,7 +3704,7 @@ private:
         try{
             juce::Array<var> list;
             for(int i=0;i<Player::layerCount;++i){
-                auto* o=new DynamicObject;const bool used=i==layer||layers[size_t(i)].used;
+                auto* o=new DynamicObject;const bool used=layerUsed(i);
                 o->setProperty("used",used);
                 if(used){
                     o->setProperty("patch",rackJSON(i==layer?document:layers[size_t(i)].document));
@@ -3720,7 +3739,6 @@ private:
                 if(!bool(v["used"]))continue;
                 auto d=readRack(v["patch"]);d.tempo=setTempo;prepareSamples(d);docs[size_t(i)]=std::move(d);
             }
-            if(!docs[size_t(chosen)])throw std::runtime_error("The selected layer of the set is empty");
             cancelLoading();closeMovement();
             for(int i=0;i<Player::layerCount;++i){
                 const auto& v=(*list)[i];
@@ -3737,10 +3755,12 @@ private:
                 player.setLayerGain(i,d.gain);player.publish(i,std::move(runtime));
                 layers[size_t(i)]=std::move(s);
             }
-            layer=chosen;player.selectLayer(chosen);layers[size_t(chosen)]=StoredLayer{};layers[size_t(chosen)].used=true;
+            layer=chosen;player.selectLayer(chosen);layers[size_t(chosen)]=StoredLayer{};
             tempo.setValue(setTempo,dontSendNotification);player.tempo.store(setTempo);
             switchingLayer=true;
-            const bool ok=commit(std::move(*docs[size_t(chosen)]),"",(*list)[chosen]["preset"].toString().toStdString());
+            bool ok=true;
+            if(docs[size_t(chosen)])ok=commit(std::move(*docs[size_t(chosen)]),"",(*list)[chosen]["preset"].toString().toStdString());
+            else{player.clearLayer(chosen);showEmptyLayer();}
             switchingLayer=false;
             updateLayerButtons();
             return ok;
@@ -3939,7 +3959,11 @@ private:
         if(moduleType=="mod.lfo")added.parameters.emplace_back("rate",defaultLfoHz());
         // Request 207: a curated synth panel shows only the modules it names, so a new module adds its own section.
         if(!next.panel.sections.empty()){RackDocument one;one.graph.nodes={added};for(auto& section:autoPanel(one).sections)next.panel.sections.push_back(std::move(section));}
-        next.graph.nodes.push_back(std::move(added));commit(std::move(next),id);
+        next.graph.nodes.push_back(std::move(added));
+        // Request 239: the first module in an empty layer is routed to the output.
+        if(next.graph.outputs.empty())
+            for(const auto& p:type(moduleType).outputs)if(p.type==SignalType::Audio){next.graph.outputs={{id,p.id}};break;}
+        commit(std::move(next),id);
     }
     void removeSelected() {
         if(selected.empty())return;auto next=document;const auto id=selected;

@@ -10,13 +10,13 @@ Yan: "we need layers ABCD where drums can play alongside other elements / or an 
 
   The layers are summed before the master compressor and limiter. `publish()` and `gain` address the selected layer, so single-patch code and tests are unchanged.
 - **Editor:** `app/RackEditor.h`. The selected layer lives in the usual `document`, `handles` and `routeHandles`. Selecting another layer stores those and restores the other's; runtimes are not touched, so every layer keeps playing.
-  - An empty layer starts from the plain template when first selected.
+  - An empty layer stays empty and silent until a preset is loaded into it (request 239). The first module added to an empty layer is routed to the output.
   - Rolls, undo, views, the Sequencer and Drums shortcuts and the windows all follow the edited layer.
   - Windows of the layer being left close.
 - **Keys** reach the selected layer, and any layer with Keys on.
 - **Tempo** is shared. A preset brings its tempo only when no other layer is in use.
 
-**Interface.** In row two of the header, A B C D select the layer being edited: the edited one is lit, and empty ones are dimmed. Their tooltips name what each plays. **Mix** opens the mixer. Each strip has its name, Edit, a fader with meter, pan, M, S, Keys and Clear. Clear stops a layer that is not being edited and frees it.
+**Interface.** In row two of the header, A B C D select the layer being edited: the edited one is lit, and empty ones are dimmed. Their tooltips name what each plays. **Mix** opens the mixer. Each strip has its name, Edit, a fader with meter, pan, M, S, Keys and Clear. Clear stops any layer, including the one being edited, and leaves it empty.
 
 **Saving.** Save still saves one sound, the edited layer, as a preset. Settings > Layers A to D has **Save set** and **Open set** (`*.optisynthset`, in the library's `Sets` folder). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
 

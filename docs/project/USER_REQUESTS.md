@@ -2273,3 +2273,36 @@ Yan's example is "Frame drum / Skin and rim": its tags without the module name `
 - the details show "Modules: …" generated from each patch, which search also reads;
 - 18 module or engine names were removed from factory tags across 35 presets;
 - a native check stops factory tags repeating their own modules' names.
+
+## 238 — Where have the drum presets gone? A Drums category
+
+```text
+where have drums presets gone?
+```
+```text
+drums category
+```
+
+Nothing was deleted: the library matched today's backup file for file, and the Optidrummer presets were listed under Percussion in 0.0.70. Yan wants a Drums category.
+- **Built-in list:** Drums is added beside Percussion.
+- **Moved into it:** the six Optidrummer kits, Clay and water, Skin and vessel, Frame drum / Skin and rim, and Pakhawaj / Two hands. Percussion keeps the sound-design patches.
+- **Yan's stored copies:** his copies of factories 26, 27 and 28 in `Presets/Factory` take precedence over the built-in details, so they move to Drums as well. Yan's 22:11 edit of Frame drum had the descriptive words in the description and `frame-drum` as the only tag, the reverse of request 237, so it is set as he described. The previous versions are kept in `Preset backups/Replaced`.
+
+## 239 — Layers start empty
+
+```text
+I dont want the layers all pre-populated. The idea is that I can load patches or leave them empty
+```
+
+Sent during the 0.0.71 build. Since 0.0.68, selecting an empty layer loaded the template patch.
+- **Empty layers:** a layer now stays empty and silent until a preset is loaded into it. The editor shows an empty rack, and Save and the rolls explain that it's empty.
+- **Clear:** works on any layer, including the one being edited.
+- **Adding a module:** the first module added to an empty layer is routed to the output.
+- **Launch:** layer A still opens with the usual sound at launch.
+
+**Outcome (238–239).** Delivered in 0.0.71 (executable `4f3909a5237c…`):
+- the Drums category, holding 10 factory presets;
+- Yan's stored factory copies were updated, with their originals in `Preset backups/Replaced`;
+- empty layers stay empty, and Clear works on any layer.
+
+The native suite passed: 20 receipts.

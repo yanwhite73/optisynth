@@ -40,7 +40,7 @@ inline SpectralPtr effectiveSpectral(const RackDocument& d,const std::string& id
     partials::applyLiveValues(patch,values);return spectralPreset(std::move(patch),state->second->tables);
 }
 inline const std::vector<std::string>& presetCategories() {
-    static const std::vector<std::string> c{"Pad","Keys","Lead","Ostinato","Bass","Percussion","Sequence","Texture","Drone","Template"};return c;
+    static const std::vector<std::string> c{"Pad","Keys","Lead","Ostinato","Bass","Drums","Percussion","Sequence","Texture","Drone","Template"};return c;   // Drums: request 238
 }
 inline const std::vector<std::string>& panelStyles() {static const std::vector<std::string> s{"graphite","slate","walnut","ivory"};return s;}
 // Tags are lower-case words joined by hyphens, at most 32 characters, 16 per preset.
@@ -133,16 +133,16 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {14,1795100331,{"Performance / Clockwork garden","Sequence","Four-track performance rack with swung, rooted patterns and chimes.",{"multi-track","generative"}},"modular"},
         {17,1795105055,{"Probability / Glass branches","Sequence","Weighted-probability pitch grid driving the spectral motion voice.",{"generative"}},"modular"},
         {18,1795105055,{"Orbit / Four satellites","Sequence","Four Euclidean rings with drift, each with its own accent lane.",{"euclidean","polyrhythm","generative"}},"modular"},
-        {29,1795714101,{"Pakhawaj / Two hands","Percussion","A dry twelve-beat study with bass, treble and coincident strokes. C bass, D open, E slap, F stopped, G fingers. The wheel adds hand pressure.",{"dhrupad","hand-percussion","physical-model"}},"panel"},
-        {28,1795714100,{"Frame drum / Skin and rim","Percussion","Five articulations across C D E F G. Two strike zones and three strengths per articulation use local frame-drum WAVs when present.",{"multisample","physical-model","hand-percussion"}},"panel"},
-        {27,1795531650,{"Skin and vessel","Percussion","Turn Frame to udu while the pattern plays. Strike position moves from palm to rim or shell. Short gates let the hand lift off the pot.",{"udu","physical-model","hand-percussion"}},"panel"},
-        {26,1795523931,{"Clay and water","Percussion","Four interlocking roles at 92 BPM. Fixed low strokes anchor softer rim, droplet and fingertip variations. Drop a local WAV on contact in the Modular view.",{"organic","drum-machine","physical-model"}},"panel"},
-        {55,1796148388,{"Optidrummer / Organic drift","Percussion","Frame drum, modelled udu, darbuka, frame-drum triplets, seeds, dust, swishes and drips. Lanes of 7, 9, 10, 11, 12, 13 and 15 steps evolve and shift their sounds. Play seq, then Open Optidrummer.",{"drum-machine","organic","polyrhythm","evolving"}},"modular"},
-        {56,1796148388,{"Optidrummer / Psychedelic 126","Percussion","Minimal psychedelic techno: a swept kick and rumble, drifting hats, live Euclidean rim and FM blip, plate and bell pings on 5 and 9, gourd seeds and triplets.",{"drum-machine","techno","polyrhythm","evolving"}},"modular"},
-        {57,1796148388,{"Optidrummer / Hypnotic 124","Percussion","Hypnotic techno: synth kick with ghost and gallop layers, clap, hats, a 12-step shaker, 5-step perc, 7-step FM blip and an echo tom.",{"drum-machine","techno","hypnotic"}},"modular"},
-        {58,1796148388,{"Optidrummer / Dub 120","Percussion","Dub techno: soft kick and heavy rumble, rim throws into the delay, dark hats, a modal bell ping and conga.",{"drum-machine","dub","techno"}},"modular"},
-        {59,1796148388,{"Optidrummer / Organic 7-8","Percussion","2+2+3 at 100 BPM: frame drum, darbuka, modelled udu and frame slaps, bongos, a 9-step log drum and agogo.",{"drum-machine","organic","odd-meter"}},"modular"},
-        {60,1796148388,{"Optidrummer / Teentaal","Percussion","Modelled tabla and bayan play the Teentaal theka, then the dugun, then a tihai that lands on sam.",{"drum-machine","tala","tabla"}},"modular"}};
+        {29,1795714101,{"Pakhawaj / Two hands","Drums","A dry twelve-beat study with bass, treble and coincident strokes. C bass, D open, E slap, F stopped, G fingers. The wheel adds hand pressure.",{"dhrupad","hand-percussion","physical-model"}},"panel"},
+        {28,1795714100,{"Frame drum / Skin and rim","Drums","Five articulations across C D E F G. Two strike zones and three strengths per articulation use local frame-drum WAVs when present.",{"multisample","physical-model","hand-percussion"}},"panel"},
+        {27,1795531650,{"Skin and vessel","Drums","Turn Frame to udu while the pattern plays. Strike position moves from palm to rim or shell. Short gates let the hand lift off the pot.",{"udu","physical-model","hand-percussion"}},"panel"},
+        {26,1795523931,{"Clay and water","Drums","Four interlocking roles at 92 BPM. Fixed low strokes anchor softer rim, droplet and fingertip variations. Drop a local WAV on contact in the Modular view.",{"organic","drum-machine","physical-model"}},"panel"},
+        {55,1796148388,{"Optidrummer / Organic drift","Drums","Frame drum, modelled udu, darbuka, frame-drum triplets, seeds, dust, swishes and drips. Lanes of 7, 9, 10, 11, 12, 13 and 15 steps evolve and shift their sounds. Play seq, then Open Optidrummer.",{"drum-machine","organic","polyrhythm","evolving"}},"modular"},
+        {56,1796148388,{"Optidrummer / Psychedelic 126","Drums","Minimal psychedelic techno: a swept kick and rumble, drifting hats, live Euclidean rim and FM blip, plate and bell pings on 5 and 9, gourd seeds and triplets.",{"drum-machine","techno","polyrhythm","evolving"}},"modular"},
+        {57,1796148388,{"Optidrummer / Hypnotic 124","Drums","Hypnotic techno: synth kick with ghost and gallop layers, clap, hats, a 12-step shaker, 5-step perc, 7-step FM blip and an echo tom.",{"drum-machine","techno","hypnotic"}},"modular"},
+        {58,1796148388,{"Optidrummer / Dub 120","Drums","Dub techno: soft kick and heavy rumble, rim throws into the delay, dark hats, a modal bell ping and conga.",{"drum-machine","dub","techno"}},"modular"},
+        {59,1796148388,{"Optidrummer / Organic 7-8","Drums","2+2+3 at 100 BPM: frame drum, darbuka, modelled udu and frame slaps, bongos, a 9-step log drum and agogo.",{"drum-machine","organic","odd-meter"}},"modular"},
+        {60,1796148388,{"Optidrummer / Teentaal","Drums","Modelled tabla and bayan play the Teentaal theka, then the dugun, then a tihai that lands on sam.",{"drum-machine","tala","tabla"}},"modular"}};
     return list;
 }
 inline const FactoryPreset* factoryPreset(int starter) {
