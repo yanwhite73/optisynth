@@ -2063,3 +2063,5 @@ The research and the proposed order of work are in `docs/research/modules/FILTER
 
 After trimming, the three presets measure rms 0.0304, 0.0308 and 0.0296 with their sequences. A default audit (45 patches, `build/studies/roll-219/defaults/`) returned sounding results in every mode; the only refusals are the two module dice seen before.
 
+Delivered as 0.0.66 from the main checkout (executable SHA-256 `88201d0ca862…`) after 695 optimised modular checks and the native suite passed there. Captures: `build/reviews/keys-0.0.66/`.
+
