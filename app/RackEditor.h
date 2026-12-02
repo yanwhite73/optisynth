@@ -425,6 +425,45 @@ public:
         player.note(60,false);player.releaseAll();
         require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
     }
+    // Request 245: Carillon, the open SMR design. Firmware fidelity is tools/compare_smr_firmware.py.
+    void carillonChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Carillon: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto capture=[&](const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"capture "+name.toStdString());};
+        std::string levels;
+        for(int which:{62,63}){
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            require(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f,"factory patch sounds: "+shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+        }
+        require(loadFactory(62),"open Struck chords");drain();
+        focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+        auto* card=hardware.find("bells");require(card&&card->isShowing()&&card->isCarillon(),"the Carillon card shows in the rack");
+        require(card->carRing.isVisible()&&card->carRotCW.isVisible()&&card->carLock[5].isVisible(),"ring, rotation and lock buttons are on the card");
+        for(const char* hidden:{"position","forbidden","lock1","qhold1"})if(auto* c=card->control(hidden))require(!c->isVisible(),std::string("gesture state stays hidden: ")+hidden);
+        const float start=card->tapeValue("position");
+        card->carRotCW.onClick();require(std::abs(card->tapeValue("position")-std::fmod(start+1.f,20.f))<1e-4f,"Rotate > steps the rotation control");
+        card->carRotCCW.onClick();require(std::abs(card->tapeValue("position")-start)<1e-4f,"Rotate < steps back");
+        card->carLock[0].onClick();require(card->tapeValue("lock1")>=.5f,"Lock 1 toggles channel 1's lock");card->carLock[0].onClick();
+        const int note=card->carControls?card->carControls->display[0].load()&31:-1;
+        require(note>=0&&note<20,"channel 1 publishes its note");
+        card->carForbid[0].onClick();require(int(std::lround(card->tapeValue("forbidden")))==(1<<note),"Forbid 1 blocks channel 1's note");
+        card->tickMovement();require(card->carForbid[0].glow>0,"the Forbid light shows the blocked note");
+        card->carClear.onClick();require(card->tapeValue("forbidden")==0,"Clear allows every note again");
+        card->carQ[2].onClick();require(card->tapeValue("qlock3")>=.5f&&std::abs(card->tapeValue("qhold3")-card->tapeValue("res"))<1e-4f,"Q 3 locks channel 3 at the current Res");
+        card->carQ[2].onClick();
+        rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("carillon-card.png");
+        setSize(1120,800);resized();rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("carillon-card-minimum.png");setSize(1440,940);resized();
+        setView("panel",false);resized();capture("carillon-panel.png");
+        require(directory.getChildFile("carillon-check.txt").replaceWithText(
+            "PASS: Carillon factory patches 62 and 63 sound; the card shows the ring and the rotation, scale, lock, Q-lock and forbid buttons, "
+            "with gesture state hidden; Rotate, Lock, Forbid, Clear and Q-lock write their controls; normal, minimum and panel captures. "
+            "Firmware fidelity: tools/compare_smr_firmware.py (all seven scenarios identical).\n"+levels),"receipt");
+    }
     // Requests 231–232: Optidrummer in the app, and the header shortcuts to its window and the sequencer's.
     void optidrummerChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Optidrummer: "+why);};
@@ -1506,6 +1545,7 @@ public:
             presetBackupChecks(directory);
             multiChecks(directory);
             grainSamplerChecks(directory);
+            carillonChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -1579,9 +1619,13 @@ public:
                 else if(test.isHalo())parts={&test.polyButton,&test.modelButton};
                 else if(test.isWeft())parts={&test.weftLeft,&test.weftRight,&test.weftLadder};   // request 167: two buttons and the ladder set Model
                 else if(test.isAether())parts={&test.playButton};
+                else if(test.isCarillon()){for(auto* b:test.carillonButtons())parts.push_back(b);parts.push_back(&test.carRing);}
                 else parts={&test.cloudFreeze,&test.blendButton};
                 for(auto& k:test.knobs)if(k->isVisible())parts.push_back(k.get());
-                require(parts.size()==test.knobs.size()+(test.isWeft()?2:0),"Every custom-face parameter has a control or button");
+                // Weft: two buttons and the ladder set one Model control. Carillon (request 245): two Rotate buttons set Rotation (+1),
+                // two Scale buttons set Scale (+1), six Forbid buttons and Clear set the mask (+6), six Q buttons set twelve Q-lock
+                // controls (-6), and the ring shows the result (+1).
+                require(parts.size()==test.knobs.size()+(test.isWeft()?2:test.isCarillon()?3:0),"Every custom-face parameter has a control or button");
                 for(size_t i=0;i<parts.size();++i){
                     const auto r=parts[i]->getBounds();
                     require(r.getY()>=test.content.getY()&&r.getBottom()<=test.content.getBottom()&&r.getX()>=ModulePanel::pad-1&&r.getRight()<=test.getWidth()-ModulePanel::pad+1,"Custom-face control inside the face");

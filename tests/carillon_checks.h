@@ -78,6 +78,17 @@ void carillonChecks(){
         bool moved=true;for(int c=0;c<6;++c)moved&=c==2?m.firmware().note[c]==before[c]:m.firmware().note[c]==(before[c]+1)%20||m.firmware().note[c]==(before[c]+2)%20;
         check(moved,"Rotation moves the unlocked channels and leaves the locked one");
     }
+    // 5b. Through the rack graph: sockets resolve and a drum lane strikes the chord.
+    {
+        GraphSpec wired;wired.nodes={{"drums","drum.machine",{{"kit",0}}},{"bells","resonator.carillon",{{"res",.66f}}}};
+        wired.connections={{{"drums","out"},{"bells","in"}}};wired.outputs={{"bells","out"}};
+        bool built=true;try{Runtime r(wired);}catch(const std::exception&){built=false;}
+        check(built,"A cable into Carillon's stereo input resolves in the rack graph");
+        GraphSpec alone;alone.nodes={{"bells","resonator.carillon",{{"res",.7f}}}};alone.outputs={{"bells","out"}};
+        Runtime r(alone);std::vector<float> l(48000),rr(48000);r.render(l.data(),rr.data(),48000,{});
+        double e=0;bool ok=true;for(size_t i=0;i<l.size();++i){e+=double(l[i])*l[i]+double(rr[i])*rr[i];ok&=std::isfinite(l[i])&&std::isfinite(rr[i]);}
+        check(ok&&e>0,"Carillon alone in a graph sounds from its noise normal");
+    }
     // 6. BpRe has no custom-bank tables: Carillon applies the firmware's Max-Q fallback instead of reading past them.
     {
         NodeSpec n{"carillon","resonator.carillon",{{"bank",19},{"filter",2}}};Module m(n);

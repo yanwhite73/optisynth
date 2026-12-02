@@ -22,7 +22,7 @@ inline const std::vector<std::string>& bankNames(){
 }
 
 inline Panel definition(){
-    Panel p{"resonator.carillon","Carillon","Six tuned resonant bands that rotate and spread around a ring of notes, from the open SMR design","resonator",{}};
+    Panel p{"resonator.carillon","Carillon","Six tuned resonant bands that rotate and spread around a ring of notes, from the open SMR design","effect",{}};
     auto& v=p.parameters;
     v.push_back({"res","Res (Q)","",0,1,.55f});
     v.push_back({"spread","Spread","",0,1,0});
@@ -54,7 +54,7 @@ enum Output { Out,EvensOut,OddsOut,Env1,Outputs=Env1+6 };
 inline void ports(ModuleType& t){
     t.inputs={{"in",SignalType::Audio,false,2},{"odds",SignalType::Audio},{"evens",SignalType::Audio}};
     for(int c=1;c<=6;++c)t.inputs.push_back({"level"+std::to_string(c),SignalType::Control});
-    for(auto id:{"res","rot_cv","rot_cw","rot_ccw","spread","morph","scale","freq_odds","freq_evens","lock_odds","lock_evens"})
+    for(auto id:{"res","rot_cv","rot_cw","rot_ccw","spread","morph","scale","freq135","freq246","lock135","lock246"})   // named after the 135|1 and 246|6 sides
         t.inputs.push_back({id,SignalType::Control});
     t.outputs={{"out",SignalType::Audio,false,2},{"evens",SignalType::Audio},{"odds",SignalType::Audio}};
     for(int c=1;c<=6;++c)t.outputs.push_back({"env"+std::to_string(c),SignalType::Control});
@@ -94,6 +94,7 @@ public:
     }
     void patchedOutputs(const std::vector<bool>& ports) override{oddsPatched=ports.size()>OddsOut&&ports[OddsOut];}
     void process(const AudioBlock& b) noexcept override{
+        modulated=b.parameters;   // modulation routes move Rotation, Spread and the rest like a hand on the control
         for(int i=0;i<b.frames;++i){
             const float hostL=connected[Odds]?b.inputs[Odds][i]:connected[In]?b.inputs[In][i]:0.f;
             const float hostR=connected[Evens]?b.inputs[Evens][i]:connected[In]&&stereoIn&&b.inputsRight?b.inputsRight[In][i]:hostL;
@@ -137,7 +138,8 @@ private:
     std::array<float,64> applied{};
     int16_t codecIn[64]{},codecOut[64]{};
 
-    float value(int k) const {return controls->values[size_t(k)].load(std::memory_order_relaxed);}
+    const float* modulated=nullptr;
+    float value(int k) const {return modulated?modulated[k]:controls->values[size_t(k)].load(std::memory_order_relaxed);}
     int ivalue(int k) const {return int(std::lround(value(k)));}
     bool on(int k) const {return value(k)>=.5f;}
     static uint16_t adc(double unit){return uint16_t(std::clamp(std::lround(unit*4095.0),0L,4095L));}

@@ -1,4 +1,5 @@
 #pragma once
+#include "../src/modular/carillon.h"
 #include <JuceHeader.h>
 #include "../src/modular/chord_arp.h"
 #include "MixerReadout.h"
@@ -40,6 +41,7 @@ Colour panelColour(const std::string& id) {
     if(id=="fx.granular_texture")return Colour(0xffcfd2cc);   // Cumulus: warm light grey
     if(id=="osc.macro")return Colour(0xffdfe0dc);   // Weft: pale satin grey
     if(id=="resonator.modal_synth")return Colour(0xffe3e0d8);   // Aether: off-white
+    if(id=="resonator.carillon")return Colour(0xff2c2f33);       // Carillon: dark slate, so the ring lights read
     if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
@@ -58,6 +60,7 @@ Colour panelInk(const std::string& id) {return panelColour(id).getBrightness()>.
 int panelWidth(const std::string& id) {
     if(id=="seq.performance"||id=="seq.orbit")return 800;
     if(id=="drum.machine")return 540;
+    if(id=="resonator.carillon")return 520;
     if(id=="seq.probability")return 650;
     if(isSequencer(id))return 560;
     if(id=="spectral.engine")return 580;
@@ -552,6 +555,40 @@ struct ModelLadder final : juce::Component, juce::SettableTooltipClient {
         g.drawFittedText(String(macroOscillatorModelName(active)).toUpperCase(),0,int(top+pitch*8+4),getWidth(),getHeight()-int(top+pitch*8+4),Justification::centredTop,3,1.f);
     }
 };
+// Request 245: Carillon's ring of 20 notes. Each channel's colour sits on its note (default colours from the
+// manual: blue, cyan, green, pearl, orange, rose); a morph shows both ends; forbidden notes are dimmed.
+struct CarillonRing final : juce::Component, juce::SettableTooltipClient {
+    std::array<int,6> state{};int forbidden=0;Colour legendColour=paper;
+    static Colour channelColour(int c){const Colour k[6]={Colour(0xff3c6ef0),Colour(0xff3cd2e6),Colour(0xff46c85a),Colour(0xffe6e1d2),Colour(0xffeb9632),Colour(0xffe66e96)};return k[std::clamp(c,0,5)];}
+    void paint(Graphics& g) override {
+        const auto area=getLocalBounds().toFloat().reduced(4);const float label=float(2*Control::labelHeight);
+        const float radius=std::min(area.getWidth(),area.getHeight()-label)*.5f-6.f;
+        const juce::Point<float> centre(area.getCentreX(),area.getY()+radius+6.f);
+        auto spot=[&](int n){const float a=float(n)/20.f*6.2831853f;return centre+juce::Point<float>(std::sin(a),-std::cos(a))*radius;};
+        g.setColour(Colour(0xff1b1d20));g.fillEllipse(Rectangle<float>(radius*2+14,radius*2+14).withCentre(centre));
+        g.setColour(legendColour.withAlpha(.6f));g.drawLine(centre.x,centre.y-radius-7,centre.x,centre.y-radius-2,1.4f);   // 12:00 mark: the first note
+        std::array<Colour,20> colour;std::array<float,20> level{};colour.fill(Colour(0xff3a3c3d));
+        for(int c=0;c<6;++c){
+            const int s=state[size_t(c)],note=s&31,target=(s>>22)&31;const float morph=float((s>>16)&63)/63.f;
+            if(note<20){colour[size_t(note)]=channelColour(c);level[size_t(note)]=std::max(level[size_t(note)],1.f-morph);}
+            if(morph>0&&target<20&&target!=note){colour[size_t(target)]=channelColour(c);level[size_t(target)]=std::max(level[size_t(target)],morph);}
+        }
+        for(int n=0;n<20;++n){
+            const auto r=Rectangle<float>(9,9).withCentre(spot(n));
+            g.setColour(Colour(0xff26282a));g.fillEllipse(r.expanded(1.5f));
+            Colour c=colour[size_t(n)];
+            if(level[size_t(n)]>0)c=c.withMultipliedBrightness(.35f+.65f*level[size_t(n)]);
+            else if(forbidden&(1<<n))c=Colour(0xff6b6d70);
+            g.setColour(c);g.fillEllipse(r);
+            if(forbidden&(1<<n)){g.setColour(Colour(0xff121314));g.drawLine(r.getX()+1,r.getBottom()-1,r.getRight()-1,r.getY()+1,1.2f);}
+        }
+        const int s0=state[0];const int bank=(s0>>9)&31,scale=(s0>>5)&15;
+        g.setColour(legendColour);g.setFont(font(text::label));
+        const auto& names=optisynth::carillon::bankNames();
+        g.drawFittedText(String(bank<int(names.size())?names[size_t(bank)]:"").toUpperCase()+"\nSCALE "+String(scale+1),
+                         getLocalBounds().removeFromBottom(int(label)),Justification::centred,2,1.f);
+    }
+};
 struct FaceRow { const char* legend; int diameterPercent; std::vector<std::string> parameters; };
 using Faceplate=std::vector<FaceRow>;
 inline const Faceplate* faceplate(const std::string& type) {
@@ -655,7 +692,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         more.onClick=[this]{++subpage;resized();repaint();};
         presetButton.onClick=[this]{if(choosePreset)choosePreset();};section.onChange=[this]{subpage=0;resized();repaint();};
         presetName.setFont(font(12));presetName.setColour(Label::textColourId,ink);
-        setupTape();setupHalo();setupClouds();setupWeft();setupAether();
+        setupTape();setupHalo();setupClouds();setupWeft();setupAether();setupCarillon();
     }
     ~ModulePanel() override {removeMouseListener(this);}
     bool isTape() const {return current=="fx.granular_tape";}
@@ -663,9 +700,10 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     bool isClouds() const {return current=="fx.granular_texture";}
     bool isWeft() const {return current=="osc.macro";}
     bool isAether() const {return current=="resonator.modal_synth";}
-    bool hasCustomFace() const {return isTape()||isHalo()||isClouds()||isWeft()||isAether();}
+    bool isCarillon() const {return current=="resonator.carillon";}
+    bool hasCustomFace() const {return isTape()||isHalo()||isClouds()||isWeft()||isAether()||isCarillon();}
     float tapeValue(const char* id) const {auto* c=control(id);return c?float(c->slider.getValue()):0.f;}
-    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();tickWeft();tickAether();}
+    void setTapeValue(const char* id,float v){if(auto* c=control(id))c->slider.setValue(v,sendNotificationSync);tickTape();tickHalo();tickClouds();tickWeft();tickAether();tickCarillon();}
     void setupTape(){
         freezeButton.legend="FREEZE";seedButton.legend="SEED";qualityButton.legend="QUALITY";assignButton.legend="ASSIGN";
         qualityButton.diameter=assignButton.diameter=16;qualityButton.led=movementColour(1);
@@ -881,7 +919,91 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         between("flow","mallet",Colour(0xffe8503c),exciterLight);
         between("geometry","brightness",Colour(0xff58d46a),resonatorLight);
     }
-    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isWeft()?weftRows():isAether()?aetherRows():isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
+    // Request 245: Carillon. Hardware gestures become buttons; their parameters stay hidden.
+    LitButton carRotCCW,carRotCW,carScaleDown,carScaleUp,carLock[6],carQ[6],carForbid[6],carClear;CarillonRing carRing;
+    std::shared_ptr<Controls> carControls;
+    static constexpr const char* kCarillonHidden[]={"position","scale","forbidden","lock1","lock2","lock3","lock4","lock5","lock6",
+        "qlock1","qlock2","qlock3","qlock4","qlock5","qlock6","qhold1","qhold2","qhold3","qhold4","qhold5","qhold6"};
+    void setupCarillon(){
+        carRotCCW.legend="ROTATE <";carRotCW.legend="ROTATE >";carScaleDown.legend="SCALE -";carScaleUp.legend="SCALE +";carClear.legend="CLEAR";
+        for(auto* b:{&carRotCCW,&carRotCW,&carScaleDown,&carScaleUp,&carClear})b->diameter=20;
+        carRotCCW.setTooltip("Rotate every unlocked channel one note anticlockwise, at the Morph speed (queued)");
+        carRotCW.setTooltip("Rotate every unlocked channel one note clockwise, at the Morph speed (queued)");
+        carScaleDown.setTooltip("Move unlocked channels to the previous scale in the bank");
+        carScaleUp.setTooltip("Move unlocked channels to the next scale in the bank");
+        carClear.setTooltip("Clear every forbidden note");
+        carRotCW.onClick=[this]{setTapeValue("position",float((int(std::lround(tapeValue("position")))+1)%20));};
+        carRotCCW.onClick=[this]{setTapeValue("position",float((int(std::lround(tapeValue("position")))+19)%20));};
+        carScaleUp.onClick=[this]{setTapeValue("scale",float(std::min(10,int(std::lround(tapeValue("scale")))+1)));};
+        carScaleDown.onClick=[this]{setTapeValue("scale",float(std::max(0,int(std::lround(tapeValue("scale")))-1)));};
+        carClear.onClick=[this]{setTapeValue("forbidden",0);};
+        for(int c=0;c<6;++c){
+            const String n(c+1);
+            carLock[c].legend="LOCK "+n;carQ[c].legend="Q "+n;carForbid[c].legend="FORBID "+n;
+            carLock[c].diameter=carQ[c].diameter=carForbid[c].diameter=16;
+            carLock[c].setTooltip("Lock channel "+n+": rotation, spread, scale, bank and nudge leave it alone");
+            carQ[c].setTooltip("Q-lock channel "+n+": it keeps the current Res (Q) setting");
+            carForbid[c].setTooltip("Forbid (or allow again) the note channel "+n+" is on: no channel will move onto it. At most 14.");
+            carLock[c].onClick=[this,c]{const std::string id="lock"+std::to_string(c+1);setTapeValue(id.c_str(),tapeValue(id.c_str())>=.5f?0.f:1.f);};
+            carQ[c].onClick=[this,c]{
+                const std::string q="qlock"+std::to_string(c+1),hold="qhold"+std::to_string(c+1);
+                if(tapeValue(q.c_str())<.5f)setTapeValue(hold.c_str(),tapeValue("res"));   // capture Res, as holding Lock while turning it does
+                setTapeValue(q.c_str(),tapeValue(q.c_str())>=.5f?0.f:1.f);};
+            carForbid[c].onClick=[this,c]{
+                if(!carControls)return;
+                const int note=carControls->display[size_t(c)].load()&31;if(note>=20)return;
+                int mask=int(std::lround(tapeValue("forbidden")))^(1<<note);
+                if(__builtin_popcount(unsigned(mask))>14)return;
+                setTapeValue("forbidden",float(mask));};
+        }
+        for(auto* b:carillonButtons())addChildComponent(*b);
+        addChildComponent(carRing);carRing.setTooltip("The ring of 20 notes: each channel's colour sits on its note; dimmed notes are forbidden");
+    }
+    std::vector<LitButton*> carillonButtons(){
+        std::vector<LitButton*> v{&carRotCCW,&carRotCW,&carScaleDown,&carScaleUp,&carClear};
+        for(int c=0;c<6;++c){v.push_back(&carLock[c]);v.push_back(&carQ[c]);v.push_back(&carForbid[c]);}
+        return v;
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> carillonRows() const {
+        const int L=knob*3/2,M=knob*23/20,S=std::max(28,knob*7/10);
+        auto cell=[&](const char* id,int d)->TapeItem{auto* c=control(id);return {c,std::max(c->textWidth()+8,d+12),d+Control::labelHeight+Control::valueHeight};};
+        auto lit=[&](const LitButton& b,int w)->TapeItem{return {const_cast<LitButton*>(&b),w,b.diameter+6+Control::labelHeight};};
+        const int ring=std::max(150,L*2);
+        const TapeItem ringItem{const_cast<CarillonRing*>(&carRing),ring,ring+2*Control::labelHeight};
+        std::vector<TapeItem> levels,locks,qs,forbids,transposes;
+        for(int c=0;c<6;++c){
+            const std::string n=std::to_string(c+1);
+            levels.push_back(cell(("level"+n).c_str(),S));transposes.push_back(cell(("transpose"+n).c_str(),S));
+            locks.push_back(lit(carLock[c],54));qs.push_back(lit(carQ[c],54));forbids.push_back(lit(carForbid[c],62));
+        }
+        forbids.push_back(lit(carClear,52));
+        return {
+            {"",{cell("nudge_odds",M),lit(carRotCCW,72),ringItem,lit(carRotCW,72),cell("nudge_evens",M)}},
+            {"",{cell("spread",L),cell("morph",L),cell("res",L)}},
+            {"Levels",levels},{"Locks",locks},{"Q-locks",qs},{"Forbidden notes",forbids},
+            {"Scale and bank",{lit(carScaleDown,64),lit(carScaleUp,64),cell("bank",S),cell("filter",S)}},
+            {"Env out and switches",{cell("env",S),cell("pre_post",S),cell("odds_mode",S),cell("evens_mode",S),cell("scale_rotation",S),cell("cv_slew",S)}},
+            {"Transpose (semitones)",transposes}};
+    }
+    void tickCarillon(){
+        if(!isCarillon())return;
+        std::array<int,6> st{};int forbidden=int(std::lround(tapeValue("forbidden")));
+        if(carControls)for(int c=0;c<6;++c)st[size_t(c)]=carControls->display[size_t(c)].load(std::memory_order_relaxed);   // the mask is the control's value
+        else{const int pos=int(std::lround(tapeValue("position"))),scale=int(std::lround(tapeValue("scale"))),bank=int(std::lround(tapeValue("bank")));
+             for(int c=0;c<6;++c)st[size_t(c)]=((c+5+pos)%20)|(scale<<5)|(bank<<9)|(tapeValue(("lock"+std::to_string(c+1)).c_str())>=.5f?1<<14:0);}
+        bool dirty=st!=carRing.state||forbidden!=carRing.forbidden;
+        carRing.state=st;carRing.forbidden=forbidden;carRing.legendColour=panelInk(current);
+        for(int c=0;c<6;++c){
+            const int s=st[size_t(c)],note=s&31;
+            const float lock=(s>>14)&1?1.f:0.f,q=tapeValue(("qlock"+std::to_string(c+1)).c_str())>=.5f?1.f:0.f,fb=note<20&&(forbidden&(1<<note))?1.f:0.f;
+            const float env=float((s>>27)&15)/15.f;const Colour colour=CarillonRing::channelColour(c);
+            if(carLock[c].glow!=lock||carLock[c].ledLevel!=env){carLock[c].glow=lock;carLock[c].led=colour;carLock[c].ledLevel=env;carLock[c].repaint();}
+            if(carQ[c].glow!=q){carQ[c].glow=q;carQ[c].repaint();}
+            if(carForbid[c].glow!=fb){carForbid[c].glow=fb;carForbid[c].repaint();}
+        }
+        if(dirty)carRing.repaint();
+    }
+    std::vector<std::pair<String,std::vector<TapeItem>>> customRows() const {return isCarillon()?carillonRows():isWeft()?weftRows():isAether()?aetherRows():isClouds()?cloudsRows():isHalo()?haloRows():tapeRows();}
     // ui.cc: green, yellow (both) and red lights; the hidden models pulse.
     static Colour haloColour(int step){const Colour c[3]={Colour(0xff58d46a),Colour(0xffe8c040),Colour(0xffe8503c)};return c[std::clamp(step,0,2)];}
     void tickHalo(){
@@ -1044,6 +1166,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         weftLadder.setVisible(type=="osc.macro");weftControls=type=="osc.macro"?controls:nullptr;weftRange=-1;
         playButton.setVisible(type=="resonator.modal_synth");playButton.legendColour=panelInk(type);
         aetherControls=type=="resonator.modal_synth"?controls:nullptr;playDown=false;exciterLight=resonatorLight=-1;
+        for(auto* b:carillonButtons()){b->setVisible(type=="resonator.carillon");b->legendColour=panelInk(type);}
+        carRing.setVisible(type=="resonator.carillon");carControls=type=="resonator.carillon"?controls:nullptr;
         mixMeter.setVisible(isMeteredMix());mixMeter.bind(isMeteredMix()?controls:nullptr,type=="utility.stereo_mix");
         saveArp.setVisible(type=="seq.chord_arp");
         const bool spectral=type=="spectral.engine";section.setVisible(spectral);presetButton.setVisible(spectral);presetName.setVisible(spectral);more.setVisible(spectral);subpage=0;
@@ -1082,6 +1206,10 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         if(isAether()){
             if(auto* c=control("play"))c->setVisible(false);
             tickAether();
+        }
+        if(isCarillon()){
+            for(const char* hidden:kCarillonHidden)if(auto* c=control(hidden))c->setVisible(false);
+            tickCarillon();
         }
         if(isReferenceSequencer(type)){referenceSequence=std::make_unique<optiui::ReferenceSequenceLauncher>(type,state[type],controls);referenceSequence->parameterChanged=changed;addAndMakeVisible(*referenceSequence);}
         if(type=="seq.performance"){performance=std::make_unique<optiui::PerformanceLauncher>(controls,state[type]);performance->parameterChanged=changed;addAndMakeVisible(*performance);}
@@ -1139,7 +1267,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             k->liveOffset=movementOffset;k->bindMovement(current,instance,graph);
         }
     }
-    void tickMovement(){if(memoryStrip)memoryStrip->repaint();for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();tickAether();tickGrains();}
+    void tickMovement(){if(memoryStrip)memoryStrip->repaint();for(auto& k:knobs)k->tickMovement();tickTape();tickHalo();tickClouds();tickWeft();tickAether();tickCarillon();tickGrains();}
     // Request 216: the grain sampler's waveform follows the scan point, the latest grain and the voice level.
     void tickGrains(){
         if(current!="sample.grain"||!grainControls)return;

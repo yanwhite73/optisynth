@@ -531,6 +531,8 @@ public:
             }
             if((p.step>=1 && p.maximum-p.minimum<=128) || !p.choices.empty() || tuning(k) || level(k)) continue;
             if(n.type=="sample.player" && (k=="start" || k=="end" || k.find("loop")!=std::string::npos)) continue;
+            // Request 245: Carillon's forbidden-note mask and stored Q-lock values are state, not sound controls.
+            if(n.type=="resonator.carillon" && (k=="forbidden" || k.rfind("qhold",0)==0)) continue;
             if(k.rfind("step",0)==0) continue;
             // Loaded Spectral presets can carry controls absent from the sparse node overrides.
             // Only vary an explicitly stored control so its saved starting value is known.
@@ -553,6 +555,7 @@ public:
             static const char* never[]={"run_mode","blend_target","assign","play","seed","freeze","hold","lock","notes","range","root",
                                         "octave","tuning","keyboard","division","scale","traversal","steal","voices","unison","retrigger","buttons"};
             if(!model||std::any_of(std::begin(never),std::end(never),[&](const char* w){return k.find(w)!=std::string::npos;}))continue;
+            if(n.type=="resonator.carillon" && (k=="odds_mode"||k=="evens_mode"))continue;   // 135|1 and 246|6 switches, request 245
             out.push_back(&p);
         }
         return out;

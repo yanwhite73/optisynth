@@ -105,6 +105,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"polyphonic","swell"}},"panel"},
         {49,1795965000,{"Chord arp / Held wire","Ostinato","Press Play seq, then hold a chord. Latch keeps it sounding until the next chord. Save played steps on the arp card captures the phrase as an editable preset.",{"arpeggiator","held-chord","string","capture"}},"modular"},
         {51,1795966800,{"Memory loom / Passing thread","Sequence","An eight-step plucked-string figure. The accents repeat while one pitch decision evolves each lap. Catch pitch to keep a pass, then use Change one below the rhythm strip to loosen its pattern of accents.",{"generative","plucked-string","sequence"}},"modular"},
+        {62,1796250000,{"Carillon / Struck chords","Percussion","Organic drift's drums strike six tuned bands, as the manual's marimba-and-gong patch: each hit rings a chord. Press Play seq. A slow wave turns the Rotation control and moves the chord around the ring at the Morph speed; Res (Q) runs from wood block to bell.",{"resonator","chords","percussion","evolving"}},"panel"},
+        {63,1796250000,{"Carillon / Noise chord","Drone","Nothing patched into Carillon: its internal noise sounds through six resonant bands tuned to a pentatonic scale. Two slow waves rotate and spread the chord. Turn Res (Q) down for filtered noise or up for pure tones.",{"resonator","drone","evolving"}},"panel"},
         {50,1795966200,{"Twin loops / Shuttle glass","Sequence","A four-bar plucked phrase and two independent echo memories. Play seq. Hold B in the second half, reverse the captured phrase, then lower A Feed to hear its short repeats fade.",{"looping-delay","four-bars","plucked"}},"panel"},
         {48,1795953141,{"Weft / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"sequence","generative"}},"panel"},
         {47,1795953140,{"Weft / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"fm","generative"}},"panel"},
@@ -519,6 +521,35 @@ inline RackDocument grainStarter(int which,float) {
     return d;
 }
 // Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
+// Request 245: Carillon, the open SMR design.
+inline RackDocument carillonStarter(int which){
+    RackDocument d;
+    if(which==62){
+        const auto spec=drum::factoryKit(drum::factoryKitNames()[0],[](const std::string&){return drum::SamplePtr{};});
+        d.gain=.45f;d.tempo=spec.bpm;   // measured 0.054 rms at 0.8: trimmed to ~0.03 like the other factory sounds
+        NodeSpec drums{"drums","drum.machine",{{"kit",0}}};drums.drum=drumFactoryArrangement(0);
+        d.graph.nodes={drums,
+            {"bells","resonator.carillon",{{"res",.66f},{"morph",.55f},{"spread",.12f},{"bank",0},{"scale",2},{"position",10},
+                {"level1",.8f},{"level2",.75f},{"level3",.8f},{"level4",.7f},{"level5",.75f},{"level6",.65f}}},
+            {"turn","mod.lfo",{{"rate",.035f},{"wave",0},{"depth",1},{"retrigger",0}}}};
+        d.graph.connections={{{"drums","out"},{"bells","in"}}};
+        d.graph.modulations={{{"turn","out"},{"bells","position"},.2f}};
+        d.graph.outputs={{"bells","out"}};
+        d.panel={"slate",{{"BELLS",{{"bells","res","Res (Q)"},{"bells","morph","Morph"},{"bells","spread","Spread"}}},
+            {"TUNING",{{"bells","bank","Bank"},{"bells","nudge_odds","Nudge 1·3·5"},{"bells","nudge_evens","Nudge 2·4·6"}}}}};
+        return d;
+    }
+    d.gain=.42f;d.tempo=80;   // measured 0.057 rms at 0.8: trimmed to ~0.03
+    d.graph.nodes={{"bells","resonator.carillon",{{"res",.8f},{"morph",.85f},{"spread",.2f},{"bank",9},{"scale",4},{"position",10},
+                {"level1",.7f},{"level2",.65f},{"level3",.75f},{"level4",.6f},{"level5",.6f},{"level6",.5f}}},
+        {"turn","mod.lfo",{{"rate",.02f},{"wave",0},{"depth",1},{"retrigger",0}}},
+        {"breathe","mod.lfo",{{"rate",.013f},{"wave",0},{"depth",1},{"retrigger",0}}}};
+    d.graph.modulations={{{"turn","out"},{"bells","position"},.3f},{{"breathe","out"},{"bells","spread"},.15f}};
+    d.graph.outputs={{"bells","out"}};
+    d.panel={"slate",{{"DRONE",{{"bells","res","Res (Q)"},{"bells","morph","Morph"},{"bells","spread","Spread"}}},
+        {"TUNING",{{"bells","bank","Bank"},{"bells","nudge_odds","Nudge 1·3·5"},{"bells","nudge_evens","Nudge 2·4·6"}}}}};
+    return d;
+}
 inline RackDocument optidrummerStarter(int which){
     const int kit=std::clamp(which==61?0:which-55,0,int(drum::factoryKitNames().size())-1);
     const auto spec=drum::factoryKit(drum::factoryKitNames()[size_t(kit)],[](const std::string&){return drum::SamplePtr{};});
@@ -540,6 +571,7 @@ inline RackDocument optidrummerStarter(int which){
 }
 inline RackDocument starterDocument(int which,float gain) {
     if(which>=55&&which<=61)return optidrummerStarter(which);
+    if(which==62||which==63)return carillonStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
     if(which==49){
         RackDocument d;d.gain=.84f;d.tempo=98;
