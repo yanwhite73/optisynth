@@ -44,6 +44,7 @@ struct Controls {
     // Module-specific displays read by the panel, such as input level and grain lights (request 137).
     std::array<std::atomic<float>,4> meters{};
     std::array<std::atomic<int>,4> laneHeads{};
+    std::array<std::atomic<int>,8> display{};   // module-specific packed state, e.g. Carillon's ring (request 245)
     std::atomic<int> cycle{0};
     std::atomic<bool> stepFired{false};
     // UI batches publish an even revision; audio retains the last complete edit.

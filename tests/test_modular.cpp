@@ -42,6 +42,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "chord_arp_checks.h"
 #include "mixer_meter_checks.h"
 #include "twin_loops_checks.h"
+#include "carillon_checks.h"
 #include "prism_checks.h"
 #include "granular_tape_checks.h"
 #include "physical_resonator_checks.h"
@@ -178,6 +179,7 @@ int main(int argc,char** argv){try {
     check(openSpan>=193 && openSpan<=287 && mutedSpan>=100 && mutedSpan<=141,
           "Open and damped frame strokes reach measured VCSL energy-duration ranges");
     twinLoopsChecks();
+    carillonChecks();
     prismChecks();
     granularTapeChecks();
     physicalResonatorChecks();

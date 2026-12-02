@@ -62,6 +62,12 @@ void Runtime::prepareBypass(NodeBuffers& n,const ModuleType& type,const std::vec
     if(id=="utility.downmix"){tap(0,l,l,.5f);tap(0,r,r,.5f);return;}
     if(id=="utility.stereo"){tap(0,input("left"),input("right"));return;}
     if(id=="fx.dual_loop"){tap(0,l,r);tap(0,input("a"),input("b"));return;}
+    if(id=="resonator.carillon"){   // bypass: odds to the left, evens (normalled to odds) to the right
+        if(auto a=input("odds"))l=a;
+        if(!r)r=l;
+        if(auto e=input("evens"))r=e;
+        tap(0,l,r);tap(1,r,r);tap(2,l,l);return;
+    }
     if(id=="fx.twin_loops"){
         if(auto a=input("a")){l=a;r=a;}
         if(!r)r=l;
