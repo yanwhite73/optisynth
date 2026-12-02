@@ -526,7 +526,7 @@ inline RackDocument carillonStarter(int which){
     RackDocument d;
     if(which==62){
         const auto spec=drum::factoryKit(drum::factoryKitNames()[0],[](const std::string&){return drum::SamplePtr{};});
-        d.gain=.45f;d.tempo=spec.bpm;   // measured 0.054 rms at 0.8: trimmed to ~0.03 like the other factory sounds
+        d.gain=.29f;d.tempo=spec.bpm;   // 0.0466 rms at 0.45 with 0.0.75's Organic drift: trimmed to ~0.03 like the other factory sounds
         NodeSpec drums{"drums","drum.machine",{{"kit",0}}};drums.drum=drumFactoryArrangement(0);
         d.graph.nodes={drums,
             {"bells","resonator.carillon",{{"res",.66f},{"morph",.55f},{"spread",.12f},{"bank",0},{"scale",2},{"position",10},

@@ -10,6 +10,32 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.76 — Carillon: the open SMR resonator
+
+Request 245, module programme item 6. Delivered from main (executable SHA-256 `cd37661db86f…`). Offline checks only; not yet verified by Yan in the app.
+- **Module:** **Carillon** runs the 4ms Spectral Multiband Resonator firmware v5.1.1, unchanged in its DSP and motion logic. It has six resonant bands on a ring of 20 notes, in 20 scale banks of 11 scales.
+  - **Movement:** rotation (queued, at the Morph speed), spread, scale, bank and scale rotation.
+  - **Per channel:** locks, Q-locks, forbidden notes, transposition, and Freq Nudge with the 135|1 and 246|6 switches.
+  - **Filters:** two-pass, one-pass and BpRe.
+  - **Env Out:** fast, slow, trigger and 1V/oct outputs.
+- **Inputs and outputs:**
+  - **Inputs:** a stereo input plus odds and evens inputs. The odds input is normalled to the firmware's own noise source, and the evens input to the odds input.
+  - **Outputs:** evens OUT is the mono output, carrying both sides when odds OUT is unpatched. There are six Env Outs.
+  - **CV and triggers:** CV for Res, Rotate, Spread, Morph, Scale and both Freq sides; triggers for both Rotate directions and both Lock sides; six Level CVs.
+- **Panel:** the ring shows each channel's colour on its note. Rotate, Scale, Lock, Q-lock and Forbid are lit buttons, replacing the hardware's button-and-knob gestures.
+- **Factory patches:**
+  - **62 Carillon / Struck chords:** Optidrummer strikes the chords.
+  - **63 Carillon / Noise chord:** a drone from the noise normal.
+- **Evidence:**
+  - **Firmware comparison:** `tools/compare_smr_firmware.py` matches the pristine pinned firmware in all seven scenarios.
+  - **Tests:** 760 modular checks (11 new) and 22 native receipts in `build/reviews/0.0.76/`, including `carillon-check.txt`, `carillon-card.png` and `resonator.carillon-faceplate.png`.
+  - **Sanitizers:** the run is clean through Carillon.
+  - **Speed:** about 1.1 % of real time.
+- **Limits:**
+  - The analogue stages are modelled from the schematic and data sheet, and none is compared with hardware recordings.
+  - The custom-scale editor, colour schemes and settings slots are not ported; presets cover the slots.
+  - The 4 GiB-swap episode is recorded in ENGINEERING_LOG, 2 December.
+
 ## 0.0.75 — Per-hit drum editing and Fourth-cycle rim
 
 In **Browse → Patches → Drums**, load **Optidrummer / Fourth-cycle rim**, open **Drums**, then **Edit hits**. Click **Tak, step 15** to edit the two strikes that answer the fourth pass of part A. The preset saves that sound and arrangement together. Mute the step to compare the original groove, or turn **Delay throw** down to hear the direct strikes. The doum continues through both comparisons.

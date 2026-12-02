@@ -147,4 +147,18 @@ The knob gestures are replaced by these direct controls. The hardware's pickup b
 
 **One firmware defect handled by the host.** BpRe has no tables for the custom bank. The firmware's fallback covers only an empty bank slot (0xFF), so with bank 20 selected it reads past the 231-entry custom table, which is undefined behaviour. Carillon switches to the Max-Q filter in that case, the firmware's own fallback for banks without BpRe tables. The comparison scenario moves to a normal bank before choosing BpRe.
 
-**Next:** the rack module, panel, factory patches, native checks and delivery.
+**Delivered in 0.0.76** (executable `cd37661db86f…`). The delivery includes:
+- **The rack module:** `src/modular/carillon.h`.
+- **The panel:** `app/Panel.h`, with `CarillonRing` and lit buttons.
+- **Factory patches 62 and 63:** each trimmed to 0.030 rms.
+- **Roll exclusions:** the forbidden mask, stored Q values and side switches are left out of rolls.
+- **Checks:** `tests/carillon_checks.h`, and `carillonChecks` in the native suite.
+
+Two more notes:
+- **Socket names:** the Freq and Lock sockets are `freq135`, `freq246`, `lock135` and `lock246`, after the hardware's side switches.
+- **Rule 7:** a seventh import rule replaces a negative left shift in the codec conversion, which the sanitizers flagged. The comparison hash is unchanged.
+
+**Open:**
+- Listening and use by Yan.
+- Any comparison with hardware recordings.
+- The custom-scale editor and colour schemes.
