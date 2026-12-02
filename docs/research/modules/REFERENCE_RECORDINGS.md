@@ -25,6 +25,23 @@ A recording is useful for **automated** testing only when its input, every contr
 
 The searches were a first pass. The archived mutable-instruments.net pages were not checked for audio.
 
+### Published hardware specifications (checked 2 December)
+
+Yan pasted an AI search summary. It said the official [documentation site](https://pichenettes.github.io/mutable-instruments-documentation/) lists exact measurements for every module, including input and output impedances. The pages checked say less than that, and have no audio examples.
+
+| Module | Stated | Not stated |
+| --- | --- | --- |
+| [Elements](https://pichenettes.github.io/mutable-instruments-documentation/modules/elements/) | Audio input calibrated for 10 Vpp; 100 kΩ inputs; CV ±8 V (clipped beyond); 16-bit, 32 kHz conversion | Audio output level; output impedance |
+| [Plaits](https://pichenettes.github.io/mutable-instruments-documentation/modules/plaits/) | 100 kΩ inputs, DC to 2 kHz. FM/MORPH/TIMBRE ±8 V; HARMO/MODEL ±5 V; LEVEL/TRIG 0 to +8 V; V/OCT −3 to +7 V. 16-bit CV capture; output 48 kHz, 16-bit, DC-coupled (PCM5100A DAC) | Audio output level; output impedance |
+
+The modules already use these documents: [WEFT.md](WEFT.md) uses the CV ranges, and [MALA.md](MALA.md) and [AETHER.md](AETHER.md) use the converter rates.
+
+The firmware's embedded audio data is already compiled in: Elements' exciter samples and Plaits' wavetables and speech data are in `third_party/mutable/*/resources.cc`.
+
+[AETHER.md](AETHER.md) lists the analogue output level as unverified. It could be derived without recordings, from the DAC's full-scale output and the output-stage gain in the published schematics in the [pichenettes/eurorack](https://github.com/pichenettes/eurorack) repository. That is not yet done.
+
+The paste also mentioned mi-UGens, a SuperCollider port of the same code. Like Audible Instruments, it would test a port, not hardware; check its licence before studying it.
+
 ## What each kind can prove
 
 - **Open-source modules:** hardware recordings would test only what the firmware does not contain. That covers:
