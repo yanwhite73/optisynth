@@ -125,3 +125,17 @@ The knob gestures are replaced by these direct controls. The hardware's pickup b
 - **Input full scale.** The −6 dB line-input setting gives 28.3 V peak at the jack. The manual's clip figure (±9.6 V) instead fits a 0 dB setting. The port follows the code. This changes absolute thresholds (Trigger mode, envelope levels) by 6 dB if wrong.
 - **Output channel order** depends on the I²S slot order (see above).
 - **Op-amp clip level** is a typical TL082 swing on ±12 V, not measured.
+
+## Progress (2 December 2026)
+
+**Done on branch `smr-resonator`:**
+- **Importer.** `tools/import_smr_firmware.py` copies the tables and licence unchanged into `third_party/4ms/smr/`, with SHA-256 checksums in `PROVENANCE.json`. It also generates the adapted fragments `smr_*.inc` under the six rules written in the tool.
+- **Tables check.** All 60 tables read identically under GCC with `-fsingle-precision-constant` and under clang's double-then-float rounding.
+- **Port.** `src/modular/carillon_firmware.h` hosts the fragments as members of `optisynth::smr::Core`, with the block schedule and the gesture replacements. `src/modular/carillon_tables.cpp` holds the tables. The port compiles without warnings and runs: six channels on notes 5–10 and envelopes following.
+- **Comparator.** `tools/compare_smr_firmware.py` builds the pristine upstream files with GCC 15 and stub hardware headers. It runs seven scenarios through both programs and compares every output word and Env Out value. The scenarios are a noise drone, struck chords, CV sequencing, locks and tuning, filter types, Env Out modes, and clipping.
+
+**Blocked:** the comparison has not yet completed. The workload launcher stopped it twice because the startup disk is 99.7 % full, which leaves under 4 GiB for swap.
+- Removing 5.5 GB of old review renders (approved by Yan) briefly raised free space to 8.4 GiB, but it fell back to 2.3 GiB within minutes.
+- A macOS update-preparation snapshot (`MSUPrepareUpdate`) is present, which suggests a pending system update is taking the space.
+
+**Next:** run the comparator, then the rack module, panel, factory patches, native checks and delivery.

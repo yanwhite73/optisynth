@@ -1,0 +1,109 @@
+{
+  "adapted": {
+    "smr_audio_util.inc": {
+      "functions": [
+        "audio_convert_2x16_to_stereo24",
+        "audio_convert_stereo24_to_2x16"
+      ],
+      "source": "audio_util.c",
+      "source_sha256": "e7205e68c6404155b8958b4cf731c57138aae11dfa81a215297fdca049643bfa"
+    },
+    "smr_envout.inc": {
+      "functions": [
+        "update_ENVOUT_PWM",
+        "FreqCoef_to_PWMval"
+      ],
+      "source": "envout_pwm.c",
+      "source_sha256": "c7753e465e22b16600e1b07fea81cf4829c449689435fc78b7833b573f85f06e"
+    },
+    "smr_filter.inc": {
+      "functions": [
+        "change_filter_mode",
+        "change_filter_type",
+        "process_audio_block"
+      ],
+      "source": "filter.c",
+      "source_sha256": "c6c62d4dcf5e1c30cc2a1bf1570c79ee7cf9ca41f2083e31ec7aa9cb4e717250"
+    },
+    "smr_lpf.inc": {
+      "functions": [
+        "setup_fir_filter",
+        "apply_fir_lpf",
+        "apply_bracket"
+      ],
+      "source": "lpf.c",
+      "source_sha256": "e0b68cbfe0227b6816bafd8740eadc699b583991168a8aba28b9a37ef24e66f2"
+    },
+    "smr_params.inc": {
+      "functions": [
+        "diff",
+        "set_default_param_values",
+        "param_read_freq",
+        "param_read_q",
+        "param_read_switches",
+        "process_lock_jacks",
+        "read_spread",
+        "process_rotateCV",
+        "process_scaleCV",
+        "init_freq_lpf"
+      ],
+      "source": "params.c",
+      "source_sha256": "2b2a29659b16356da35bf903877473af649e312e79875d92fd2f5b6a622711f1"
+    },
+    "smr_rotation.inc": {
+      "functions": [
+        "change_scale_up",
+        "change_scale_down",
+        "jump_rotate_with_cv",
+        "jump_scale_with_cv",
+        "rotate_down",
+        "rotate_up",
+        "is_spreading",
+        "is_morphing",
+        "update_spread",
+        "update_morph",
+        "update_motion"
+      ],
+      "source": "rotation.c",
+      "source_sha256": "199ece5b9e554f5e1b9d879c578ba0381bbe2759de0e1688b6f232e8e619dbdb"
+    },
+    "smr_user_scales.inc": {
+      "functions": [
+        "DEFAULT_user_scalebank"
+      ],
+      "source": "user_scales.c",
+      "source_sha256": "f19f99585bd5858fe82b03708f751c6bf6a778df6c87d098db860277119c2210"
+    }
+  },
+  "repository": "https://github.com/4ms/SMR",
+  "revision": "79bc953bb4b9cf47614d317b4ba9fc9f615c43ea",
+  "unchanged": {
+    "LICENSE": "95ad31732c2fc676e6bc84572252b7d33f8a4c200d65f7b62b5b610d2a3be5c7",
+    "exp_1voct.h": "e56f5ba115f939ea52c3b7a64cbe30d2827ddd62a0c9ed5843175dda9f344caf",
+    "exp_4096.h": "1a6ea62c58c2a89c43bf5ae896ee2e19bc3902ca0b16306e0f7c4648489cac5d",
+    "filter_coef.h": "4aa452e39c6d648407082ca7763cc57ea160234a5f0ee64c51d09e819b084a13",
+    "filter_coefs/filter_coef_17ET.h": "aa01b0be6312e831cfe0086bbe27d1cbb18c3eaa53670c75a3198a2b08319db4",
+    "filter_coefs/filter_coef_alpha.h": "6af70a86fa0ab4ea45d6063e0d633fe98132772622c90d5925e444ba63b0ba54",
+    "filter_coefs/filter_coef_alpha2.h": "a3955222939679177fba445b2add3cab94baa3ef48c5452a1e8dbb314aaeb8bf",
+    "filter_coefs/filter_coef_b296.h": "2986c8915536efd92006fe0bd1d62811f35bee2d76bf82bfb9b1259e52c90775",
+    "filter_coefs/filter_coef_bohlen_pierce.h": "1e342191d6ad81020db19f6b111fff125fd1f6935680639d2109720ba05752db",
+    "filter_coefs/filter_coef_diatonic_eq.h": "fa0b0d57a3afcbafc357adff6c8ba1934b7299b0f9346593e5dd1ff29542225f",
+    "filter_coefs/filter_coef_diatonic_just.h": "ea9b8fcecef273bd80442df05f4738dccfa9e55db125eb65cb1d9ff7da4cd9db",
+    "filter_coefs/filter_coef_gamelan.h": "0cf94355be8686fda9fcc2036aa0f307738677b8bcbb162e77f6b9a835cace71",
+    "filter_coefs/filter_coef_gamma.h": "da67e60fcf8727c750ae93a83ef3f6d2eff73b804f24a7b151477b34359282b1",
+    "filter_coefs/filter_coef_gamma_sp1.h": "e70f10384eced3d15487ddc21cb49f259eafeb9d4901019d51ccc134e09c7046",
+    "filter_coefs/filter_coef_indian.h": "94a04b09650482b6debd0bf046d99b976b879cb6be0afeda515f08eab13b9a2d",
+    "filter_coefs/filter_coef_major.h": "5cbe78b128b3001c0d80e432f9552c4048cb44add6ac979e60e6150025e4e195",
+    "filter_coefs/filter_coef_mesopotamian.h": "b1e61afea9dabe8017253f57a706a1b3e2565e61f4d6ba09b70b69f24e347c96",
+    "filter_coefs/filter_coef_minor.h": "e25edd0ef0a7c497d9b8e0957bd7426f5462fd4adfd0e1d856303c125fee0d32",
+    "filter_coefs/filter_coef_shrutis.h": "27f632e0de3b3b5b27ee7543ddbf4c36fadfeff0985a1d22db68100add5dc749",
+    "filter_coefs/filter_coef_twelvetone.h": "0c664312fe76d1ed8e44c763504035d34719bcca355fb7fad03ba4cdec20461e",
+    "filter_coefs/filter_coef_video.h": "fe0ff15e6aeafc88e6bf8de5efa737c2a4e64150513490a72b6669775d05f4a4",
+    "filter_coefs/filter_coef_western.h": "8bad3d1ab611360933279233bcfe44f36722d22fd551610e2c49f386979ce162",
+    "filter_coefs/filter_coef_western_eq.h": "e9ce7407bead30fd58e7bd07751278f8a253072205d9c5b2731a9db5991297eb",
+    "filter_coefs/filter_coef_western_twointerval.h": "5364b17b325956d66cda2df324b218b4707a5f0f1ef8791914de831575d38e6a",
+    "filter_coefs/filter_coef_western_twointerval_eq.h": "aaf97cc47718af8ad109a247b46249005593c5b4811248f39315591a49ed5d88",
+    "log_4096.h": "57431da23795537877128650731d266770cf775be83fd7bc972a276ea31e2f1b",
+    "twopass_calibration.h": "87d3f49e4d6fab4d8f9db872bb550e9123a001ef1b5dfa509f202413a0eb96c6"
+  }
+}
