@@ -2195,3 +2195,13 @@ Verified the installed arm64 standalone against its candidate (SHA-256 `12a96f57
 - **Size before running:** state the expected size before running, and tell Yan before anything that could write more than a few hundred MB.
 - **Check children:** when the launcher stops a job, check for surviving child processes and their output before doing anything else.
 - **Diagnose before blaming:** when free space falls, look for our own growing files first (`lsof`, `du` of temporary folders), before attributing it to the system.
+
+
+## 2 December 2026 — Carillon: integration findings (request 245)
+
+- **A module test that builds the module directly can hide a missing registration.** The unit checks passed, but the app could not resolve the `in` socket. Carillon was missing from `isAnalog()`, so the rack never used its ports or factory. It also needs `isGlobalOnly()`: one firmware per rack, as on the hardware. A graph-level check now builds Carillon through `Runtime`.
+- **The module family changes the sockets.** A module in the "resonator" family gets a `notes` input added automatically. Carillon is a filter bank, so it is in the "effect" family.
+- **A factory timestamp in the future breaks the browser's date sort.** Presets 62 and 63 first carried midnight tonight, which sorted them above a just-saved user file. Use a time that has already passed.
+- **Offline checks do not run audio.** The panel first read the forbidden mask from the running module's display, which offline checks never update. The panel now reads the control it writes.
+- **Jack labels truncate at about seven characters.** The Freq and Lock sockets are named after the hardware's side switches (`freq135`, `lock246`).
+- **The firmware has undefined behaviour.** BpRe with the custom bank reads past the 231-entry custom table. Carillon applies the firmware's own Max-Q fallback instead.
