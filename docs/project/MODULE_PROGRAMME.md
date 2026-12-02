@@ -22,7 +22,9 @@ Yan has asked for this repeatedly:
 Background:
 - the evidence and licences are in
   [MODULE_FIDELITY_REVIEW.md](../research/modules/MODULE_FIDELITY_REVIEW.md);
-- the prevention record is in [ENGINEERING_LOG.md](ENGINEERING_LOG.md), request 136.
+- the prevention record is in [ENGINEERING_LOG.md](ENGINEERING_LOG.md), request 136;
+- the available reference recordings, and what a hardware comparison needs, are in
+  [REFERENCE_RECORDINGS.md](../research/modules/REFERENCE_RECORDINGS.md).
 
 ## What counts as done
 
