@@ -27,6 +27,7 @@ with [native visual evidence](ui/REFERENCE_SEQUENCERS_REVIEW.md), [four-track Pe
 Standing module programme (requests 8–136): [faithful reproductions, order and status](project/MODULE_PROGRAMME.md).
 Mala (programme item 1, requests 136–140): [the open Beads design in the rack](research/modules/MALA.md).
 Twin loops (programme item 5): [DLD v5 firmware, panel and comparison](research/modules/TWIN_LOOPS.md).
+Carillon (programme item 6, request 245): [the open SMR design in the rack](research/modules/CARILLON.md).
 Aether (programme item 3, request 165): [the open Elements design in the rack](research/modules/AETHER.md).
 Reference recordings (2 December): [what exists to test modules against, and what a hardware comparison needs](research/modules/REFERENCE_RECORDINGS.md).
 Module fidelity (request 115): [how much open-source DSP is faithfully recreated, and what else can be approached](research/modules/MODULE_FIDELITY_REVIEW.md). See also the [Halo and Cumulus implementation review](research/modules/CLOUDS_RINGS_REVIEW.md).

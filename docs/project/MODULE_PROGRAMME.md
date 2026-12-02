@@ -49,7 +49,7 @@ Background:
 | 3 | Rings-derived resonator, then Elements | Mutable source, MIT | **Delivered.** Halo hosts the Rings firmware (0.0.39). Aether hosts the Elements firmware in 0.0.41 (request 165): DSP, controls, panel, upstream comparison, sanitizer and native checks; factories 45–46 demonstrate it. Not compared with hardware recordings. [Design and checks](../research/modules/AETHER.md) |
 | 4 | Clouds, all modes, including the Parasites modes | Mutable source / Parasites, MIT | Cumulus hosts all four original Clouds modes in 0.0.39. Prism tank uses the Parasites reverb. Full Parasites modes and frozen-buffer storage remain open. |
 | 5 | Looping delay on the real 4ms DLD firmware | 4ms DLD source, MIT | Twin loops ports the v5 firmware audio core in 16-bit mode, with a separate module ID and factory 50 **Shuttle glass**. Board calibration, 24-bit mode and the complete system-settings menu remain open. [Controls and checks](../research/modules/TWIN_LOOPS.md) |
-| 6 | 4ms Spectral Multiband Resonator; Ensemble Oscillator | 4ms source, MIT / BSD-2 | Not started |
+| 6 | 4ms Spectral Multiband Resonator; Ensemble Oscillator | 4ms source, MIT / BSD-2 | **In progress** (request 245, branch `smr-resonator`). The resonator comes first as **Carillon**, on SMR v5.1.1 (`79bc953`); research and design done: [CARILLON.md](../research/modules/CARILLON.md). The Ensemble Oscillator follows. |
 | 7 | Mimeophon-style repeater | Make Noise manual (closed DSP) | Not started |
 | 8 | StarLab / Sealegs / Erbe-Verb-class depth targets | Manuals (closed DSP) | Not started |
 | 9 | Vhikk X-inspired voice | Needs the manual or recordings | Waiting |

@@ -2376,3 +2376,14 @@ ok go
 ```
 
 Proceed with the Organic drift per-hit editor and four-cycle rim answer from request 243. See [0.0.75](STATUS.md) for the audition and controls.
+
+## 245 — Continue with the next module
+
+```text
+ok continue with next module then
+```
+
+This continues module programme item 6, the 4ms Spectral Multiband Resonator, followed by the Ensemble Oscillator. The resonator comes first: its firmware is MIT-licensed, and the Optidrummer review pairs it with a percussion lane.
+- **Branch:** work happens on `smr-resonator` (worktree `branches/smr-resonator`), because main holds another session's uncommitted Optidrummer edits.
+- **Name:** in Optisynth the module is called **Carillon**.
+- **Design:** see [CARILLON.md](../research/modules/CARILLON.md).
