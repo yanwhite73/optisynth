@@ -1,5 +1,6 @@
 // Drum machine engine checks (request 229).
 #include "../src/drum/drum_kits.h"
+#include "../src/drum/drum_arrangement.h"
 #include <cstdio>
 #include <cstdlib>
 #include <new>
@@ -255,6 +256,37 @@ std::vector<HitEvent> eventsOf(Kit k, int block, std::vector<float>* out = nullp
     return log;
 }
 
+void conditionalRim() {
+    Kit k = factoryKit("Organic drift", stubLoader());
+    k.parts.resize(1);
+    k.song = {{0,4,false}};
+    auto& lane = k.parts[0].lanes[2];
+    lane.length = 16;
+    lane.set(14,.54f);
+    auto& step = lane.steps[14];
+    step.of = step.every = 4;
+    step.ratchet = 2;
+    step.lastRepeatSend = true;
+    step.send = .85f;
+    step.macro[1] = -.7f;
+    auto times = [](const auto& log,int laneIndex) {
+        std::vector<double> t;
+        for(const auto& e:log)if(e.lane==laneIndex)t.push_back(e.beat);
+        return t;
+    };
+    const auto played = eventsOf(k,127);
+    check(times(played,2)==std::vector<double>({15.5,15.625}), "Tak answers on the last cycle, with two distinct strikes");
+    step.muted = true;
+    lane.evolve.euclidMin = lane.evolve.euclidMax = 16;
+    auto muted = eventsOf(k,512);
+    check(std::none_of(muted.begin(),muted.end(),[](const auto& e){return e.lane==2&&e.step==14;}),
+          "Muted step suppresses a generated Euclidean hit at that position");
+    check(times(played,0)==times(muted,0),"Editing the answering lane keeps the doum placement");
+    auto old=parseArrangement("optidrummer 1\npart 0 A\nstep 0 0 0 0.5 1 0 2 0 1 4 0 0 0.4 0 0 0 0 0 0\nsong 0 4 0\n");
+    const auto& legacy=old.parts[0].lanes[0].steps[0];
+    check(legacy.on()&&!legacy.lastRepeatSend&&legacy.of==4&&legacy.ratchet==2,"Existing patch keeps its original throw and condition");
+}
+
 void sequencer() {
     // Polymeter: a 5-step lane against a 16-step kick realigns after five bars.
     const auto log = eventsOf(testKit(), 512);
@@ -388,6 +420,11 @@ void evolving() {
     arts.timbre.length = 2; arts.timbre.artic[1] = 1;
     eventsOf(singleLane(q, arts, 1), 256, &out);
     check(std::abs(strongestBetween(out, 150, 1000, second + 480) - midiHz(64)) < 10.f, "The timbre sequence switches articulation");
+    q.steps[8].lockArtic = true;
+    eventsOf(singleLane(q, arts, 1), 127, &out);
+    check(std::abs(strongestBetween(out, 150, 1000, second + 480) - midiHz(57)) < 10.f,
+          "The hit's fixed stroke overrides a sequence selecting a different articulation");
+
     // A step lock offsets one hit's macros.
     LanePattern locked = q; locked.steps[8].macro[0] = 7;
     eventsOf(singleLane(locked, sineLane(57, .3f), 1), 256, &out);
@@ -466,6 +503,7 @@ int main() {
         generators();
         voices();
         sequencer();
+        conditionalRim();
         evolving();
         kits();
         std::printf("%d drum machine checks passed\n", checks);

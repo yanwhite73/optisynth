@@ -137,6 +137,7 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {28,1795714100,{"Frame drum / Skin and rim","Drums","Five articulations across C D E F G. Two strike zones and three strengths per articulation use local frame-drum WAVs when present.",{"multisample","physical-model","hand-percussion"}},"panel"},
         {27,1795531650,{"Skin and vessel","Drums","Turn Frame to udu while the pattern plays. Strike position moves from palm to rim or shell. Short gates let the hand lift off the pot.",{"udu","physical-model","hand-percussion"}},"panel"},
         {26,1795523931,{"Clay and water","Drums","Four interlocking roles at 92 BPM. Fixed low strokes anchor softer rim, droplet and fingertip variations. Drop a local WAV on contact in the Modular view.",{"organic","drum-machine","physical-model"}},"panel"},
+        {61,1796230800,{"Optidrummer / Fourth-cycle rim","Drums","Organic drift at 96 BPM. On the fourth pass through part A, Tak step 15 plays two short rim strikes. Only the second adds a delay throw.",{"organic","rim","conditional","dub"}}, "modular"},
         {55,1796148388,{"Optidrummer / Organic drift","Drums","Frame drum, modelled udu, darbuka, frame-drum triplets, seeds, dust, swishes and drips. Lanes of 7, 9, 10, 11, 12, 13 and 15 steps evolve and shift their sounds. Play seq, then Open Optidrummer.",{"drum-machine","organic","polyrhythm","evolving"}},"modular"},
         {56,1796148388,{"Optidrummer / Psychedelic 126","Drums","Minimal psychedelic techno: a swept kick and rumble, drifting hats, live Euclidean rim and FM blip, plate and bell pings on 5 and 9, gourd seeds and triplets.",{"drum-machine","techno","polyrhythm","evolving"}},"modular"},
         {57,1796148388,{"Optidrummer / Hypnotic 124","Drums","Hypnotic techno: synth kick with ghost and gallop layers, clap, hats, a 12-step shaker, 5-step perc, 7-step FM blip and an echo tom.",{"drum-machine","techno","hypnotic"}},"modular"},
@@ -519,15 +520,26 @@ inline RackDocument grainStarter(int which,float) {
 }
 // Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
 inline RackDocument optidrummerStarter(int which){
-    const int kit=std::clamp(which-55,0,int(drum::factoryKitNames().size())-1);
+    const int kit=std::clamp(which==61?0:which-55,0,int(drum::factoryKitNames().size())-1);
     const auto spec=drum::factoryKit(drum::factoryKitNames()[size_t(kit)],[](const std::string&){return drum::SamplePtr{};});
     RackDocument d;d.gain=.7f;d.tempo=spec.bpm;
     NodeSpec n{"drums","drum.machine",{{"kit",float(kit)}}};n.drum=drumFactoryArrangement(kit);
+    if(which==61){
+        auto demo=std::make_shared<drum::Arrangement>(*n.drum);
+        auto& rim=demo->parts[0].lanes[2];
+        rim.length=16;
+        rim.set(14,.54f);
+        auto& answer=rim.steps[14];
+        answer.every=4;answer.of=4;answer.ratchet=2;
+        answer.macro[1]=-.7f;answer.send=.85f;answer.lastRepeatSend=true;
+        demo->song={{0,4,false}};
+        n.drum=std::move(demo);
+    }
     d.graph.nodes={n};d.graph.outputs={{"drums","out"}};
     return d;
 }
 inline RackDocument starterDocument(int which,float gain) {
-    if(which>=55&&which<=60)return optidrummerStarter(which);
+    if(which>=55&&which<=61)return optidrummerStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
     if(which==49){
         RackDocument d;d.gain=.84f;d.tempo=98;
@@ -860,11 +872,15 @@ inline RackDocument factoryDocument(int which,float gain) {
 // Each factory sound brings its own level, as a saved user preset does: its trim applies to the
 // default document gain, not to the previous sound's gain, so browsing cannot compound the trims
 // (request 165: Bowed resonance x3 then Halo into Cumulus x1.3 played at x3.9).
+inline bool hasClockedPattern(const RackDocument& patch) {
+    return std::any_of(patch.graph.nodes.begin(), patch.graph.nodes.end(), [](const NodeSpec& node) {
+        return node.type.rfind("seq.", 0) == 0 || node.type == "drum.machine";
+    });
+}
 inline RackDocument withCurrentSequence(const RackDocument& current, RackDocument next, bool keepSequence) {
     auto isSequence = [](const NodeSpec& n) { return n.type.rfind("seq.", 0) == 0; };
     // Optidrummer (request 231) carries its own sequencer, so its patches load as saved.
-    auto playsItself = [&](const NodeSpec& n) { return isSequence(n) || n.type == "drum.machine"; };
-    if (!keepSequence || std::any_of(next.graph.nodes.begin(), next.graph.nodes.end(), playsItself))
+    if (!keepSequence || hasClockedPattern(next))
         return next;
     const auto& nodes = current.graph.nodes;
     auto seq = std::find_if(nodes.begin(), nodes.end(), isSequence);

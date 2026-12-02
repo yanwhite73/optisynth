@@ -8,7 +8,17 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
-The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the open roll audit, the next playable editor task and the methods to adapt from the related projects.
+The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
+
+## 0.0.75 — Per-hit drum editing and Fourth-cycle rim
+
+In **Browse → Patches → Drums**, load **Optidrummer / Fourth-cycle rim**, open **Drums**, then **Edit hits**. Click **Tak, step 15** to edit the two strikes that answer the fourth pass of part A. The preset saves that sound and arrangement together. Mute the step to compare the original groove, or turn **Delay throw** down to hear the direct strikes. The doum continues through both comparisons.
+
+Delivered to the usual standalone path, executable SHA-256 `12a96f576b68…`. The native checks and all 129 drum checks passed, including the address and undefined-behaviour sanitizer run. The recorded double Tak begins at 9.6875 s and the extra delay first changes the stereo output at 10.2345 s.
+
+The hit editor supports a fixed stroke or the lane's timbre sequence, probability, velocity, microtiming, ratchets, cycle conditions, fills and six sound offsets. A hits-only role roll preserves the lane's swing and evolution. [Editing notes](../architecture/DRUM_MACHINE.md#editing-one-hit-in-0075) · [Dry audition](../../build/auditions/Fourth-cycle%20rim/Fourth-cycle%20rim%20-%20dry.wav) · [Delay throw](../../build/auditions/Fourth-cycle%20rim/Fourth-cycle%20rim%20-%20throw.wav)
+
+The default roll audit judged 192 factory and library patches and checked 64 generated racks. The extreme audit is pending after the host reached its disk reserve. [Audit and exact resumption point](ENGINEERING_LOG.md#2-december-2026--organic-drift-per-hit-editing-request-244)
 
 ## 0.0.74 — While editing a multi, the browser opens on Patches
 

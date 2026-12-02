@@ -59,7 +59,7 @@ void validate(const Arrangement& a) {
 bool operator==(const Step& a, const Step& b) {
     return a.velocity == b.velocity && a.probability == b.probability && a.micro == b.micro && a.ratchet == b.ratchet
         && a.artic == b.artic && a.every == b.every && a.of == b.of && a.fill == b.fill && a.tune == b.tune
-        && a.send == b.send && a.macro == b.macro;
+        && a.send == b.send && a.macro == b.macro && a.muted == b.muted && a.lastRepeatSend == b.lastRepeatSend && a.lockArtic == b.lockArtic;
 }
 bool operator==(const LanePattern& a, const LanePattern& b) {
     const auto& x = a.evolve; const auto& y = b.evolve;
@@ -81,7 +81,7 @@ bool operator==(const Arrangement& a, const Arrangement& b) {
 std::string arrangementText(const Arrangement& a) {
     std::ostringstream o;
     o.precision(9);
-    o << "optidrummer 1\n";
+    o << "optidrummer 2\n";
     for (size_t p = 0; p < a.parts.size(); ++p) {
         o << "part " << p << ' ' << a.parts[p].name << '\n';
         for (int l = 0; l < kMaxLanes; ++l) {
@@ -98,6 +98,7 @@ std::string arrangementText(const Arrangement& a) {
                   << int(s.ratchet) << ' ' << int(s.artic) << ' ' << int(s.every) << ' ' << int(s.of) << ' ' << int(s.fill) << ' '
                   << s.tune << ' ' << s.send;
                 for (float m : s.macro) o << ' ' << m;
+                o << ' ' << int(s.muted) << ' ' << int(s.lastRepeatSend) << ' ' << int(s.lockArtic);
                 o << '\n';
             }
         }
@@ -110,7 +111,8 @@ Arrangement parseArrangement(const std::string& text) {
     need(text.size() < 4u * 1024u * 1024u, "pattern text too long");
     std::istringstream in(text);
     std::string line;
-    need(bool(std::getline(in, line)) && line == "optidrummer 1", "unknown pattern format");
+    need(bool(std::getline(in, line)) && (line == "optidrummer 1" || line == "optidrummer 2"), "unknown pattern format");
+    const bool hitFlags = line == "optidrummer 2";
     Arrangement a;
     auto partAt = [&](long p) -> Part& {
         need(p >= 0 && p < long(a.parts.size()), "part index");
@@ -144,6 +146,11 @@ Arrangement parseArrangement(const std::string& text) {
             for (auto& m : s.macro) r >> m;
             need(bool(r) && ratchet >= 1 && ratchet <= 8 && artic >= 0 && artic <= 3 && every >= 0 && every <= 16
                  && of >= 0 && of <= 16 && (fill == 0 || fill == 1), "step record");
+            if (hitFlags) {
+                int mute = 0, last = 0, locked = 0;
+                need(bool(r >> mute >> last >> locked) && (locked == 0 || locked == 1) && (mute == 0 || mute == 1) && (last == 0 || last == 1), "step flags");
+                s.muted = mute != 0; s.lastRepeatSend = last != 0; s.lockArtic = locked != 0;
+            }
             s.ratchet = uint8_t(ratchet); s.artic = uint8_t(artic); s.every = uint8_t(every); s.of = uint8_t(of); s.fill = fill == 1;
         } else if (kind == "song") {
             SongEntry e; int fill = 0;

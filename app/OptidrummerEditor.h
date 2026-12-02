@@ -32,6 +32,8 @@ struct KitInfo {
     std::vector<std::string> names;
     std::vector<drum::Role> roles;
     std::vector<int> articulations;
+    std::vector<juce::StringArray> strokeNames;
+    std::vector<bool> sequencedStroke;
     drum::Cycle cycle;
 };
 inline KitInfo kitInfo(int kit) {
@@ -43,6 +45,19 @@ inline KitInfo kitInfo(int kit) {
         int count = 0;
         for (const auto& v : l.voices) count += v.layers[0].source != drum::Source::Off || v.layers[1].source != drum::Source::Off
                                                 || v.layers[2].source != drum::Source::Off;
+        juce::StringArray strokes;
+        if (l.role == drum::Role::Hats) strokes = juce::StringArray{"Closed", "Open", "Pedal"};
+        else if (l.role == drum::Role::Dayan) strokes = juce::StringArray{"Na / Ta", "Tin", "Tun", "Te"};
+        else if (l.role == drum::Role::Bayan) strokes = juce::StringArray{"Ge", "Ke", "Meend"};
+        else if (l.name == "Udu") strokes = juce::StringArray{"Bass", "Shell"};
+        else if (l.role == drum::Role::Slap) strokes = juce::StringArray{"Slap", "Finger"};
+        else if (l.name == "Manjira") strokes = juce::StringArray{"Open", "Damped"};
+        else if (count == 2 && (l.name == "Bongo" || l.name == "Log drum")) strokes = juce::StringArray{"High", "Low"};
+        else if (count == 2) strokes = juce::StringArray{"Low", "High"};
+        else strokes.add(l.name);
+        info.strokeNames.push_back(strokes);
+        info.sequencedStroke.push_back(std::any_of(l.timbre.artic.begin(), l.timbre.artic.begin()+l.timbre.length,
+                                                   [](int stroke){return stroke >= 0;}));
         info.articulations.push_back(std::max(1, count));
     }
     return info;
@@ -85,6 +100,7 @@ public:
         slider(tempo_, "TEMPO", 20, 300, .1, [this](double v) { if (changeTempo) changeTempo(v); });
         slider(level_, "LEVEL", 0, 2, .01, [this](double v) { parameter("level", float(v)); });
         // Inspector: pattern shape.
+        const int laneStart = getNumChildComponents();
         slider(length_, "LENGTH", 1, 64, 1, [this](double v) { edit([&] { lane().length = int(v); }); });
         for (const auto& r : rates()) rate_.addItem(r.first, rate_.getNumItems() + 1);
         rate_.onChange = [this] { const int i = rate_.getSelectedId() - 1; if (i >= 0) edit([&] { lane().stepBeats = rates()[size_t(i)].second; }); };
@@ -93,7 +109,8 @@ public:
         slider(rotate_, "ROTATE", 0, 63, 1, [](double) {});
         button(euclid_, "Write Euclid", [this] { edit([&] { auto& l = lane(); const int len = std::max(1, l.length); l.clear(); l.length = len;
             drum::writeEuclid(l, std::min(int(hits_.slider.getValue()), len), int(rotate_.slider.getValue()), .75f, .2f); }); });
-        button(idiom_, "Role pattern", [this] { writeIdiom(); });
+        button(idiom_, "Roll role hits", [this] { writeIdiom(); });
+        idiom_.setTooltip("Replace this lane’s hits using its role. Keep lane timing and evolution.");
         button(clear_, "Clear lane", [this] { edit([&] { const int len = lane().length; lane().clear(); lane().length = len; lane().evolve = {}; }); });
         // Inspector: evolution.
         slider(liveMin_, "LIVE EUCLID FROM", 0, 64, 1, [this](double v) { edit([&] { lane().evolve.euclidMin = int(v); }); });
@@ -108,6 +125,10 @@ public:
             slider(macros_[size_t(m)], juce::String(macroNames[m]).toUpperCase(), m == 0 ? -24 : m == 5 ? 0 : -1, m == 0 ? 24 : 1, m == 0 ? .1 : .01,
                    [this, m](double v) { parameter(drumLaneKey(lane_, macroNames[m]), float(v)); });
         slider(laneLevel_, "LANE LEVEL", 0, 2, .01, [this](double v) { parameter(drumLaneKey(lane_, "level"), float(v)); });
+        for (int i=laneStart;i<getNumChildComponents();++i) laneWidgets_.add(getChildComponent(i));
+        buildHitInspector();
+        button(hitMode_, "Edit hits", [this]{ setHitMode(!hitMode_.getToggleState()); });
+        hitMode_.setTooltip("Select a grid cell to inspect its sound, timing and delay");
         // Song.
         button(addEntry_, "Add entry", [this] { edit([&] { if (data_.song.size() < size_t(drum::kMaxSongEntries)) {
             data_.song.insert(data_.song.begin() + std::min<long>(long(entry_) + 1, long(data_.song.size())), drum::SongEntry{part_, 4, false});
@@ -136,6 +157,18 @@ public:
     int selectedLane() const { return lane_; }
     void selectPart(int p) { part_ = std::clamp(p, 0, int(data_.parts.size()) - 1); refresh(); }
     void selectLane(int l) { lane_ = std::clamp(l, 0, lanes() - 1); refresh(); }
+    void setHitMode(bool editHits) {
+        hitMode_.setToggleState(editHits,juce::dontSendNotification);
+        hitMode_.setButtonText(editHits ? "Lane controls" : "Edit hits");
+        for (auto* c:laneWidgets_) c->setVisible(!editHits);
+        for (auto* c:hitWidgets_) c->setVisible(editHits);
+        refresh();
+    }
+    void inspectHit(int l,int step) {
+        lane_ = std::clamp(l,0,lanes()-1);
+        step_ = std::clamp(step,0,std::max(1,lane().length)-1);
+        setHitMode(true);
+    }
     void toggleStep(int l, int step, const juce::ModifierKeys& mods = {}) {
         if (l < 0 || l >= lanes()) return;
         selectLane(l);
@@ -143,13 +176,15 @@ public:
             auto& s = lane().steps[size_t(std::clamp(step, 0, drum::kMaxSteps - 1))];
             if (mods.isPopupMenu()) { // next articulation (turns the step on)
                 const int count = info_.articulations[size_t(l)];
-                s.artic = uint8_t(s.on() ? (s.artic + 1) % count : 0); if (!s.on()) s.velocity = .8f;
+                s.artic = uint8_t(s.velocity > 0 ? (s.artic + 1) % count : 0);
+                if (s.velocity <= 0) s.velocity = .8f;
+                s.muted = false; s.lockArtic = true;
             } else if (mods.isShiftDown() && s.on()) {
                 s.velocity = s.velocity < .5f ? .7f : s.velocity < .9f ? 1.f : .45f;
             } else if (mods.isAltDown() && s.on()) {
                 s.probability = s.probability > .9f ? .75f : s.probability > .6f ? .5f : s.probability > .4f ? .25f : 1.f;
             } else {
-                if (s.on()) s = drum::Step{}; else { s.velocity = .8f; s.artic = 0; }
+                if (s.velocity > 0) s.muted = !s.muted; else { s.velocity = .8f; s.muted = false; }
             }
         });
     }
@@ -176,7 +211,8 @@ public:
             if (!row.contains(p)) continue;
             const auto& lp = data_.parts[size_t(part_)].lanes[size_t(l)];
             const int cells = std::max(16, lp.length), step = (p.x - row.getX()) * cells / std::max(1, row.getWidth());
-            if (step < lp.length) toggleStep(l, step, e.mods); else selectLane(l);
+            if (hitMode_.getToggleState() && step < std::max(1,lp.length)) inspectHit(l,step);
+            else if (step < lp.length) toggleStep(l, step, e.mods); else selectLane(l);
             return;
         }
         for (size_t i = 0; i < data_.song.size(); ++i)
@@ -235,6 +271,8 @@ public:
                     if (s.ratchet > 1) { g.setColour(bg()); for (int k = 1; k < s.ratchet; ++k) g.fillRect(cell.getX() + cell.getWidth() * float(k) / float(s.ratchet), cell.getY() + 2, 1.f, 5.f); }
                     if (s.fill) { g.setColour(amber()); g.drawRect(cell, 1.f); }
                 }
+                if (s.muted) { g.setColour(dim()); g.drawLine(cell.getX(),cell.getBottom(),cell.getRight(),cell.getY()); }
+                if (hitMode_.getToggleState() && l==lane_ && i==step_) { g.setColour(amber()); g.drawRect(cell.reduced(1),2.f); }
                 if (i == head_) { g.setColour(text()); g.drawRect(cell.expanded(1), 1.5f); }
             }
             if (lp.length == 0) text(g, "Lane off in this part: set a length to use it", grid.getX() + 8, grid.getY(), 400, grid.getHeight(), 11, dim());
@@ -243,9 +281,15 @@ public:
         const auto ins = inspector();
         g.setColour(raised()); g.fillRect(ins);
         text(g, "LANE " + juce::String(lane_ + 1) + "  " + juce::String(info_.names[size_t(lane_)]).toUpperCase(), ins.getX() + 10, ins.getY() + 4, ins.getWidth() - 20, 22, 13, roleColour(info_.roles[size_t(lane_)]));
+        if (hitMode_.getToggleState()) {
+            text(g, "STEP " + juce::String(step_+1) + "   /   PART " + drum::partLetter(part_),
+                 ins.getX()+10,ins.getY()+26,240,20,13,amber());
+            text(g, "SOUND OFFSETS FOR THIS HIT",ins.getX()+10,hitMacros_[0].getY()-18,248,16,10,dim());
+        } else {
         text(g, "PATTERN", ins.getX() + 10, ins.getY() + 30, 120, 14, 9, dim());
         text(g, "EVOLVE", ins.getX() + 10, liveMin_.getY() - 16, 120, 14, 9, dim());
         text(g, "SOUND (OFFSETS ON THE KIT)", ins.getX() + 10, macros_[0].getY() - 16, 240, 14, 9, dim());
+        }
         // Song.
         text(g, "SONG", 18, songTop(), 60, 22, 10, dim());
         for (size_t i = 0; i < data_.song.size(); ++i) {
@@ -254,7 +298,7 @@ public:
             text(g, juce::String(drum::partLetter(e.part)) + " x" + juce::String(e.cycles) + (e.fill ? " F" : ""), r.getX(), r.getY(), r.getWidth(), r.getHeight(), 10,
                  int(i) == entry_ ? text() : dim(), juce::Justification::centred);
         }
-        text(g, "Click a step: on/off.  Shift-click: velocity.  Right-click: articulation.  Alt-click: probability.  Click a lane name to hear it.  "
+        text(g, hitMode_.getToggleState() ? "Click a step to inspect it. Mute retains its settings. Clear removes the hit." : "Click a step: on/off.  Shift-click: velocity.  Right-click: articulation.  Alt-click: probability.  Click a lane name to hear it.  "
                 "Keys play lanes from C (one octave covers all 12).",
              18, getHeight() - 24, getWidth() - 36, 18, 10, dim());
         for (size_t l = 0; l < lastHits_.size(); ++l) lastHits_[l] = ex ? ex->hits[l].load() : 0;
@@ -268,6 +312,7 @@ public:
         for (int p = 0; p < drum::kMaxParts; ++p) parts_[size_t(p)].setBounds(100 + p * 36, 74, 32, 26);
         newPart_.setBounds(100 + drum::kMaxParts * 36 + 12, 74, 130, 26);
         deletePart_.setBounds(newPart_.getRight() + 8, 74, 100, 26);
+        hitMode_.setBounds(deletePart_.getRight()+16,74,110,26);
         const auto ins = inspector();
         int y = ins.getY() + 46; const int x = ins.getX() + 10, w = ins.getWidth() - 20;
         auto place = [&](juce::Component& c, int h, int gap = 4) { c.setBounds(x, y, w, h); y += h + gap; };
@@ -282,6 +327,11 @@ public:
         y += 18;
         pair(macros_[0], macros_[1], 44); pair(macros_[2], macros_[3], 44); pair(macros_[4], macros_[5], 44);
         place(laneLevel_, 44);
+        y = ins.getY()+50;
+        pair(hitActive_,clearHit_,26); place(stroke_,25); pair(velocity_,chance_,42);
+        pair(repeats_,micro_,42); pair(loopOf_,loopOn_,42); place(fillOnly_,24);
+        pair(send_,lastOnly_,42); y += 18;
+        for(int i=0;i<6;i+=2) pair(hitMacros_[i],hitMacros_[i+1],42);
         const int sy = songTop();
         addEntry_.setBounds(getWidth() - 470, sy, 90, 24); removeEntry_.setBounds(getWidth() - 374, sy, 100, 24);
         entryPart_.setBounds(getWidth() - 268, sy, 60, 24); shorter_.setBounds(getWidth() - 202, sy, 30, 24);
@@ -313,6 +363,78 @@ private:
     std::array<juce::TextButton, drum::kMaxParts> parts_;
     Field tempo_, level_, length_, hits_, rotate_, liveMin_, liveMax_, livePeriod_, rotateEvery_, density_, densityPeriod_, laneLevel_;
     std::array<Field, 6> macros_;
+
+    int step_ = 0;
+    juce::Random roleRandom_;
+    juce::Array<juce::Component*> laneWidgets_, hitWidgets_;
+    juce::TextButton hitMode_,hitActive_,clearHit_;
+    juce::ToggleButton fillOnly_{"Fill only"}, lastOnly_{"Last repeat only"};
+    juce::ComboBox stroke_;
+    Field velocity_,chance_,repeats_,micro_,loopOn_,loopOf_,send_;
+    std::array<Field,6> hitMacros_;
+    drum::Step& hit() { return lane().steps[size_t(step_)]; }
+    void buildHitInspector() {
+        int start=getNumChildComponents();
+        button(hitActive_, "Add hit", [this]{ edit([&]{
+            auto& s=hit();
+            if (!lane().length) {lane().length=16;s.muted=false;if(s.velocity==0)s.velocity=.8f;return;}
+            if (s.velocity>0 || s.muted || lane().evolve.euclidMax>0) s.muted=!s.muted;
+            else s.velocity=.8f;
+        }); });
+        button(clearHit_, "Clear hit", [this]{edit([&]{ hit()={}; });});
+        addAndMakeVisible(stroke_);
+        stroke_.onChange=[this]{
+            if(refreshing_ || stroke_.getSelectedId()==0)return;
+            edit([&]{
+                hit().lockArtic=stroke_.getSelectedId()!=100;
+                if(hit().lockArtic)hit().artic=uint8_t(stroke_.getSelectedId()-1);
+            });
+        };
+        auto bind=[this](Field& f,const char* name,double lo,double hi,double interval,auto setter){
+            slider(f,name,lo,hi,interval,[this,setter](double v){edit([&]{setter(hit(),v);});});
+            f.slider.setChangeNotificationOnlyOnRelease(true);
+            f.slider.setComponentID(name);
+        };
+        bind(velocity_,"VELOCITY %",0,100,1,[](auto& s,double v){s.velocity=float(v*.01);});
+        bind(chance_,"PROBABILITY %",0,100,1,[](auto& s,double v){s.probability=float(v*.01);});
+        bind(repeats_,"RATCHETS",1,8,1,[](auto& s,double v){s.ratchet=uint8_t(v);});
+        bind(micro_,"TIMING (% OF STEP)",-50,50,1,[](auto& s,double v){s.micro=float(v*.01);});
+        bind(loopOf_,"LOOP LENGTH",1,16,1,[](auto& s,double v){
+            s.of=v==1?0:uint8_t(v); s.every=s.of?std::clamp<int>(s.every,1,s.of):0;
+        });
+        bind(loopOn_,"PLAY ON LOOP",1,16,1,[](auto& s,double v){s.every=uint8_t(v);});
+        addAndMakeVisible(fillOnly_); fillOnly_.onClick=[this]{edit([&]{hit().fill=fillOnly_.getToggleState();});};
+        bind(send_,"DELAY THROW %",0,100,1,[](auto& s,double v){s.send=float(v*.01);});
+        addAndMakeVisible(lastOnly_); lastOnly_.onClick=[this]{edit([&]{hit().lastRepeatSend=lastOnly_.getToggleState();});};
+        const char* names[]={"TUNE (ST)","DECAY","TONE","SNAP","BLEND","DRIVE"};
+        for(size_t i=0;i<hitMacros_.size();++i)
+            bind(hitMacros_[i],names[i],i==0?-24:-1,i==0?24:1,i==0?.1:.01,
+                 [i](auto& s,double v){s.macro[i]=float(v);});
+        for(int i=start;i<getNumChildComponents();++i) {auto* c=getChildComponent(i);hitWidgets_.add(c);c->setVisible(false);}
+    }
+    void refreshHit() {
+        auto& l=lane();
+        step_=std::clamp(step_,0,std::max(1,l.length)-1);
+        const auto& s=hit();
+        for(auto* c:hitWidgets_)c->setEnabled(l.length>0);
+        hitActive_.setEnabled(true);
+        hitActive_.setButtonText(!l.length?"Add hit":s.muted?"Unmute hit":s.on() || l.evolve.euclidMax>0?"Mute hit":"Add hit");
+        clearHit_.setEnabled(l.length>0 && !(s==drum::Step{}));
+        stroke_.clear(juce::dontSendNotification);
+        stroke_.addItemList(info_.strokeNames[size_t(lane_)],1);
+        const bool sequenced=info_.sequencedStroke[size_t(lane_)];
+        if(sequenced)stroke_.addItem("Follow timbre sequence",100);
+        stroke_.setSelectedId(sequenced && !s.lockArtic ? 100 : s.artic+1,juce::dontSendNotification);
+        stroke_.setTooltip(info_.sequencedStroke[size_t(lane_)]?"A timbre sequence also selects strokes on this lane":"Strike articulation");
+        auto value=[](Field& f,double v){f.slider.setValue(v,juce::dontSendNotification);};
+        value(velocity_,s.velocity*100);value(chance_,s.probability*100);value(repeats_,s.ratchet);value(micro_,s.micro*100);
+        value(loopOf_,std::max(1,int(s.of)));loopOn_.slider.setRange(1,std::max(2,int(s.of)),1);
+        value(loopOn_,std::max(1,int(s.every)));loopOn_.setEnabled(s.of>1);
+        value(send_,s.send*100);
+        for(size_t i=0;i<hitMacros_.size();++i)value(hitMacros_[i],s.macro[i]);
+        fillOnly_.setToggleState(s.fill,juce::dontSendNotification);
+        lastOnly_.setToggleState(s.lastRepeatSend,juce::dontSendNotification);
+    }
 
     static const std::vector<std::pair<juce::String, float>>& rates() {
         static const std::vector<std::pair<juce::String, float>> r{{"1/32", .125f}, {"1/16", .25f}, {"1/16 triplet", 1.f / 6.f},
@@ -366,10 +488,10 @@ private:
     void writeIdiom() {
         const auto role = info_.roles[size_t(lane_)];
         if (role == drum::Role::Dayan || role == drum::Role::Bayan || role == drum::Role::Other) return;
-        drum::IdiomOptions o; o.seed = uint32_t(history_.size() * 31 + size_t(lane_) * 7 + 1); o.density = .5f;
-        edit([&] { const int len = lane().length; auto next = drum::idiom(role, info_.cycle, o);
-            if (len > 0 && len != next.length) next.length = std::min(len, drum::kMaxSteps);
-            next.stepBeats = lane().stepBeats; lane() = next; });
+        drum::IdiomOptions o; o.seed = uint32_t(roleRandom_.nextInt()); o.density = .5f;
+        edit([&] { auto next = drum::idiom(role, info_.cycle, o);
+            if (!lane().length) lane().length = next.length;
+            lane().steps = next.steps; });
     }
     void refresh() {
         refreshing_ = true;
@@ -406,6 +528,7 @@ private:
             const auto role = info_.roles[size_t(lane_)];
             idiom_.setEnabled(role != drum::Role::Dayan && role != drum::Role::Bayan && role != drum::Role::Other);
         }
+        if (hitMode_.getToggleState() && lanes()>0) refreshHit();
         entryPart_.setButtonText(juce::String("Part ") + drum::partLetter(entry().part));
         entryFill_.setToggleState(entry().fill, juce::dontSendNotification);
         refreshing_ = false;

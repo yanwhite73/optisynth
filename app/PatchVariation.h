@@ -107,7 +107,7 @@ struct RollTake { RollLoudness loudness; std::vector<float> samples; };
 inline RollTake rollRender(const RackDocument& d,double seconds=3.0){
     RollTake take;
     Runtime r(d.graph,sampleBank(d),d.spectral);
-    const bool sequenced=std::any_of(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
+    const bool sequenced=hasClockedPattern(d);
     r.clock.tempo(d.tempo);if(sequenced)r.clock.play(true);
     std::array<float,480> left{},right{};double sum=0;float peak=0;
     const int blocks=int(seconds*100);

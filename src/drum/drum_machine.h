@@ -133,7 +133,7 @@ public:
 private:
     struct Pending {
         int frame; int lane; float velocity; int artic; float tune; float send; uint32_t seed;
-        double beat; std::array<float, 6> macro;
+        double beat; std::array<float, 6> macro; float voiceSend = 0; bool lockArtic = false;
     };
     void schedule(double beat, int frames, double beatsPerSample, bool loop, int part) noexcept;
     void renderChunks(float* left, float* right, int frames, const Transport* transport) noexcept;
@@ -148,6 +148,7 @@ private:
     std::array<uint32_t, kMaxLanes> roundRobin_{};
     std::array<uint32_t, kMaxLanes> hitCount_{}; // advances timbre sequences
     std::array<float, kMaxLanes> throw_{};
+    std::array<std::array<float, 4>, kMaxLanes> voiceSend_{};
     std::array<int, kMaxLanes> throwHold_{};
     std::array<Pending, 256> pending_{};
     int pendingCount_ = 0;
@@ -175,6 +176,7 @@ private:
     Limiter limiter_;
 
     static constexpr int kChunk = 64;
+    std::array<std::array<float, kChunk>, kMaxLanes> hitSendL_{}, hitSendR_{};
     std::array<std::array<float, kChunk>, kMaxLanes> laneL_{}, laneR_{};
     std::array<std::array<float, kChunk>, 4> busL_{}, busR_{};
     std::array<float, kChunk> delayL_{}, delayR_{}, verbL_{}, verbR_{}, rumbleIn_{}, duck_{};

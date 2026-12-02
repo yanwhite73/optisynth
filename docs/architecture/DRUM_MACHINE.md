@@ -380,3 +380,14 @@ The rack card is a launcher like the Performance sequencer's. It shows the kit, 
   Captures and receipts: `build/reviews/optidrummer-p1/` (branch build) and `build/reviews/0.0.67/` (the delivered build).
 
 **Not yet.** Parameter locks and conditions in the editor (the engine has them), Morph, the groove map, the effects graph, multi-step undo across kit changes, saving kits or lanes on their own, and the Drum voice, Groove generator and Rumble as separate modules (P2–P3).
+
+
+### Editing one hit in 0.0.75
+
+Open **Drums → Edit hits** and click a cell. The gold outline shows the selected hit. Its lane, step number and part appear above the controls. Selection leaves the hit playing. **Lane controls** returns to the quick grid, where a plain click adds or mutes a programmed hit. **Mute hit** keeps all settings for recall. **Clear hit** removes the programmed data. On a live Euclidean lane, the generator can still supply a cleared hit, so use Mute to silence that position.
+
+Velocity and probability use percentages. Timing moves a strike up to half a step early or late. Ratchets divide a step into 1–8 strikes. **Loop length** counts passes through this lane and **Play on loop** selects the pass. A short song entry can end before the selected pass arrives. **Fill only** follows the held fill or a fill song entry. The stroke menu shows the kit articulations. Lanes with a timbre sequence can follow it or fix the stroke for one hit. The six sound offsets add to the lane settings for this strike.
+
+**Delay throw** uses the kit delay. The normal throw briefly opens the lane send. **Last repeat only** sends the final strike and its own tail, keeping other voices out of the extra send. The ordinary lane delay and reverb still sound. **Roll role hits** regenerates only the selected lane's steps and retains its timing and evolution. Undo restores the exact previous pattern.
+
+In **Optidrummer / Fourth-cycle rim**, Organic drift’s doum and neighbouring lanes keep their original parts. Tak step 15 has two strikes on pass four, a shorter decay and an 85% final-repeat throw. At 96 BPM the rim strikes fall at 9.6875 and 9.765625 seconds from the start. The first added delay return appears at 10.2345 seconds. The dry audition turns only that extra send down to zero.

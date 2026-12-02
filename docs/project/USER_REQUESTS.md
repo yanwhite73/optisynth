@@ -2368,3 +2368,11 @@ Correction to 0.0.73, which opened the browser on the Multis tab whenever Multi 
 ```text
 review the latest notes and drum machine work, and see whats next in the queue, including pulling in research and methods from other projects documented
 ```
+
+## 244 — Build the per-hit editor
+
+```text
+ok go
+```
+
+Proceed with the Organic drift per-hit editor and four-cycle rim answer from request 243. See [0.0.75](STATUS.md) for the audition and controls.

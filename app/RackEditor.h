@@ -464,6 +464,71 @@ public:
             double e=0;for(size_t i=0;i<l.size();++i){require(std::isfinite(l[i])&&std::isfinite(r[i]),"finite audio");e+=double(l[i])*l[i]+double(r[i])*r[i];}
             require(e>1.0,"the starter is audible");
         }
+        // Request 244: the named factory example is exactly reproducible through the hit controls.
+        require(loadFactory(61),"open Fourth-cycle rim");drain();
+        card=hardware.find("drums");view=card->drum->openEditor();
+        auto arrangement=[&]()->const drum::Arrangement&{return *document.graph.nodes.front().drum;};
+        const auto example=arrangement();
+        require(rollListen(document).rms>.001,"rolls measure the running drum transport");
+        view->inspectHit(2,14);
+        require(example==arrangement(),"inspecting an existing hit preserves the pattern");
+        auto field=[&](const String& id)->Slider&{
+            for(auto* c:view->getChildren())if(auto* s=dynamic_cast<Slider*>(c->findChildWithID(id)))return *s;
+            throw std::runtime_error("Missing hit control "+id.toStdString());};
+        const auto& answer=example.parts[0].lanes[2].steps[14];
+        require(answer.every==4&&answer.of==4&&answer.lastRepeatSend&&answer.ratchet==2,"fourth-cycle rim example");
+        field("PROBABILITY %").setValue(56,sendNotificationSync);
+        require(std::abs(arrangement().parts[0].lanes[2].steps[14].probability-.56f)<.001f &&
+                arrangement().parts[0].lanes[0]==before.parts[0].lanes[0],"editing the rim preserves the doum");
+        view->undo();require(example==arrangement(),"undo restores the exact rim step");
+        view->toggleStep(2,14);
+        require(arrangement().parts[0].lanes[2].steps[14].muted,"mute retains the programmed step");
+        require(*readRack(rackJSON(document)).graph.nodes[0].drum==arrangement(),"muted locks and conditional throw survive save/load");
+        view->toggleStep(2,14);require(example==arrangement(),"unmuting restores all hit settings");
+        snap(*view,"optidrummer-hit-editor.png");
+        view->setSize(1180,760);snap(*view,"optidrummer-hit-minimum.png");view->setSize(1280,860);
+        // Render the same saved phrase twice. The only difference is the final repeat's added send.
+        {
+            std::vector<float> reference; const int frames=540000;
+            for(bool wet:{false,true}){
+                auto doc=readRack(rackJSON(document));
+                auto data=std::make_shared<drum::Arrangement>(*doc.graph.nodes[0].drum);
+                if(!wet)data->parts[0].lanes[2].steps[14].send=0;
+                doc.graph.nodes[0].drum=data;
+                Runtime runtime(doc.graph);runtime.clock.tempo(doc.tempo);runtime.clock.play(true);
+                AudioBuffer<float> audio(2,frames);
+                for(int pos=0;pos<frames;pos+=480)
+                    runtime.render(audio.getWritePointer(0,pos),audio.getWritePointer(1,pos),std::min(480,frames-pos),Note{});
+                audio.applyGain(doc.gain);
+                if(!wet)reference.assign(audio.getReadPointer(0),audio.getReadPointer(0)+frames);
+                else{
+                    const auto* l=audio.getReadPointer(0);
+                    require(std::equal(reference.begin(),reference.begin()+491250,l),"earlier cycles and dry anchor are identical");
+                    double diff=0;for(int i=491250;i<frames;++i)diff+=std::pow(double(l[i]-reference[size_t(i)]),2);
+                    require(diff>.0001,"the final repeat produces an audible return");
+                }
+                auto file=directory.getChildFile(wet?"Fourth-cycle rim - throw.wav":"Fourth-cycle rim - dry.wav");
+                auto stream=file.createOutputStream();require(bool(stream),"create audition");
+                stream->setPosition(0);stream->truncate();
+                WavAudioFormat fmt;std::unique_ptr<AudioFormatWriter> w(fmt.createWriterFor(stream.get(),48000,2,24,{},0));require(bool(w),"audition writer");stream.release();
+                require(w->writeFromAudioSampleBuffer(audio,0,frames),"write rim audition");
+            }
+        }
+        // Repeat the player gesture after the undo stack is full. Ka is a stochastic ghost-hand role.
+        view->setHitMode(false); view->selectPart(1);
+        for(int i=0;i<66;++i)view->toggleStep(3,1);
+        auto roleLane=[&]{return arrangement().parts[1].lanes[3];};
+        const auto originalRole=roleLane();
+        TextButton* rollHits=nullptr;
+        for(auto* child:view->getChildren())
+            if(auto* b=dynamic_cast<TextButton*>(child);b&&b->getButtonText()=="Roll role hits")rollHits=b;
+        require(rollHits&&rollHits->isEnabled(),"roll role hits is available for Ka");
+        rollHits->onClick();const auto firstRoll=roleLane();
+        rollHits->onClick();const auto secondRoll=roleLane();
+        require(firstRoll.steps!=secondRoll.steps,"independent ghost rolls at full undo depth");
+        auto preserved=secondRoll;preserved.steps=originalRole.steps;
+        require(preserved==originalRole,"hits-only roll keeps timing and evolution");
+        view->undo();require(roleLane()==firstRoll,"undo restores the exact preceding roll");
         // A kit change rebuilds the node with that kit's patterns and keeps the window open.
         require(changeDrumKit("drums",5),"change to Teentaal");
         card=hardware.find("drums");
@@ -482,6 +547,7 @@ public:
         require(directory.getChildFile("optidrummer-check.txt").replaceWithText(
             "PASS: Organic drift starter with launcher and exchange; Drums shortcut opens the editor; captures at 1280 x 860 and 1180 x 760 and of the card; "
             "a step click edits the saved pattern, survives save and load, and undo restores it; the starter plays offline in stereo; "
+            "Fourth-cycle rim inspector, probability, mute, exact recall and Undo, four-cycle dry/throw comparison, independent role rolls after 64 edits; "
             "a kit change loads Teentaal and its patterns with the window kept open; the Sequencer shortcut opens a performance sequencer. "
             "Bundled sample check: "+String(sampled>0?"factory samples found":"factory samples NOT found")+" in "+String(drumSampleFolder())+".\n"),"receipt");
     }
@@ -2551,7 +2617,7 @@ public:
         require(parseTags(" Warm, Berlin School ,poly_mod,warm,, ")==std::vector<std::string>{"warm","berlin-school","poly-mod"},"Tag normalisation and de-duplication");
         auto filterCount=[&](PresetFilter f){browser.filter=std::move(f);browser.applyFilter();return browser.visibleCount();};
         {PresetFilter f;f.category="Pad";require(filterCount(f)==6,"Pad category");}
-        {PresetFilter f;f.category="Drums";f.collection="factory";require(filterCount(f)==10,"Drums category: the six Optidrummer kits and four hand-drum patches (request 238)");}   // five analog and wavetable pads, and Frozen vowels (request 216)
+        {PresetFilter f;f.category="Drums";f.collection="factory";require(filterCount(f)==11,"Drums category: the six Optidrummer kits, rim study and four hand-drum patches (request 238)");}   // five analog and wavetable pads, and Frozen vowels (request 216)
         {PresetFilter f;f.tags={"granular","sample"};require(filterCount(f)==3,"The granular and sample tags find the grain sampler patches");}
         {PresetFilter f;f.category="Ostinato";require(filterCount(f)==2&&((browser.visibleEntry(0).starter==24&&browser.visibleEntry(1).starter==49)||(browser.visibleEntry(0).starter==49&&browser.visibleEntry(1).starter==24)),"Ostinato category");}
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
@@ -2622,7 +2688,8 @@ public:
             browser.rescan();browser.setSortOrder(6,false);
             require(browser.visibleEntry(0).file==savedFile && browser.visibleEntry(1).file==oldFile,"User files sort by modification time");
             PresetBrowser reopened(prefs,browser.libraryFolder());
-            require(reopened.visibleEntry(0).file==savedFile,"Date sort survives browser reopen");
+            reopened.filter.collection="user";reopened.applyFilter();
+            require(reopened.visibleEntry(0).file==savedFile&&reopened.visibleEntry(1).file==oldFile,"Date sort survives browser reopen");
             browser.setSortOrder(0,true);
         }
         {const auto* old=browser.entry("user:"+browser.libraryFolder().getChildFile("Old rack.optisynth").getFullPathName().toStdString());

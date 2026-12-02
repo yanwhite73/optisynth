@@ -28,7 +28,8 @@ struct Step {
     float send = 0;           // extra delay send on this hit (a dub throw)
     // Parameter locks as macro offsets: tune (semitones), decay, tone, snap, blend, drive.
     std::array<float, 6> macro{};
-    bool on() const { return velocity > 0; }
+    bool muted = false, lastRepeatSend = false, lockArtic = false;
+    bool on() const { return velocity > 0 && !muted; }
 };
 // How a lane's pattern changes from loop to loop (request 230). Every value is a
 // function of the song position, so playback stays repeatable at any block size.

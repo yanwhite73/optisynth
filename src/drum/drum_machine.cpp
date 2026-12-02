@@ -111,6 +111,7 @@ void Machine::schedule(double beat, int frames, double bps, bool loop, int partO
                     index = int(((long(index) - turn) % length + length) % length);
                 }
                 Step s = p.steps[size_t(index)];
+                if (s.muted) continue;
                 if (ev.euclidMax > 0) {
                     // Live Euclid: the hit count for this loop follows its slow swell.
                     const int k = std::clamp(evolvedHits(ev, origin + double(loopIndex * length) * sb, cycleBeats), 0, length);
@@ -136,7 +137,8 @@ void Machine::schedule(double beat, int frames, double bps, bool loop, int partO
                     if (pendingCount_ >= int(pending_.size())) break;
                     const float velocity = s.velocity * (r > 1 ? .55f + .45f * float(k + 1) / float(r) : 1.f);
                     const uint32_t seed = laneSeed ^ (uint32_t(n) * 2654435761u) ^ (entryKey << 20) ^ uint32_t(k);
-                    pending_[size_t(pendingCount_++)] = {frame, int(l), velocity, s.artic, s.tune, s.send, seed, at, s.macro};
+                    pending_[size_t(pendingCount_++)] = {frame, int(l), velocity, s.artic, s.tune, s.lastRepeatSend ? 0.f : s.send, seed, at, s.macro,
+                                                       s.lastRepeatSend && k + 1 == r ? s.send : 0.f, s.lockArtic};
                     if (log_) log_->push_back({int(l), at, entry.part, index, velocity, s.artic});
                 }
             }
@@ -176,7 +178,7 @@ void Machine::trigger(const Pending& p) noexcept {
     if (lane.timbre.length > 0) {
         const auto entry = size_t(hitCount_[size_t(p.lane)] % uint32_t(std::min(lane.timbre.length, 16)));
         for (int k = 0; k < 6; ++k) *fields[k] += lane.timbre.macros[entry][size_t(k)];
-        if (lane.timbre.artic[entry] >= 0) artic = lane.timbre.artic[entry];
+        if (!p.lockArtic && lane.timbre.artic[entry] >= 0) artic = lane.timbre.artic[entry];
     }
     ++hitCount_[size_t(p.lane)];
     ++laneHits_[size_t(p.lane)];
@@ -193,14 +195,29 @@ void Machine::trigger(const Pending& p) noexcept {
     hit.velocity = p.velocity; hit.tune = p.tune; hit.variation = lane.variation;
     hit.seed = p.seed; hit.roundRobin = roundRobin_[size_t(p.lane)]++;
     hit.pan = std::clamp(pan, -1.f, 1.f);
+    voiceSend_[size_t(p.lane)][size_t(target - pool.data())] = p.voiceSend;
     target->trigger(lane.voices[size_t(artic)], m, hit);
     if (p.send > 0) { throw_[size_t(p.lane)] = p.send; throwHold_[size_t(p.lane)] = int(.12f * kRate); }
 }
 
 void Machine::mixSegment(int from, int to) noexcept {
     for (size_t l = 0; l < kit_.lanes.size(); ++l)
-        for (auto& v : voices_[l])
-            if (v.active()) v.render(laneL_[l].data() + from, laneR_[l].data() + from, to - from);
+        for (size_t i = 0; i < voices_[l].size(); ++i) {
+            auto& v = voices_[l][i];
+            if (!v.active()) continue;
+            const float send = voiceSend_[l][i];
+            if (send == 0) {
+                v.render(laneL_[l].data() + from, laneR_[l].data() + from, to - from);
+                continue;
+            }
+            // Tap only the selected voice, including its decay across block boundaries.
+            std::array<float,kChunk> left{}, right{};
+            v.render(left.data(), right.data(), to - from);
+            for (int j = from; j < to; ++j) {
+                laneL_[l][j] += left[j-from]; laneR_[l][j] += right[j-from];
+                hitSendL_[l][j] += left[j-from]*send; hitSendR_[l][j] += right[j-from]*send;
+            }
+        }
 }
 
 void Machine::render(float* left, float* right, int frames) noexcept {
@@ -218,7 +235,7 @@ void Machine::renderChunks(float* left, float* right, int frames, const Transpor
     int done = 0;
     while (done < frames) {
         const int n = std::min(kChunk, frames - done);
-        for (size_t l = 0; l < kit_.lanes.size(); ++l) { laneL_[l].fill(0); laneR_[l].fill(0); }
+        for (size_t l = 0; l < kit_.lanes.size(); ++l) { laneL_[l].fill(0); laneR_[l].fill(0); hitSendL_[l].fill(0); hitSendR_[l].fill(0); }
         for (auto& b : busL_) b.fill(0);
         for (auto& b : busR_) b.fill(0);
         delayL_.fill(0); delayR_.fill(0); verbL_.fill(0); verbR_.fill(0); rumbleIn_.fill(0);
@@ -281,7 +298,8 @@ void Machine::renderChunks(float* left, float* right, int frames, const Transpor
                 if (throwHold_[l] > 0) --throwHold_[l];
                 else throw_[l] *= throwRelease;
                 const float ds = lane.delaySend + throw_[l];
-                delayL_[size_t(i)] += L * ds; delayR_[size_t(i)] += R * ds;
+                delayL_[size_t(i)] += L * ds + hitSendL_[l][i] * g * pl;
+                delayR_[size_t(i)] += R * ds + hitSendR_[l][i] * g * pr;
                 verbL_[size_t(i)] += L * lane.reverbSend; verbR_[size_t(i)] += R * lane.reverbSend;
                 rumbleIn_[size_t(i)] += .5f * (L + R) * lane.rumbleSend;
             }

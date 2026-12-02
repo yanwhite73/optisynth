@@ -35,8 +35,7 @@ inline RollLoudness auditOutput(const RackDocument& doc,bool audition){
     Player playback;OutputConverter converter;
     converter.prepare(44100);playback.tempo.store(doc.tempo);playback.gain.store(doc.gain);
     playback.publish(std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral));
-    const bool sequenced=std::any_of(doc.graph.nodes.begin(),doc.graph.nodes.end(),
-        [](const NodeSpec& node){return node.type.rfind("seq.",0)==0;});
+    const bool sequenced=hasClockedPattern(doc);
     if(audition)playback.auditionGenerated(sequenced);else playback.playing.store(sequenced);
     std::array<float,441> left{},right{};RollLoudness l;double sum=0;
     for(int block=0;block<300;++block){
@@ -165,6 +164,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     int skipped=0;const auto registry=moduleRegistry();
     for(auto& [name,doc]:patches){
         if(rolls==0)break;   // rolls=0: generated racks only
+        std::fprintf(stderr,"Auditing %s\n",name.c_str());
         try{prepareSamples(doc);}catch(...){}
         RollLoudness before,legacyBefore;
         try{before=rollListen(doc);legacyBefore=legacyProbe(doc);}catch(...){++skipped;continue;}
