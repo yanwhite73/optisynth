@@ -1,4 +1,4 @@
-# Optisynth status — 30 November 2026
+# Optisynth status — 2 December 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
@@ -7,6 +7,8 @@
 and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+
+The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the open roll audit, the next playable editor task and the methods to adapt from the related projects.
 
 ## 0.0.74 — While editing a multi, the browser opens on Patches
 

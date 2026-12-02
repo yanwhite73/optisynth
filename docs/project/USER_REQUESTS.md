@@ -2362,3 +2362,9 @@ when Im editing a multi and go to add patches the browser starts in multi so I h
 Correction to 0.0.73, which opened the browser on the Multis tab whenever Multi was on.
 - **Default tab:** the browser always opens on Patches. With Multi on, a patch loads into the layer being edited, and the browser says which layer.
 - **Multis:** another multi is one click away on the Multis tab. The header arrows still step through multis.
+
+## 243 — Review the drum machine and the cross-project research queue
+
+```text
+review the latest notes and drum machine work, and see whats next in the queue, including pulling in research and methods from other projects documented
+```
