@@ -2144,3 +2144,12 @@ Yan rejected the 0.0.72 design (a multi switch inside the patch save form and a 
 - **The browser could reopen on a stale save form.** When Multi changed the tab, the patch save form from an earlier check still showed. Opening the browser now ends any unfinished save form.
 
 **Evidence.** 749 modular checks; 21 native receipts in `build/reviews/0.0.73/`. The roll audit is still owed (since 0.0.67).
+
+
+## 2 December 2026 — 0.0.74: the browser opened on the wrong list (request 242)
+
+**Failure.** 0.0.73 opened the browser on the Multis tab whenever Multi was on. That followed the mode, not the task. While editing a multi, the usual reason to browse is to put a patch into a layer. Yan had to click Patches every time, and said it "will confuse people". The native check only proved that the tab matched the mode, so it passed a design nobody had walked through.
+
+**Correction.** The browser always opens on Patches. With Multi on, it names the destination layer on the tab, the Load button and the footer. The header arrows step through multis without switching the visible tab.
+
+**Prevention.** Before choosing a default for a mode-dependent view, write down the most common action in that mode and check the default against it. Make the native check follow that action: in Multi mode, open the browser on an empty layer and load a patch into it. Also found: leftover tag-suggestion chips showed in an empty details pane, and `step()` could fall back to a list mixing patches and multis. Both are fixed.

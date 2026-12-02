@@ -26,7 +26,10 @@ Yan: "we need layers ABCD where drums can play alongside other elements / or an 
 
 **Saving.** Save stores the edited layer as a patch. With Multi on, Save opens the separate Save multi dialog (`app/MultiSaveDialog.h`): layers, name, category, tags with completion, and description. It also offers "Save layer X as a patch instead". A multi is saved to `Presets/Multis/`.
 
-**Browsing.** The browser has **Patches** and **Multis** tabs (`PresetFilter::multis`), so the two lists never mix. It opens on the tab matching Multi mode. In Multi mode, the header shows the multi's name, and the arrows and star act on multis. The 0.0.72 save-form switch and Multis collection (request 240) are replaced. Loading a patch fills the edited layer; loading a multi restores every layer. Settings > Layers A to D has Save multi to a file and Open a multi file (`*.optisynthset`). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
+**Browsing.** The browser has **Patches** and **Multis** tabs (`PresetFilter::multis`), so the two lists never mix.
+- **Opening:** it always opens on Patches (request 242), because filling layers is the common task while editing a multi.
+- **Multi on:** the Patches tab and Load button name the edited layer ("Patches > C", "Load into C").
+- **Header:** in Multi mode it shows the multi's name, and the arrows and star act on multis. The arrows step through multis without changing the browser's tab (`PresetBrowser::step(from, delta, multis)`). The 0.0.72 save-form switch and Multis collection (request 240) are replaced. Loading a patch fills the edited layer; loading a multi restores every layer. Settings > Layers A to D has Save multi to a file and Open a multi file (`*.optisynthset`). A set holds every layer's patch, its preset key, the mixer, the shared tempo and the edited layer. Opening one prepares every layer before anything changes, so a bad file leaves the current set playing.
 
 **Checks.** Ten Player checks in the modular suite:
 - A and B sound together;

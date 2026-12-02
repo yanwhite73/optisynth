@@ -2352,3 +2352,13 @@ patches save as patches and then enable multi > save as multi
 ```
 
 Confirms request 241: Save saves a patch; with Multi enabled, Save saves a multi.
+
+## 242 — The browser opens on Patches while editing a multi
+
+```text
+when Im editing a multi and go to add patches the browser starts in multi so I have to click on patches first. Thats not only extra steps but will confuse people
+```
+
+Correction to 0.0.73, which opened the browser on the Multis tab whenever Multi was on.
+- **Default tab:** the browser always opens on Patches. With Multi on, a patch loads into the layer being edited, and the browser says which layer.
+- **Multis:** another multi is one click away on the Multis tab. The header arrows still step through multis.

@@ -8,6 +8,15 @@ and the current status. It is not cancelled by later requests (request 136).
 
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
+## 0.0.74 — While editing a multi, the browser opens on Patches
+
+Request 242. Delivered from main (executable SHA-256 `fed00642f227…`). Offline checks only; not yet verified by Yan in the app.
+- **Opening the browser:** it always opens on the Patches tab. With Multi on, the tab reads "Patches > C", the button reads "Load into C", and the footer says which layer a patch loads into.
+- **Multis:** loading another multi is one click away on the Multis tab.
+- **Header arrows:** with Multi on, they still step through multis, without changing the tab the browser shows. Stepping keeps to one kind; it can no longer fall back to a list mixing patches and multis.
+- **Details pane:** leftover tag-suggestion chips no longer float in the empty details pane. The empty state names what to choose and where it goes.
+- **Evidence:** 21 native receipts in `build/reviews/0.0.74/`, including `multi-browse-patches.png`.
+
 ## 0.0.73 — Multi is an option, with its own save dialog and list
 
 Request 241 replaces the 0.0.72 switch in the patch save form. Delivered from main (executable SHA-256 `071fcab2f3bb…`). Offline checks only; not yet verified by Yan in the app.

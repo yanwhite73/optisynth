@@ -181,6 +181,7 @@ public:
         browser.importFile=[this]{chooseFile(false);};browser.exportFile=[this]{chooseFile(true);};
         browser.saveCurrent=[this](const PresetInfo& info,bool panelView,bool overwrite){return saveToLibrary(info,panelView,overwrite);};
 
+        browser.kindChanged=[this](bool multis){browser.setCurrent(multis?multiKey:presetKey);};   // request 242
         browser.requestSaveForm=[this]{if(browser.showingMultis())showMultiSaveDialog();else showPatchSaveForm();};   // request 241
         browser.infoEdited=[this](const std::string& key,const PresetInfo& info){if(key==presetKey){document.info=info;synthPanel.build(document);refreshVcoActivity();updatePresetDisplay();}};
         browser.favouritesChanged=[this]{updatePresetDisplay();};
@@ -518,6 +519,15 @@ public:
         require(browser.visibleCount()==1&&!browser.isSaving(),"the Multis tab lists only the multi, with no stale save form");
         showBrowser(false);
         showBrowser(true);browser.showKind(true);snap(browser,"multi-list.png");showBrowser(false);
+        {   // Request 242: editing a multi, the browser opens on Patches and loads into the edited layer.
+            browser.showKind(true);selectLayer(2);showBrowser(true);
+            require(!browser.showingMultis()&&browser.loadText()=="Load into C","with Multi on the browser opens on Patches, loading into layer C");
+            require(browser.suggestionsHidden(),"no stray tag suggestions without a form");
+            snap(browser,"multi-browse-patches.png");
+            showBrowser(false);selectLayer(0);
+            browser.showKind(false);stepPreset(1);drain();
+            require(multiMode&&multiInfo.name=="Multi check"&&!browser.showingMultis(),"the header arrows step through multis without changing the browser tab");
+        }
         clearLayer(1);require(!player.mix(1).loaded,"clear B");
         loadPreset(entry);drain();
         require(layers[1].used&&layers[1].document.info.name=="Optidrummer / Psychedelic 126"&&player.mix(1).loaded,"loading the multi restores every layer");
@@ -533,7 +543,8 @@ public:
             "PASS: Multi is an option (off: no layers or Mix, one patch plays, Save saves a patch; on: layers and Mix, every layer plays); "
             "with Multi on Save opens the separate Save multi dialog (tags complete there too); the multi is saved to Presets/Multis and listed with its layers; "
             "the patch list never shows multis and the Multis list shows only multis; loading a multi restores every layer and names it in the header; "
-            "Multi off keeps the other layers for when it is on again.\n"),"receipt");
+            "Multi off keeps the other layers for when it is on again; with Multi on the browser opens on Patches and loads into the edited layer (request 242); "
+            "the header arrows step through multis without changing the browser tab.\n"),"receipt");
     }
     // Request 236: preset backups.
     void presetBackupChecks(const File& directory){
@@ -2841,7 +2852,8 @@ private:
     int bodyTop() const {return rowThree+rowHeight+10;}
     // Request 71: presets, views and zoom.
     void showBrowser(bool show){
-        if(show){browser.endSaving();browser.showKind(multiMode);browser.rescan();browser.setCurrent(multiMode?multiKey:presetKey);}   // request 241: Multi on opens the Multis list
+        // Request 242: the browser always opens on Patches; with Multi on, a patch loads into the edited layer.
+        if(show){browser.endSaving();browser.showKind(false);browser.rescan();updatePatchTarget();browser.setCurrent(presetKey);}
         browser.setVisible(show);presetDisplay.setToggleState(show,dontSendNotification);browseButton.setToggleState(show,dontSendNotification);
         if(show){browser.toFront(false);browser.focusList();}else grabKeyboardFocus();
     }
@@ -2880,7 +2892,7 @@ private:
         if(on==multiMode&&multiButton.getToggleState()==on)return;
         multiMode=on;multiButton.setToggleState(on,dontSendNotification);
         player.selectedOnly.store(!on);
-        prefs.set("multiMode",int(on));browser.showKind(on);
+        prefs.set("multiMode",int(on));
         if(!on&&mixerBox){mixerBox->setVisible(false);mixerBox->dismiss();}
         if(!on&&otherLayersInUse())message("Multi off: only layer "+String::charToString(juce_wchar('A'+layer))+" plays. The other layers are kept for when Multi is on again.");
         else if(on)message("Multi on: layers A to D play together. Save now saves a multi.");
@@ -2975,7 +2987,8 @@ private:
     void loadPreset(const PresetEntry& e){
         if(e.multi){if(openSet(e.file))message("Opened multi "+String(e.info.name));return;}   // request 240
         if(e.factory())loadFactory(e.starter);else loadUserFile(e.file);}
-    void stepPreset(int delta){browser.showKind(multiMode);if(const auto* e=browser.step(multiMode?multiKey:presetKey,delta)){const auto copy=*e;loadPreset(copy);}}
+    void stepPreset(int delta){if(const auto* e=browser.step(multiMode?multiKey:presetKey,delta,multiMode)){const auto copy=*e;loadPreset(copy);}}
+    void updatePatchTarget(){browser.setPatchTarget(multiMode?String::charToString(juce_wchar('A'+layer)):String());}
     // Request 240: every layer as a multi in the library's Multis folder.
     std::string saveMultiToLibrary(const PresetInfo& info,bool overwrite){
         if(loading)return "Wait for the patch to finish loading";
@@ -3328,10 +3341,11 @@ private:
             detail="Multi  /  editing layer "+String::charToString(juce_wchar('A'+layer))+": "+(layerEmpty()?String("empty"):document.info.name.empty()?String("Untitled patch"):String(document.info.name));
         }
         presetDisplay.detail=detail;presetDisplay.repaint();
+        updatePatchTarget();   // request 242: the browser names the layer a patch loads into
         const auto& shownKey=multiMode?multiKey:presetKey;   // request 241: the star follows the multi in Multi mode
         const bool favourite=browser.isFavourite(shownKey);favouriteButton.setButtonText(favourite?starOn:starOff);
         favouriteButton.setColour(TextButton::textColourOffId,favourite?orange:paper);favouriteButton.setEnabled(!shownKey.empty());
-        browser.setCurrent(shownKey);
+        browser.setCurrent(browser.showingMultis()?multiKey:presetKey);
     }
     // Request 72: rack density. Knob size and spacing change; text sizes never do.
     static constexpr std::array<int,5> densityKnobs{32,38,44,52,60};

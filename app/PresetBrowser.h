@@ -147,15 +147,17 @@ public:
     }
     // Previous / next through the filtered, sorted list; wraps. When the current preset is
     // not in that list (or the list is empty) it steps through every preset instead.
-    const PresetEntry* step(const std::string& from,int delta){
-        std::vector<size_t> all(entries.size());for(size_t i=0;i<all.size();++i)all[i]=i;
+    // Steps through patches, or with multis=true through multis (request 242: without changing the tab shown).
+    const PresetEntry* step(const std::string& from,int delta,bool multis=false){
+        std::vector<size_t> all;for(size_t i=0;i<entries.size();++i)if(entries[i].multi==multis)all.push_back(i);
         auto contains=[&](const std::vector<size_t>& rows){return std::any_of(rows.begin(),rows.end(),[&](size_t i){return entries[i].key==from;});};
         sortRows(all);
-        const auto& rows=!visibleRows.empty()&&(contains(visibleRows)||!contains(all))?visibleRows:all;
+        const bool sameKind=filter.multis==multis;
+        const auto& rows=sameKind&&!visibleRows.empty()&&(contains(visibleRows)||!contains(all))?visibleRows:all;
         if(rows.empty())return nullptr;int at=-1;
         for(size_t i=0;i<rows.size();++i)if(entries[rows[i]].key==from)at=int(i);
         const int n=int(rows.size());const int next=at<0?(delta>0?0:n-1):((at+delta)%n+n)%n;
-        const auto index=rows[size_t(next)];selectKey(entries[index].key);return &entries[index];
+        const auto index=rows[size_t(next)];if(sameKind)selectKey(entries[index].key);return &entries[index];
     }
     void setCurrent(const std::string& key){current=key;if(!saving)selectKey(key);table.repaint();}
     bool isFavourite(const std::string& key) const {return favourites.count(key)>0;}
@@ -178,10 +180,21 @@ public:
     void showKind(bool multis){
         patchesTab.setToggleState(!multis,dontSendNotification);multisTab.setToggleState(multis,dontSendNotification);
         saveNew.setButtonText(multis?"Save multi...":"Save current sound...");
+        loadButton.setButtonText(!multis&&patchTarget.isNotEmpty()?"Load into "+patchTarget:String("Load"));
         if(filter.multis==multis)return;
         filter.multis=multis;filter.category.clear();filter.tags.clear();applyFilter();
     }
     bool showingMultis() const {return filter.multis;}
+    // Request 242: with Multi on, a patch loads into the layer being edited; say which. Empty when Multi is off.
+    void setPatchTarget(const String& layerLetter){
+        patchTarget=layerLetter;
+        loadButton.setButtonText(!filter.multis&&layerLetter.isNotEmpty()?"Load into "+layerLetter:String("Load"));
+        patchesTab.setButtonText(layerLetter.isNotEmpty()?"Patches > "+layerLetter:String("Patches"));
+        patchesTab.setTooltip(layerLetter.isNotEmpty()?"Patches: load one into layer "+layerLetter+", the layer you are editing":String("Patches: one sound"));
+        showDetails();repaint();
+    }
+    String loadText() const {return loadButton.getButtonText();}
+    bool suggestionsHidden() const {return std::none_of(suggestionChips.begin(),suggestionChips.end(),[](const auto& c){return c->isVisible();});}
     // Leaves an unfinished save form, so opening the browser shows the list and details.
     void endSaving(){if(saving){saving=false;showDetails();}}
     void selectKey(const std::string& key){
@@ -239,7 +252,9 @@ public:
         g.drawText("COLLECTIONS",22,collections.getY()-20,160,18,Justification::centredLeft);
         g.drawText("CATEGORIES",22,categories.getY()-22,160,18,Justification::centredLeft);
         int total=0;for(const auto& e:entries)total+=e.multi==filter.multis?1:0;
-        g.drawText(String(int(visibleRows.size()))+" of "+String(total)+(filter.multis?" multis":" patches"),table.getX(),getHeight()-footer-24,260,18,Justification::centredLeft);
+        String count=String(int(visibleRows.size()))+" of "+String(total)+(filter.multis?" multis":" patches");
+        if(!filter.multis&&patchTarget.isNotEmpty())count+="  /  a patch loads into layer "+patchTarget;   // request 242
+        g.drawText(count,table.getX(),getHeight()-footer-24,420,18,Justification::centredLeft);
         if(tagChips.empty())g.drawText("No tags in these results",table.getX(),chipTop,300,26,Justification::centredLeft);
     }
     void resized() override {
@@ -270,6 +285,7 @@ private:
     Label title,meta,description,note,nameLabel,categoryLabel,tagsLabel,notesLabel,folderLabel;
     TextButton loadButton{"Load"},favouriteButton{starOff+" Favourite"},apply{"Save details"},cancel{"Cancel"},saveNew{"Save current sound..."};
     TextEditor nameEdit,tagsEdit,notesEdit;ComboBox categoryBox;ToggleButton panelToggle;TextButton patchesTab{"Patches"},multisTab{"Multis"};
+    String patchTarget;   // request 242: the layer a patch loads into, when Multi is on
     static constexpr int kNewCategory=1000;
     std::vector<std::string> suggested;std::vector<std::unique_ptr<TextButton>> suggestionChips;
     struct TabCompleter final : KeyListener {
@@ -357,9 +373,11 @@ private:
     void showDetails(){
         if(saving){layoutDetails();return;}
         const auto* e=selectedEntry();
-        title.setText(e?String(e->info.name):"No preset selected",dontSendNotification);
+        title.setText(e?String(e->info.name):filter.multis?"No multi selected":"No patch selected",dontSendNotification);
         meta.setText(e?String(e->multi?"Multi":e->factory()?"Factory":"User")+"  /  "+String(e->category())+(e->view=="panel"?"  /  opens in panel view":""):String(),dontSendNotification);
-        description.setText(e?String(e->info.description)+(e->layers.empty()?String():"\n\nLayers: "+String(e->layers))+(e->modules.empty()?String():"\n\nModules: "+String(e->modules))+(e->factory()?"":"\n\n"+e->file.getFileName()):String("Choose a preset from the list. Double-click or press Return to load it."),dontSendNotification);
+        description.setText(e?String(e->info.description)+(e->layers.empty()?String():"\n\nLayers: "+String(e->layers))+(e->modules.empty()?String():"\n\nModules: "+String(e->modules))+(e->factory()?"":"\n\n"+e->file.getFileName()):(filter.multis?String("Choose a multi from the list. Double-click or press Return to load it with all its layers.")
+           :patchTarget.isNotEmpty()?"Choose a patch from the list to load into layer "+patchTarget+". Double-click or press Return to load it."
+           :String("Choose a patch from the list. Double-click or press Return to load it.")),dontSendNotification);
         favouriteButton.setButtonText(e&&isFavourite(e->key)?starOn+" Favourite":starOff+" Favourite");
         if(e){nameEdit.setText(e->info.name,false);setCategory(e->info.category);tagsEdit.setText(joinTags(e->info.tags),false);notesEdit.setText(e->info.description,false);}
         note.setText({},dontSendNotification);
@@ -372,10 +390,12 @@ private:
         meta.setVisible(!saving);description.setVisible(!saving);loadButton.setVisible(!saving&&e);favouriteButton.setVisible(!saving&&e);
         int y=40;
         if(!saving){meta.setBounds(x,y,w,18);y+=20;description.setBounds(x,y,w,64);y+=68;
-            loadButton.setBounds(x,y,90,30);favouriteButton.setBounds(x+98,y,118,30);y+=42;}
+            const int lw=loadButton.getButtonText().length()>4?120:90;
+            loadButton.setBounds(x,y,lw,30);favouriteButton.setBounds(x+lw+8,y,118,30);y+=42;}
         for(auto* c:std::initializer_list<juce::Component*>{&nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit})c->setVisible(editable);
         panelToggle.setVisible(saving);cancel.setVisible(saving);apply.setVisible(editable);note.setVisible(!editable);
         apply.setButtonText(saving?"Save to library":"Save details");
+        if(!editable)for(auto& chip:suggestionChips)chip->setVisible(false);   // no form, so no tag suggestions
         if(editable){
             nameLabel.setBounds(x,y,w,16);nameEdit.setBounds(x,y+16,w,28);y+=50;
             categoryLabel.setBounds(x,y,w,16);categoryBox.setBounds(x,y+16,w,28);y+=50;
