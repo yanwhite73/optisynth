@@ -16,6 +16,7 @@ owns the firmware's state. The adaptation rules are deliberately mechanical:
      Freq Nudge position applies immediately. tools/compare_smr_firmware.py applies the
      same change to its reference build.
   6. The ARM `usat #12` inline assembly becomes the equivalent C++ clamp.
+  7. `(int32_t)x<<16` on a negative int16 (undefined before C++20) becomes `*65536`, same result.
 
 Usage: tools/import_smr_firmware.py <local clone of github.com/4ms/SMR>
 """
@@ -126,6 +127,9 @@ def adapt(fn, body):
     # Rule 6: ARM `usat #12` (signed saturate to 0..4095) as C++.
     body = body.replace('asm("usat %[dst], #12, %[src]" : [dst] "=r" (result) : [src] "r" (result));',
                         'result = int32_t(result) < 0 ? 0u : (result > 4095u ? 4095u : result);')
+    # Rule 7: `(int32_t)int16 << 16` shifts negative values, undefined before C++20; multiplying by 65536 gives
+    # the same two's-complement result for every int16 without the undefined behaviour.
+    body = body.replace('((int32_t)(*src++))<<16', '((int32_t)(*src++))*65536')
     # Rule 5: no power-on wake-up gating of the Freq Nudge knobs.
     if fn == 'param_read_freq':
         members = [m.replace('param_read_freq__first_run[2] = {1,1}', 'param_read_freq__first_run[2] = {0,0}') for m in members]

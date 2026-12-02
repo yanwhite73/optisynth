@@ -5,7 +5,7 @@ void audio_convert_2x16_to_stereo24(uint16_t sz, int16_t *src, int32_t *ldst, in
 
 	while(sz)
 	{
-		*ldst = ((int32_t)(*src++))<<16;
+		*ldst = ((int32_t)(*src++))*65536;
 		*ldst += *src++;
 
 		if (*ldst++>INPUT_LED_CLIP_LEVEL)
@@ -13,7 +13,7 @@ void audio_convert_2x16_to_stereo24(uint16_t sz, int16_t *src, int32_t *ldst, in
 		else
 			LED_CLIPL_OFF;
 
-		*rdst = ((int32_t)(*src++))<<16;
+		*rdst = ((int32_t)(*src++))*65536;
 		*rdst += *src++;
 		if (*rdst++>INPUT_LED_CLIP_LEVEL)
 			LED_CLIPR_ON;
