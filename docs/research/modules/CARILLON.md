@@ -140,4 +140,11 @@ The knob gestures are replaced by these direct controls. The hardware's pickup b
 - **Cost:** the earlier deletion of 5.5 GB of review renders was approved on the wrong diagnosis.
 - **Prevention:** the tool now checks every script ends properly and caps each driver at 4000 blocks (0.6 MB). It also kills the driver's whole process group if output passes that cap or 60 seconds elapse. See ENGINEERING_LOG, 2 December.
 
-**Next:** run the comparator, then the rack module, panel, factory patches, native checks and delivery.
+**Comparison passed.** All seven scenarios are identical between the port and the pristine firmware, about 4 MB of output in 5 seconds:
+- **Scenarios:** noise drone, struck chords, CV sequencing, locks and tuning, filter types, Env Out modes and clipping.
+- **Coverage:** 21 000 blocks, with every codec output word and every Env Out value compared.
+- **Combined SHA-256:** `8d4075b6c8f76ab92fc33ea1a03fd842d11dd5516d1feaf4f60c50d0430e9081`.
+
+**One firmware defect handled by the host.** BpRe has no tables for the custom bank. The firmware's fallback covers only an empty bank slot (0xFF), so with bank 20 selected it reads past the 231-entry custom table, which is undefined behaviour. Carillon switches to the Max-Q filter in that case, the firmware's own fallback for banks without BpRe tables. The comparison scenario moves to a normal bank before choosing BpRe.
+
+**Next:** the rack module, panel, factory patches, native checks and delivery.

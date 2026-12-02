@@ -2387,3 +2387,17 @@ This continues module programme item 6, the 4ms Spectral Multiband Resonator, fo
 - **Branch:** work happens on `smr-resonator` (worktree `branches/smr-resonator`), because main holds another session's uncommitted Optidrummer edits.
 - **Name:** in Optisynth the module is called **Carillon**.
 - **Design:** see [CARILLON.md](../research/modules/CARILLON.md).
+
+Correction during request 245 (after the comparison tool filled the disk; see ENGINEERING_LOG, 2 December):
+
+```text
+you cannot just blast 48gb of files onto my drive without telling me. That could cause a crash.
+```
+
+Then:
+
+```text
+ok contiue
+```
+
+Continue Carillon with the bounded comparison tool. A full run writes at most about 4 MB.

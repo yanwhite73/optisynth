@@ -69,7 +69,7 @@ SCENARIOS = {
     'filter-types': [
         '0 in 1 30000000', '0 pot 0 2900', '0 adc 0 1500', *[f'0 pot {1 + c} 3200' for c in range(6)],
         '600 filter 1', '1200 filter 2', '1300 adc 8 1800', '1400 adc 9 3000', '1500 adc 13 2000',
-        '1700 rot 1', '2000 filter 0', '2100 bank 19', '2300 filter 2', '2800 end 2800'],
+        '1700 rot 1', '2000 filter 0', '2100 bank 19', '2250 bank 7', '2300 filter 2', '2800 end 2800'],
     'env-outputs': [
         '0 in 2 120000000 1700', '0 pot 0 2600', '0 adc 0 800', *[f'0 pot {1 + c} 2500' for c in range(6)],
         '0 env 1', '400 env 0', '800 env 2', '1000 adc 2 2000', '1100 sw pre 1', '1200 pot 1 4095',

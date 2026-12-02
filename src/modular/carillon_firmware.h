@@ -215,6 +215,10 @@ struct Core {
         process_scaleCV();
         for(tim10_cycles+=28000;tim10_cycles>=8196;tim10_cycles-=8196){param_read_freq();update_motion();}
         for(tim9_cycles+=28000;tim9_cycles>=30001;tim9_cycles-=30001)update_ENVOUT_PWM();
+        // BpRe has no tables for the custom bank: the firmware would read past user_scalebank (undefined).
+        // Apply the firmware's own fallback for banks without BpRe tables instead (CARILLON.md).
+        if((filter_type_changed?new_filter_type:filter_type)==BPRE && filter_mode!=TWOPASS)
+            for(int i=0;i<NUM_CHANNELS;i++)if(scale_bank[i]==NUMSCALEBANKS-1){change_filter_type(MAXQ);break;}
         process_audio_block(codecIn,codecOut,0);
     }
 
