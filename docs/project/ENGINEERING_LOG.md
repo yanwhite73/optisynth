@@ -2168,3 +2168,30 @@ Verified the installed arm64 standalone against its candidate (SHA-256 `12a96f57
 **Release roll audit.** The installed executable and audited candidate have identical hashes. The default profile judged 52 factory and 140 personal-library patches with one seed per mode. All 192 had a sounding baseline. Out of 1,100 draws, 1,097 were accepted. The two Clay and water module rolls hit the clipping guard, and one Halo dripping fragments patch roll approached the playback floor. All 64 generated racks passed the independent playback, peak and module-count tests. The maximum measured protected device peak was 0.891251. Fourth-cycle rim reached a device peak of 0.470488. Local measurements and reasons are in `build/studies/per-hit-244/defaults/`.
 
 **Extreme profile remains open.** Amount 100%, 100% of controls, 3–8 modules, 12–16 LFOs, 100% model change. The full run reached patch 187 of 192 before the 900-second job deadline. Its audit writes final CSVs only on completion. The next attempt split the 140 library presets into two disjoint sets of 70, retaining all factory patches in both. Both groups stopped at the workload manager’s 4 GiB free-space reserve (2.9 GiB free on the data volume). No completed extreme receipt exists. After disk capacity recovers, run the two subsets separately, retain their receipts, and count the repeated factory rows once. For future library-wide audits checkpoint each finished patch so a host interruption preserves measured results. Avoid deleting user libraries, earlier releases or review material to free space.
+
+## 2 December 2026 — A test tool filled the startup disk with 48 GB (request 245)
+
+**What happened.** `tools/compare_smr_firmware.py`, the first version, wrote unbounded output.
+- **The bug:** each scenario ended with `end 3600`. The drivers parse `<block> <command>`, so the end line was never recognised, and the reference program wrote output in an endless loop, about 75 MB a second.
+- **The launcher:** it stopped the Python script on its swap reserve but not the child program, so four runs left about 48 GB of `noise-drone.reference` files in temporary folders. One reached 37 GB in eight minutes.
+- **The misdiagnosis:** I attributed the shrinking free space to a macOS update snapshot and told Yan so.
+
+**Cost to Yan.**
+- **The risk:** the disk fell to 2.3 GiB with swap nearly full, close to a crash.
+- **His time:** he had to trace the writer himself.
+- **The deletion:** he approved deleting 5.5 GB of old review renders on my wrong explanation. Those renders can be regenerated from each version's native suite, but they are gone.
+- **His words:** "you cannot just blast 48gb of files onto my drive without telling me. That could cause a crash."
+
+**Correction.**
+- The four temporary folders were removed after checking they were mine and closed. Free space went to 51 GiB.
+- The tool now:
+  - requires a well-formed end line;
+  - caps both drivers at 4000 blocks;
+  - runs each driver in its own process group, polling its output size;
+  - kills the group past 0.6 MB or 60 seconds.
+
+**Prevention for every agent.**
+- **Bound outputs:** any tool that writes generated data needs a known maximum output size, enforced by the tool. A timeout alone is not enough.
+- **Size before running:** state the expected size before running, and tell Yan before anything that could write more than a few hundred MB.
+- **Check children:** when the launcher stops a job, check for surviving child processes and their output before doing anything else.
+- **Diagnose before blaming:** when free space falls, look for our own growing files first (`lsof`, `du` of temporary folders), before attributing it to the system.

@@ -134,8 +134,10 @@ The knob gestures are replaced by these direct controls. The hardware's pickup b
 - **Port.** `src/modular/carillon_firmware.h` hosts the fragments as members of `optisynth::smr::Core`, with the block schedule and the gesture replacements. `src/modular/carillon_tables.cpp` holds the tables. The port compiles without warnings and runs: six channels on notes 5–10 and envelopes following.
 - **Comparator.** `tools/compare_smr_firmware.py` builds the pristine upstream files with GCC 15 and stub hardware headers. It runs seven scenarios through both programs and compares every output word and Env Out value. The scenarios are a noise drone, struck chords, CV sequencing, locks and tuning, filter types, Env Out modes, and clipping.
 
-**Blocked:** the comparison has not yet completed. The workload launcher stopped it twice because the startup disk is 99.7 % full, which leaves under 4 GiB for swap.
-- Removing 5.5 GB of old review renders (approved by Yan) briefly raised free space to 8.4 GiB, but it fell back to 2.3 GiB within minutes.
-- A macOS update-preparation snapshot (`MSUPrepareUpdate`) is present, which suggests a pending system update is taking the space.
+**Correction.** The full disk was caused by this work, not by macOS.
+- **What happened:** the comparator's scripts ended with `end 3600`, without a block number, so neither driver ever stopped. The launcher ended the Python script, but the reference program kept running and wrote about 48 GB of `noise-drone.reference` output into four temporary folders. One reached 37 GB.
+- **How it was found:** Yan traced it. The folders were removed, and the disk went from 2.3 to 51 GiB free.
+- **Cost:** the earlier deletion of 5.5 GB of review renders was approved on the wrong diagnosis.
+- **Prevention:** the tool now checks every script ends properly and caps each driver at 4000 blocks (0.6 MB). It also kills the driver's whole process group if output passes that cap or 60 seconds elapse. See ENGINEERING_LOG, 2 December.
 
 **Next:** run the comparator, then the rack module, panel, factory patches, native checks and delivery.

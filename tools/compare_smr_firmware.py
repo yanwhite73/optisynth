@@ -49,38 +49,39 @@ SCENARIOS = {
     'noise-drone': [
         '0 in 1 6000000', '0 pot 0 2400', '0 adc 0 1200',
         *[f'0 pot {1 + c} {900 + 500 * c}' for c in range(6)],
-        '1200 pot 0 3900', '2400 pot 0 4095', 'end 3600'],
+        '1200 pot 0 3900', '2400 pot 0 4095', '3600 end 3600'],
     'struck-chords': [
         '0 in 2 90000000 2400', '0 pot 0 3000', '0 adc 0 2600', *[f'0 pot {1 + c} 3800' for c in range(6)],
         '300 rot 1', '301 rot 1', '302 rot 1', '900 adc 11 1500', '1500 scl 1', '1900 bank 6', '2300 rot -1',
-        '2600 adc 0 200', '2700 bank 13', '2800 scl -1', '3000 pot 0 3700', 'end 3600'],
+        '2600 adc 0 200', '2700 bank 13', '2800 scl -1', '3000 pot 0 3700', '3600 end 3600'],
     'cv-sequencing': [
         '0 in 3 40000000 480', '0 pot 0 2000', '0 adc 0 900', *[f'0 pot {1 + c} 3500' for c in range(6)],
         '200 adc 12 1000', '500 adc 12 2600', '800 adc 12 300', '1100 adc 10 2000', '1400 adc 10 4000',
         '1500 sw range 1', '1600 rot 1', '1601 rot 1', '1602 rot 1', '1603 rot 1', '1900 adc 10 100',
-        '2000 sw range 0', 'end 2600'],
+        '2000 sw range 0', '2600 end 2600'],
     'locks-and-tuning': [
         '0 in 1 30000000', '0 pot 0 3300', '0 adc 0 700', *[f'0 pot {1 + c} 3000' for c in range(6)],
         '100 lock 2', '120 rot 1', '200 qlock 4 1200', '260 pot 0 3950', '400 tr 1 4', '410 tr 2 -3', '420 tr 5 6',
         '500 forbid 0', '520 rot 1', '540 rot 1', '700 adc 8 2500', '800 adc 9 1200', '900 sw mod135 1',
         '1000 sw mod246 1', '1100 adc 8 200', '1200 lock 2', '1250 lock 4', '1300 rot -1', '1400 clearforbid',
         '1500 adc 13 1500', '1600 adc 14 3000', '1800 sw mod135 0', '1900 adc 13 400', '2000 ljack 0',
-        '2100 ljack 1', '2200 rot 1', '2300 adc 11 3000', 'end 2600'],
+        '2100 ljack 1', '2200 rot 1', '2300 adc 11 3000', '2600 end 2600'],
     'filter-types': [
         '0 in 1 30000000', '0 pot 0 2900', '0 adc 0 1500', *[f'0 pot {1 + c} 3200' for c in range(6)],
         '600 filter 1', '1200 filter 2', '1300 adc 8 1800', '1400 adc 9 3000', '1500 adc 13 2000',
-        '1700 rot 1', '2000 filter 0', '2100 bank 19', '2300 filter 2', 'end 2800'],
+        '1700 rot 1', '2000 filter 0', '2100 bank 19', '2300 filter 2', '2800 end 2800'],
     'env-outputs': [
         '0 in 2 120000000 1700', '0 pot 0 2600', '0 adc 0 800', *[f'0 pot {1 + c} 2500' for c in range(6)],
         '0 env 1', '400 env 0', '800 env 2', '1000 adc 2 2000', '1100 sw pre 1', '1200 pot 1 4095',
         '1300 sw pre 0', '1400 env 3', '1500 rot 1', '1600 sw pre 1', '1601 adc 0 3500', '1700 rot 1',
-        '1900 sw cvlag 1', '2000 adc 3 0', '2100 adc 3 4095', '2300 sw cvlag 0', 'end 2600'],
+        '1900 sw cvlag 1', '2000 adc 3 0', '2100 adc 3 4095', '2300 sw cvlag 0', '2600 end 2600'],
     'clipping': [
         '0 in 3 2000000000 96', '0 pot 0 4095', '0 adc 0 0', *[f'0 pot {1 + c} 4095' for c in range(6)],
-        '800 in 1 2000000000', 'end 1600'],
+        '800 in 1 2000000000', '1600 end 1600'],
 }
 
 DRIVER_COMMON = r'''#include <stdint.h>
+#define MAX_BLOCKS 4000  /* 4000 blocks x 152 bytes = 0.6 MB per run */
 static unsigned long long lcg=1;
 static int32_t gen(int mode,long long amp,long long period,long long n,int right){
     if(mode==1){lcg=lcg*6364136223846793005ULL+1442695040888963407ULL;return (int32_t)((((long long)(int32_t)(lcg>>32))*amp)>>31)&~0xff;}
@@ -174,7 +175,7 @@ int main(int argc,char** argv){
             }
             have=0;
         }
-        if(end&&b>=end)break;
+        if((end&&b>=end)||b>=MAX_BLOCKS)break;
         SWITCH_HOOK
         for(int k=0;k<16;k++){int32_t L=gen(mode,amp,period,n,0),R=gen(mode,amp,period,n,1);n++;
             in[4*k]=(int16_t)(L>>16);in[4*k+1]=(int16_t)(L&0xffff);in[4*k+2]=(int16_t)(R>>16);in[4*k+3]=(int16_t)(R&0xffff);}
@@ -228,7 +229,7 @@ int main(int,char** argv){
                 else if(!strcmp(word,"cvlag"))c->sw_cvlag=v;}
             have=0;
         }
-        if(end&&b>=end)break;
+        if((end&&b>=end)||b>=MAX_BLOCKS)break;
         for(int k=0;k<16;k++){int32_t L=gen(mode,amp,period,n,0),R=gen(mode,amp,period,n,1);n++;
             in[4*k]=(int16_t)(L>>16);in[4*k+1]=(int16_t)(L&0xffff);in[4*k+2]=(int16_t)(R>>16);in[4*k+3]=(int16_t)(R&0xffff);}
         c->run_block(in,o);
@@ -307,6 +308,32 @@ def build(upstream, gcc, work):
     return stubs.count('void ')
 
 
+MAX_OUTPUT_BYTES = 4000 * 152
+
+
+def run_bounded(cmd, output, seconds=60):
+    """Run one driver; stop its whole process group if the output outgrows the cap or time runs out."""
+    import os
+    import signal
+    import time
+    proc = subprocess.Popen(cmd, start_new_session=True)
+    deadline = time.monotonic() + seconds
+    try:
+        while proc.poll() is None:
+            size = output.stat().st_size if output.exists() else 0
+            if size > MAX_OUTPUT_BYTES or time.monotonic() > deadline:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                output.unlink(missing_ok=True)
+                raise SystemExit(f'{cmd[0]}: stopped at {size} bytes (cap {MAX_OUTPUT_BYTES}) or timeout')
+            time.sleep(0.05)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+    if proc.returncode != 0 or output.stat().st_size > MAX_OUTPUT_BYTES:
+        raise SystemExit(f'{cmd[0]} failed ({proc.returncode})')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('upstream')
@@ -321,8 +348,11 @@ def main():
         for name, lines in SCENARIOS.items():
             script = work / f'{name}.txt'
             script.write_text('\n'.join(lines) + '\n')
+            last = lines[-1].split()
+            if len(last) != 3 or last[1] != 'end' or int(last[2]) > 4000:
+                raise SystemExit(f'{name}: script must finish with "<block> end <blocks>" of at most 4000 blocks')
             for prog in ('reference', 'port'):
-                subprocess.run([str(work / prog), str(script), str(work / f'{name}.{prog}')], check=True)
+                run_bounded([str(work / prog), str(script), str(work / f'{name}.{prog}')], work / f'{name}.{prog}')
             a = (work / f'{name}.reference').read_bytes()
             b = (work / f'{name}.port').read_bytes()
             total.update(a)
