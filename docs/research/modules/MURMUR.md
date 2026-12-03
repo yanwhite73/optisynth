@@ -92,3 +92,22 @@ The firmware runs 16 oscillators on a 216 MHz microcontroller with table lookups
 
 - **Voices: polyphonic as well.** Murmur is a per-voice module, like Weft, so the rack's voice system plays chords. A mono, legato, glide mode serves basses like his.
 - **Extras: inside Murmur.** The voice section lives in the module, so one module plays a complete bass from the sequencer. The faithful oscillator core stays untouched underneath.
+
+## Progress (3 December)
+
+**Read:**
+- The engine's DSP, the tables generator `data/data.py`, its writer `data_compiler.py` and the desktop test `test/test.cc`.
+- The control mapping in `src/control.hh`. Detune is quartic and scaled by 10/16. Balance is cubic, through `fast_exp2` to 1/16..16. Each control has its own pot or CV smoothing.
+
+**Findings:**
+- **A desktop build already exists.** The firmware has a desktop test target: `PolypticOscillator` driven by a `Parameters` struct, rendering to WAV. The DSP is class-based, so each rack voice can own an instance.
+- **Hardware flags.** The firmware is built with `-ffast-math`. As with Carillon, the comparison reference will be the same source under the app's strict flags.
+- **The tables are generated.** `data.cc` and `data.hh` come from `data/data.py` (numpy) at build time.
+
+**Blocked step.** Running the repository's own `data.py` was refused by the session's safety policy, which does not execute downloaded code. Next: a first-party `tools/generate_murmur_data.py` will recompute the same tables. These are the sine, `exp2` in u0.23, the normalisation factors, the 12 Chebyshev curves, the six-fold curve, the 8 triangle shapes and the harmonic table, written in `data_compiler.py`'s number formats.
+
+**Next steps:**
+1. Write the generator and vendor the pinned sources with a provenance file.
+2. Build a per-instance core.
+3. Compare its renders with an independent build.
+4. Add the voice section, panel, factory patches and checks.
