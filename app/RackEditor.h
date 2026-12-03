@@ -197,8 +197,7 @@ public:
         remove.onClick=[this]{removeSelected();};
         editor.selectionChanged=[this]{
             if(refreshing||selected.empty())return;
-            auto next=document;for(auto& n:next.graph.nodes)if(n.id==selected){n.type=editor.selected();n.parameters.clear();}
-            commit(std::move(next),selected);
+            replaceModule(selected,editor.selected());
         };
         output.onChange=[this]{
             const int index=output.getSelectedId()-1;if(refreshing||index<0)return;
@@ -821,6 +820,11 @@ public:
             feed->setValue(-6,sendNotificationSync);const float trim=handles.at("osc_mix")->inputTrims[0].load();
             require(std::abs(trim-.5012f)<.001f,"live source trim in dB");
             solo->onClick();require(handles.at("osc_mix")->inputTrims[0]==0,"solo isolates the other input");
+            require(solo->getToggleState(),"solo button reports its latched state");
+            {
+                FileOutputStream stream(directory.getChildFile("output-mixer-solo.png"));stream.setPosition(0);stream.truncate();
+                require(PNGImageFormat().writeImageToStream(mixer->createComponentSnapshot(mixer->getLocalBounds()),stream),"solo on beside solo off capture");
+            }
             require(nodeParameter(document.graph,"osc_mix","gain_a",0)>.6f,"creative mix gain preserved");
             tap->setSelectedId(2,sendNotificationSync);require(routeHandles->listenPoint==0,"listen to a running stage");
             solo->onClick();tap->setSelectedId(1,sendNotificationSync);mixer->stopListening();
@@ -828,6 +832,30 @@ public:
             FileOutputStream stream(directory.getChildFile("output-mixer.png"));stream.setPosition(0);stream.truncate();
             require(PNGImageFormat().writeImageToStream(mixer->createComponentSnapshot(mixer->getLocalBounds()),stream),"output mixer capture");
             box->setVisible(false);box->dismiss();
+        }
+        {
+            auto rack=factoryDocument(41,.25f);
+            require(commit(std::move(rack),"mala"),"load modulated Mala");drain();
+            const auto unrelated=std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),
+                [](const auto& m){return m.destination.node!="mala";});
+            require(unrelated>0,"fixture has unrelated modulation");
+            const auto expectedInput=std::find_if(document.graph.connections.begin(),document.graph.connections.end(),
+                [](const auto& c){return c.destination.node=="mala" && c.destination.port=="in";});
+            require(expectedInput!=document.graph.connections.end(),"fixture has a stereo input");
+            const auto upstream=expectedInput->source;
+            editor.select("resonator.carillon");editor.choice.onChange();drain();
+            require(modelOf("mala")=="resonator.carillon" && hardware.find("mala")->isCarillon() && handles.at("mala"),"device dropdown installed Carillon");
+            require(document.graph.outputs.front().node=="mala" && document.graph.outputs.front().port=="out" &&
+                std::any_of(document.graph.connections.begin(),document.graph.connections.end(),[&](const auto& c){
+                    return c.destination.node=="mala" && c.destination.port=="in" && c.source.node==upstream.node && c.source.port==upstream.port;
+                }),"replacement retained the stereo path");
+            require(int(document.graph.modulations.size())==unrelated && status.getText().contains("removed"),"replacement reported and dropped incompatible assignments");
+            auto recalled=readRack(rackJSON(document));
+            const auto heard=rollListen(recalled);
+            require(recalled.graph.outputs.front().node=="mala" && heard.finite && heard.rms>.0001,"recalled replacement produces finite audible output");
+            require(directory.getChildFile("device-replacement-check.txt").replaceWithText(
+                "Passed Mala to Carillon from the device dropdown. Connected stereo input and output survived, as did unrelated modulation. "
+                "Removed unavailable movement and gate targets. Recalled output RMS "+String(heard.rms,5)+"."),"replacement receipt");
         }
         setMultiMode(true);   // request 241: layers live in Multi mode
         require(loadFactory(1),"A: modal percussion");drain();
@@ -3138,6 +3166,7 @@ private:
     TextButton prevPreset{String::fromUTF8("\xe2\x80\xb9")},nextPreset{String::fromUTF8("\xe2\x80\xba")},favouriteButton{starOff},savePreset{"Save"};
     TextButton panelViewButton{"Panel"},modularViewButton{"Modular"},viewMenu{"Settings"};
     TextButton zoomOut{String::fromUTF8("\xe2\x88\x92")},zoomLabel{"Normal"},zoomIn{"+"},zoomFit{"Fit"};
+    String pendingReplacementMessage;
     std::string currentView="modular",presetKey,pendingPreset;bool pendingMovement=false;bool presetDirty=false;
     Slider gain;TextEditor routes;Label status,keyboardHelp;
     TextButton play{"Play seq"},restart{"Restart"};Slider tempo;Label position;
@@ -4359,7 +4388,42 @@ private:
         hardware.wireJacks(document.graph);
     }
     bool replaceModule(const std::string& id,const std::string& nextType) {
-        auto next=document;for(auto& n:next.graph.nodes)if(n.id==id){n.type=nextType;n.parameters.clear();if(nextType=="mod.lfo")n.parameters.emplace_back("rate",defaultLfoHz());if(nextType!="seq.performance")n.performance.reset();if(nextType!="drum.machine")n.drum.reset();}return commit(std::move(next),id);
+        auto next=document;
+        auto node=std::find_if(next.graph.nodes.begin(),next.graph.nodes.end(),[&](const auto& n){return n.id==id;});
+        if(node==next.graph.nodes.end())return false;
+        if(node->type==nextType)return true;
+        const auto& old=type(node->type);
+        const auto& replacement=type(nextType);
+        auto missingControl=[&](const Endpoint& e,bool output){
+            if(e.node!=id)return false;
+            const auto& previous=output?old.outputs:old.inputs;
+            const auto& ports=output?replacement.outputs:replacement.inputs;
+            const auto port=std::find_if(previous.begin(),previous.end(),[&](const Port& p){return p.id==e.port;});
+            if(port==previous.end() || port->type==SignalType::Audio)return false;
+            return std::none_of(ports.begin(),ports.end(),[&](const Port& p){return p.id==e.port && p.type==port->type;});
+        };
+        auto& cables=next.graph.connections;
+        auto& moves=next.graph.modulations;
+        const auto before=cables.size()+moves.size();
+        cables.erase(std::remove_if(cables.begin(),cables.end(),[&](const Connection& c){
+            return missingControl(c.source,true)||missingControl(c.destination,false);
+        }),cables.end());
+        moves.erase(std::remove_if(moves.begin(),moves.end(),[&](const Modulation& m){
+            return missingControl(m.source,true) || (m.destination.node==id &&
+                std::find(replacement.parameters.begin(),replacement.parameters.end(),m.destination.port)==replacement.parameters.end());
+        }),moves.end());
+        const int removed=int(before-cables.size()-moves.size());
+        const auto result=String(panel(node->type).name)+" → "+String(panel(nextType).name)
+            +(removed?"; removed "+String(removed)+" incompatible control route"+(removed==1?"":"s"):String());
+        node->type=nextType;
+        node->parameters.clear();
+        if(nextType=="mod.lfo")node->parameters.emplace_back("rate",defaultLfoHz());
+        if(nextType!="seq.performance")node->performance.reset();
+        if(nextType!="drum.machine")node->drum.reset();
+        if(!commit(std::move(next),id))return false;
+        if(loading)pendingReplacementMessage=result;
+        else message(result);
+        return true;
     }
     void applySocketChoice(const std::string& node,const Port& port,bool isOutput,int result,const std::vector<Endpoint>& endpoints) {
         if(result==0)return;auto next=document;
@@ -4437,17 +4501,18 @@ private:
         message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");updatePresetDisplay();
         updateLayerButtons();
     }
-    void cancelLoading(){if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
+    void cancelLoading(){pendingReplacementMessage.clear();if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
     void collectSamples(){if(auto r=sampleLoader.take()){
         auto completedRoll=std::exchange(pendingRollComplete,{});
         loading=false;if(!r->error.empty())message(String("Patch unchanged: ")+r->error,true);
         else{
             auto reopen=std::exchange(pendingMovementEditor,{});
             install(std::move(r->document),std::move(r->runtime),r->preferred,pendingPreset,pendingMovement);
+            if(pendingReplacementMessage.isNotEmpty())message(pendingReplacementMessage);
             if(completedRoll)completedRoll();
             if(reopen)reopenMovement(reopen->first,reopen->second);
         }
-        pendingMovementEditor.reset();pendingMovement=false;pendingPreset.clear();
+        pendingReplacementMessage.clear();pendingMovementEditor.reset();pendingMovement=false;pendingPreset.clear();
     }}
     Component::SafePointer<CallOutBox> drumMapBox;
     DrumStrokeMap* showDrumMap(const std::string& id){

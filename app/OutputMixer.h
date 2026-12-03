@@ -1,4 +1,5 @@
 #pragma once
+#include "Theme.h"
 #include "PatchIO.h"
 
 namespace optiui {
@@ -96,7 +97,7 @@ public:
     void paint(juce::Graphics& g) override {g.fillAll(juce::Colour(0xff222b30));}
 private:
     struct Row {
-        juce::Label name;juce::Slider gainControl;juce::TextButton solo;juce::String group;float gain=1;bool listening=false;Adjust adjust;
+        juce::Label name;juce::Slider gainControl;MonitorButton solo;juce::String group;float gain=1;bool listening=false;Adjust adjust;
     };
     bool soloGroup(const juce::String& group) const {
         return std::any_of(rows.begin(),rows.end(),[&](const auto& row){return row->group==group && row->listening;});

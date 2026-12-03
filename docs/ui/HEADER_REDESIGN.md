@@ -63,3 +63,7 @@ Visual grouping: the header band has its own background and a divider. Each grou
 - Status messages appear in the status bar; errors are orange.
 
 Request 211's freeze cannot be reproduced offline. The heartbeat display makes a stalled device visible instead of showing "audio off".
+
+### Mute and Solo
+
+Output mix, the layer mixer and sequencer track controls use the same Mute and Solo buttons. Idle uses an outlined charcoal surface and light text. Active uses a filled amber surface, dark text and a checkmark. The checkmark conveys state in grayscale. Labels stay in place across successive clicks. Review the two states side by side on actual mixer channels, with an empty layer for the disabled state.

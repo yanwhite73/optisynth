@@ -2528,3 +2528,27 @@ Go-ahead to finish Murmur (3 December):
 ```text
 ok finish
 ```
+
+## 260 — Finding the output mixer and reading Solo states
+
+```text
+Im confused. There is no final output mixer in the patch
+```
+
+```text
+the solo buttons have very poor contrast. Design is a system and should have enough consistency to be understandable.
+```
+
+## 261 — Device dropdown leaves Mala in place
+
+```text
+changing mala to carillon in the device dropdown does nothing
+```
+
+## 262 — Individual Optidrummer hits and modular routing
+
+```text
+can optidrummer route different hits to diofferent modules?
+```
+
+The rack module exports the whole kit on one stereo audio port. Lane audio and per-hit triggers are internal.

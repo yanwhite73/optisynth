@@ -2267,3 +2267,11 @@ Yan asked: "arent you running a linter on your code?" No.
 - **`voice.mix` takes mono.** A stereo per-voice module needs Stereo to mono before the voice mixer. The native suite caught this as a channel mismatch.
 - **Glide time needs a definition.** A single time constant reached only 63 % at the set time. The set time now covers about 95 % (three time constants).
 - **Make variables expand immediately.** `:=` expands at once, so `ENOSC` had to be defined before `MODULAR`.
+
+## 3 December 2026 — Solo contrast and replacing a modulated device (260–262)
+
+Solo used different feedback in each view. Output mix relied on JUCE's default selected colours, Multi used amber, the performance editor used track colours, and the ring sequencer changed the label. One shared control now draws the same enabled, selected, disabled and keyboard-focus states. Native verification captures a soloed feed beside an idle feed.
+
+Both Mala instances in the saved *mixer test* have stereo audio connections compatible with Carillon. Each also has a movement assigned to a parameter specific to Mala. The editor copied that assignment into the new graph, validation rejected it, and the original card returned. Both rack and focus dropdowns now use the same replacement routine. Preserve audio connections, keep compatible modulation and report discarded control routes. Exercise the picker on a modulated patch and render its recalled graph as part of the native suite.
+
+Optidrummer currently renders one stereo mix. Lanes have separate sound controls and mute within the drum machine. Separate lane audio and trigger jacks would require new module outputs.

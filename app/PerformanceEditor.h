@@ -1,4 +1,5 @@
 #pragma once
+#include "Theme.h"
 #include "PlayingKeys.h"
 #include <JuceHeader.h>
 #include "../src/modular/performance.h"
@@ -39,8 +40,8 @@ public:
         button(cancelLaunch_,"Cancel queued",[this]{if(auto e=exchange())for(int t=0;t<4;++t)e->cancel(t);});
         button(launchScene_,"Launch column",[this]{if(auto e=exchange())for(int t=0;t<4;++t)e->launch(t,bank_,!active_);});
         button(octaveDown_,"Oct -",[this]{entryOctave_=std::max(0,entryOctave_-12);repaint();});button(octaveUp_,"Oct +",[this]{entryOctave_=std::min(108,entryOctave_+12);repaint();});
-        for(int t=0;t<4;++t){button(mute_[t],"MUTE",[this,t]{parameter(trackKey(t,"mute"),get(trackKey(t,"mute"))>.5f?0:1);});
-            button(solo_[t],"SOLO",[this,t]{parameter(trackKey(t,"solo"),get(trackKey(t,"solo"))>.5f?0:1);});
+        for(int t=0;t<4;++t){button(mute_[t],"Mute",[this,t]{parameter(trackKey(t,"mute"),get(trackKey(t,"mute"))>.5f?0:1);});
+            button(solo_[t],"Solo",[this,t]{parameter(trackKey(t,"solo"),get(trackKey(t,"solo"))>.5f?0:1);});
             button(reset_[t],"RESET",[this,t]{if(auto e=exchange())e->reset(t);});}
         for(int p=0;p<4;++p)button(pages_[p],juce::String(p*16+1)+"–"+juce::String(p*16+16),[this,p]{page_=p;repaint();});
         configure(tempo_,"TEMPO",20,300,.1,[this](double v){if(changeTempo)changeTempo(v);});
@@ -186,7 +187,8 @@ private:
     int track_=0,bank_=0,page_=0,selected_=0,entryOctave_=48,layerIndex_=0;
     bool active_=false,refreshing_=false,gesturing_=false,drawing_=false,chainView_=false,hasClipboard_=false;
     juce::TextButton play_,restart_,fill_,editTab_,chainTab_,undo_,redo_,copy_,paste_,clone_,variation_,apply_,cancel_,cancelLaunch_,launchScene_,octaveDown_,octaveUp_;
-    std::array<juce::TextButton,4> mute_,solo_,reset_,pages_;
+    std::array<MonitorButton,4> mute_,solo_;
+    std::array<juce::TextButton,4> reset_,pages_;
     Field tempo_,transpose_,trackTranspose_,first_,last_,rotation_,swing_,pitch_,velocity_,gate_,chance_,ratchet_,slide_,cv_,chainFirst_,chainLast_;
     std::array<Field,16> chainBars_;
     std::array<std::array<juce::ComboBox,4>,16> chainPatterns_;
@@ -250,7 +252,7 @@ private:
         on_.setToggleState(s.on,juce::dontSendNotification);tie_.setToggleState(s.tie,juce::dontSendNotification);protect_.setToggleState(s.protect,juce::dontSendNotification);chainRun_.setToggleState(get("chain")>.5f,juce::dontSendNotification);
         set(chainFirst_,data_.chainFirst+1);set(chainLast_,data_.chainLast+1);
         for(int row=0;row<16;++row){set(chainBars_[row],data_.chain[row].bars);for(int t=0;t<4;++t)chainPatterns_[row][t].setSelectedId(data_.chain[row].patterns[t]+1,juce::dontSendNotification);}
-        for(int t=0;t<4;++t){mute_[t].setColour(juce::TextButton::buttonColourId,get(trackKey(t,"mute"))>.5f?juce::Colour(0xffa34f4b):juce::Colour(0xff354b4c));solo_[t].setColour(juce::TextButton::buttonColourId,get(trackKey(t,"solo"))>.5f?trackColour(t):juce::Colour(0xff354b4c));}
+        for(int t=0;t<4;++t){mute_[t].setToggleState(get(trackKey(t,"mute"))>.5f,juce::dontSendNotification);solo_[t].setToggleState(get(trackKey(t,"solo"))>.5f,juce::dontSendNotification);}
         for(auto* field:{&first_,&last_,&rotation_,&swing_,&pitch_,&velocity_,&gate_,&chance_,&ratchet_,&slide_,&cv_})field->setEnabled(!preview_);
         for(auto* box:{&division_,&traversal_,&scale_,&root_,&condition_})box->setEnabled(!preview_);
         on_.setEnabled(!preview_);tie_.setEnabled(!preview_);protect_.setEnabled(!preview_);

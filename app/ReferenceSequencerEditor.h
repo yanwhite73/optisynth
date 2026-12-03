@@ -1,4 +1,5 @@
 #pragma once
+#include "Theme.h"
 #include "PlayingKeys.h"
 #include <JuceHeader.h>
 #include "../src/modular/reference_sequencers.h"
@@ -41,7 +42,7 @@ public:
         combo(condition_,{"Always","Fill","Not fill","1 of 2","2 of 2","1 of 3","2 of 3","3 of 3"},[this](int n){set(probabilityIndex(step_,PrStepCondition),float(n));});
         combo(templates_,{"Uneven cycles","Four on the floor","Interlocking","Slow satellites"},[this](int n){orbitTemplate(n);});templates_.setSelectedId(1,juce::dontSendNotification);
         toggle(repeat_,"REPEAT CHOICES",[this](bool v){set(PrRepeat,v?1:0);});toggle(protect_,"Protect step",[this](bool v){set(probabilityIndex(step_,PrStepLock),v?1:0);});
-        for(int r=0;r<4;++r){button(mute_[r],"MUTE",[this,r]{const int k=orbitIndex(r,OrMute);set(k,values_[k]>.5f?0:1);});button(solo_[r],"SOLO",[this,r]{const int k=orbitIndex(r,OrSolo);set(k,values_[k]>.5f?0:1);});}
+        for(int r=0;r<4;++r){button(mute_[r],"Mute",[this,r]{const int k=orbitIndex(r,OrMute);set(k,values_[k]>.5f?0:1);});button(solo_[r],"Solo",[this,r]{const int k=orbitIndex(r,OrSolo);set(k,values_[k]>.5f?0:1);});}
         const char* layers[]={"Velocity","Gate","Chance","Ratchets"};for(int i=0;i<4;++i)button(layers_[i],layers[i],[this,i]{layer_=i;refresh();});
         tempo_.label.setText("TEMPO",juce::dontSendNotification);tempo_.value.setRange(20,300,.1);tempo_.value.setValue(120);tempo_.value.onValueChange=[this]{if(!refreshing_&&changeTempo)changeTempo(tempo_.value.getValue());};addAndMakeVisible(tempo_);
         for(auto& f:fields_){addAndMakeVisible(f);f.value.onDragStart=[this]{begin();};f.value.onDragEnd=[this]{finish();};f.value.onValueChange=[this,&f]{if(!refreshing_&&f.parameter>=0)set(f.parameter,float(f.value.getValue()));};}
@@ -107,7 +108,7 @@ private:
     juce::String message_;
     Field tempo_;std::array<Field,25> fields_;
     juce::TextButton play_,reset_,fill_,undo_,redo_,paint_,erase_,select_,clear_,capture_,snapshot_,restore_,generate_,apply_,discard_,reseed_;
-    std::array<juce::TextButton,2> pages_;std::array<juce::TextButton,4> layers_,mute_,solo_;
+    std::array<juce::TextButton,2> pages_;std::array<juce::TextButton,4> layers_;std::array<MonitorButton,4> mute_,solo_;
     juce::ComboBox brush_,clock_,direction_,scale_,root_,condition_,templates_;juce::ToggleButton repeat_,protect_;
     static juce::Colour bg(){return juce::Colour(0xff131e28);}static juce::Colour ink(){return juce::Colour(0xffe9edf0);}static juce::Colour dim(){return juce::Colour(0xff94a5b4);}
     juce::Colour accent()const{return orbit_?juce::Colour(0xff71d4cb):juce::Colour(0xffe8bd72);}
@@ -135,7 +136,7 @@ private:
         }
         f.value.setRange(p.minimum,p.maximum,p.step);f.value.setNumDecimalPlacesToDisplay(p.step>=1?0:2);f.value.setValue(shown()[size_t(index)],juce::dontSendNotification);f.setEnabled(preview_.empty());}
     void refresh(){refreshing_=true;
-        if(orbit_){for(int r=0;r<4;++r){const int fields[]={OrLength,OrHits,OrRotation,OrDivision};for(int f=0;f<4;++f)bind(fields_[r*4+f],orbitIndex(r,fields[f]));mute_[r].setButtonText(values_[orbitIndex(r,OrMute)]>.5f?"MUTED":"MUTE");solo_[r].setButtonText(values_[orbitIndex(r,OrSolo)]>.5f?"SOLOED":"SOLO");}
+        if(orbit_){for(int r=0;r<4;++r){const int fields[]={OrLength,OrHits,OrRotation,OrDivision};for(int f=0;f<4;++f)bind(fields_[r*4+f],orbitIndex(r,fields[f]));mute_[r].setToggleState(values_[orbitIndex(r,OrMute)]>.5f,juce::dontSendNotification);solo_[r].setToggleState(values_[orbitIndex(r,OrSolo)]>.5f,juce::dontSendNotification);}
             const int fields[]={OrPitch,OrVelocity,OrGate,OrChance,OrRatchet,OrSwing,OrAccentEvery,OrAccentAmount,OrDrift};for(int f=0;f<9;++f)bind(fields_[16+f],orbitIndex(ring_,fields[f]));
         }else{bind(fields_[9],PrSeed);bind(fields_[0],PrOctave,"BASE OCTAVE");bind(fields_[1],PrFirst);bind(fields_[2],PrLength);bind(fields_[3],PrSwing);bind(fields_[4],PrDensity);bind(fields_[5],probabilityIndex(step_,row_),"SELECTED CELL WEIGHT");bind(fields_[6],probabilityIndex(step_,PrStepVelocity));bind(fields_[7],probabilityIndex(step_,PrStepGate));bind(fields_[8],probabilityIndex(step_,PrStepChance));
             clock_.setSelectedId(int(values_[PrDivision])+1,juce::dontSendNotification);direction_.setSelectedId(int(values_[PrTraversal])+1,juce::dontSendNotification);scale_.setSelectedId(int(values_[PrScale])+1,juce::dontSendNotification);root_.setSelectedId(int(values_[PrRoot])+1,juce::dontSendNotification);condition_.setSelectedId(int(values_[probabilityIndex(step_,PrStepCondition)])+1,juce::dontSendNotification);repeat_.setToggleState(values_[PrRepeat]>.5f,juce::dontSendNotification);protect_.setToggleState(values_[probabilityIndex(step_,PrStepLock)]>.5f,juce::dontSendNotification);

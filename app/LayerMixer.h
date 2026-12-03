@@ -1,4 +1,5 @@
 #pragma once
+#include "Theme.h"
 // Request 234: the layer mixer. One strip per layer (A–D): what it plays, a fader,
 // pan, mute, solo, Keys (plays from the keyboard while another layer is selected),
 // a post-fader meter, Edit and Clear. Values live in the Player's atomics.
@@ -30,8 +31,8 @@ public:
             s.pan.setScrollWheelEnabled(false);
             s.pan.setTooltip("Pan (double-click to centre)");
             s.pan.onValueChange = [this, i] { player_.mix(i).pan = float(strips_[size_t(i)].pan.getValue()); if (changed) changed(); };
-            toggle(s.mute, "M", "Mute this layer", [this, i](bool v) { player_.mix(i).mute = v; });
-            toggle(s.solo, "S", "Solo: only soloed layers sound", [this, i](bool v) { player_.mix(i).solo = v; });
+            toggle(s.mute, "Mute", "Mute this layer", [this, i](bool v) { player_.mix(i).mute = v; });
+            toggle(s.solo, "Solo", "Solo: only soloed layers sound", [this, i](bool v) { player_.mix(i).solo = v; });
             toggle(s.keys, "Keys", "Play this layer from the keyboard as well as the layer you are editing", [this, i](bool v) { player_.mix(i).keys = v; });
             toggle(s.lowCut, "Low cut", "High-pass filter, 12 dB per octave", [this, i](bool on) {
                 player_.mix(i).lowCut = on; refresh();
@@ -142,7 +143,7 @@ public:
     }
 private:
     static constexpr int kLayers = optisynth::Player::layerCount, kStrip = 154;
-    struct Strip { juce::TextButton edit, mute, solo, keys, clear, lowCut, compress; juce::Slider level, pan, cutoff, threshold; };
+    struct Strip { MonitorButton mute, solo; juce::TextButton edit, keys, clear, lowCut, compress; juce::Slider level, pan, cutoff, threshold; };
     optisynth::Player& player_;
     std::array<Strip, kLayers> strips_;
     std::array<float, kLayers> shown_{};

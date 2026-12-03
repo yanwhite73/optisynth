@@ -30,6 +30,33 @@ inline juce::Colour familyColour(int f){
 namespace theme {
 inline const juce::Colour surface(0xff1c2125),raised(0xff252b30),line(0xff3a4247),text(0xffe8e5d8),dim(0xff9aa3a8),accent(0xff86b9c7),primary(0xffe0a458);
 }
+// Mute and Solo share a state vocabulary in every mixer and sequencer.
+class MonitorButton final : public juce::TextButton {
+public:
+    MonitorButton(){setClickingTogglesState(true);setWantsKeyboardFocus(true);}
+    void paintButton(juce::Graphics& g,bool over,bool down) override {
+        const bool on=getToggleState(),enabled=isEnabled();
+        auto fill=on?theme::primary:theme::raised;
+        if(enabled && (down||over))fill=down?fill.darker(.12f):fill.brighter(.10f);
+        const auto ink=enabled?(on?theme::surface:theme::text):theme::dim;
+        const auto box=getLocalBounds().toFloat().reduced(1.5f);
+        g.setColour(enabled?fill:theme::raised);g.fillRoundedRectangle(box,4);
+        g.setColour(hasKeyboardFocus(false)?juce::Colours::white:enabled?theme::dim:theme::line);
+        g.drawRoundedRectangle(box,4,hasKeyboardFocus(false)?2.f:1.f);
+        const juce::Font font(juce::FontOptions(13.f,juce::Font::bold));
+        g.setFont(font);g.setColour(ink);
+        const auto label=getButtonText();
+        const float width=juce::GlyphArrangement::getStringWidth(font,label);
+        const float textX=box.getCentreX()-width*.5f+5.f;
+        if(on){
+            const float start=textX-13.f,y=box.getCentreY();
+            juce::Path tick;tick.startNewSubPath(start,y);tick.lineTo(start+3,y+3);tick.lineTo(start+9,y-4);
+            g.strokePath(tick,juce::PathStrokeType(2));
+        }
+        g.drawText(label,juce::Rectangle<float>(textX,box.getY(),width+1,box.getHeight()),juce::Justification::centredLeft,false);
+    }
+};
+
 // Request 207: the next free slot in the rack and on the synth panel offers to add a module.
 struct AddTile final : juce::Button {
     AddTile():juce::Button("Add module"){setTooltip("Add a module: browse, filter and sort the catalogue");setTitle("Add module");}
