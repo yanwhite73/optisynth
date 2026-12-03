@@ -1,0 +1,32 @@
+{
+  "generated": {
+    "data.cc": "tools/generate_murmur_data.py",
+    "data.hh": "tools/generate_murmur_data.py"
+  },
+  "licence": "BSD-2-Clause",
+  "repository": "https://github.com/4ms/enosc",
+  "revision": "1f3875544658bbfad0c77f046103d267eabd01f4",
+  "unchanged": {
+    "LICENSE": "b1bd4db5c5202fd0e1c853e0e3499ca7cbfb21f1daa29c6994d2be8d115f9d85",
+    "lib/easiglib/bitfield.hh": "94bb9c0007e8b78efde66eb0b00168502833116a7d6f25eedbdaafb6028f5701",
+    "lib/easiglib/buffer.hh": "f6de4aeb1f0351739937643dbdc359e888355ed2b93f8919884ca54ec2f2150f",
+    "lib/easiglib/dsp.cc": "83acd531be00971044f166c1301a814bfa45e728ee41b31ef5b03b4ed33b34b6",
+    "lib/easiglib/dsp.hh": "85aeedcecd4d94cfea954ca01054c42da8146d1448e2166e566185fd16354582",
+    "lib/easiglib/filter.hh": "dab09df90f5ede42206bbb0fbf7d57776bff9ed1aa0fbc107ad3a1f21a9c8ea8",
+    "lib/easiglib/math.cc": "b960228b42413dbfaaee33246b195e433540a4fda389e07486578cfaf0b2aeb4",
+    "lib/easiglib/math.hh": "63eeba2d5260396589a74d6942dca586fb75c103206204c99d047e6111686216",
+    "lib/easiglib/numtypes.cc": "aedf9c4907e0b2aa603c7b865e6403c2eff97f4990c082bf3aed890ae38fc5e1",
+    "lib/easiglib/numtypes.hh": "233820054b694a4248281a389696e461d6e2429afb66f81a48276ec36e646d72",
+    "lib/easiglib/persistent_storage.hh": "bf4fa09ba18e15761376f4a665786c3657782fe83ed33168e38b3c6649cbec32",
+    "lib/easiglib/signal.hh": "1f18004afde5411fe926c8148373a9b66619f29e5f14d4080cd561f43b191dbe",
+    "lib/easiglib/units.hh": "b66da320c9c84a393d0cb357335a11767db5c5ef3ec19b201fd345e13d2a9d64",
+    "lib/easiglib/util.hh": "0b77555094d0c3028901d2331f644fbf45f618fda3997cd9096c1d104eb26307",
+    "src/distortion.hh": "71c89887cad8f9b9d13255b7f7584863e69fd68a02fa51fc3735a13950460fb2",
+    "src/dynamic_data.cc": "9be0dac13d0237fa8072d1ec84aca5651421e1d8bb2c5e82a05c8c95b549b2d0",
+    "src/dynamic_data.hh": "aa62e1d705c3b94499acbf1ad946529cd577f559b8b4351c07e52bab9f93ddb0",
+    "src/oscillator.hh": "8cca1cc3220c2418b5371400652a90ab019436ba817ebc55f39527dd5c8266ad",
+    "src/parameters.hh": "10915db09e98610e132601bbf49ae6799cddb9961535b88b709ca84dbf1568ad",
+    "src/polyptic_oscillator.hh": "7ca072aa0c2f25b0231da8f805140321114537a1488746bfa250a7519ab5b3aa",
+    "src/quantizer.hh": "99316478262d9e8deb30b54cbcc1a311f9e3af33431099d4a4920a38d8acd16a"
+  }
+}
