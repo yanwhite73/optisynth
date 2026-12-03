@@ -2401,3 +2401,13 @@ ok contiue
 ```
 
 Continue Carillon with the bounded comparison tool. A full run writes at most about 4 MB.
+
+## 246 — Multi tempo and sequence downbeat
+
+```text
+sequences in multi dont seem to be synchronised.
+Are they tempo matched to the first part added?
+do sequences start on the 1?
+```
+
+Reproduced on two Probability layers. The tempo matches, but late loading and Restart can leave different downbeats. [Measured result](../architecture/LAYERS.md#sequence-downbeats-in-0076)

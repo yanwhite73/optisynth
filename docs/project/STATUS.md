@@ -1295,3 +1295,7 @@ plus `.sha256`, 157 source files verified by fresh-directory restore. The new ap
 is open on Sample into resonator with audio initially off; existing user instance
 preserved. All 83 parent Optispectral source hashes and 23 vendored Mutable files
 remain unchanged. Receipt: `../verification/sample_build_receipt.json`.
+
+### Open Multi timing issue (request 246, 0.0.76)
+
+Two matching Probability layers started half a sixteenth apart and kept that offset across Restart. Align the global Restart with each sequencer's local origin, and distinguish joining at the current song position from launching step one on the next bar. Check both live loading and Stop/Play against a straight drum anchor. [Observed behaviour and reproduction](../architecture/LAYERS.md#sequence-downbeats-in-0076)

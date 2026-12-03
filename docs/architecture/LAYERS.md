@@ -42,3 +42,11 @@ Yan: "we need layers ABCD where drums can play alongside other elements / or an 
 The native suite's `layers-check.txt` covers selecting, tempo, the shortcuts, the mixer, set save and open, and Clear. A mixer capture is in `build/reviews/0.0.68/layer-mixer.png`.
 
 **Not yet.** Per-layer effects sends, MIDI channel routing, and layers saved as part of an ordinary preset.
+
+### Sequence downbeats in 0.0.76
+
+All layers receive the same sample-by-sample transport position and BPM. The first patch in an otherwise empty rack supplies the initial BPM. Further patches keep the header BPM while another layer is populated. Opening a saved multi restores its own tempo. Stop/Play pauses and resumes the shared beat counter. Restart seeks it to zero and preserves the play/stop state.
+
+Layer loads are immediate. Optidrummer schedules against the shared beat position. Probability and Orbit set a local origin when they first render, and Performance resets its tracks to the current beat on first render and on transport start. A layer added during playback can therefore begin its own first step between beats. The Performance pattern-launch quantisation setting governs launches within that sequencer.
+
+In an offline test using the release objects, two identical sixteenth-note Probability patches ran at 120 BPM. Layer B joined at 1.375 quarter notes from the start. A showed step 6 and B showed step 1. On the next shared sixteenth A showed step 7 and B still showed step 1. Restart returned the transport to zero, but B retained its local origin and reached step 12 an eighth of a quarter note later while A remained on step 1. The shared Restart tooltip promises a common beat one, so retaining this offset is a defect. A fresh load of both layers with the transport stopped at zero avoids the offset. [Measured playheads](../../build/reviews/multi-sync-246/transport.txt)
