@@ -2256,3 +2256,14 @@ Yan asked: "arent you running a linter on your code?" No.
 4. Use bash arrays or `${=VAR}` for flag lists in zsh.
 
 **Not installed.** No clang-tidy, cppcheck or clang-format on this machine. Installing LLVM's clang-tidy is a separate decision for Yan (about 2 GB through Homebrew).
+
+
+## 3 December 2026 — Murmur: integration findings (requests 253–254)
+
+- **Zeroed memory is part of the firmware's contract.** easiglib's `Float()` leaves its value unset; on the hardware the engine lives in zeroed globals. On the stack, an optimised build read garbage and indexed a table at infinity. A sanitizer build zeroed it by chance and hid the bug. Murmur constructs each engine in `calloc` memory, as `firmware_host.h` does for the Mutable modules.
+- **Global names stay in one file.** easiglib declares `Float`, `Buffer`, `Math`, `Random` and `Data` in the global namespace, which would collide with JUCE under `using namespace juce`. Only `murmur_engine.cpp` includes it; `murmur_engine.h` exposes plain types.
+- **Shared tables are built once.** `DynamicData`'s constructor rewrites shared tables. It runs once, under `std::call_once`, before any engine exists.
+- **First inclusion inside an anonymous namespace.** The tests include headers inside `namespace {}`. Including `murmur.h` there first created an `optisynth` namespace inside the anonymous one. It is now included at the top of `test_modular.cpp`. (The visible failure was a swallowed brace; see the linter entry.)
+- **`voice.mix` takes mono.** A stereo per-voice module needs Stereo to mono before the voice mixer. The native suite caught this as a channel mismatch.
+- **Glide time needs a definition.** A single time constant reached only 63 % at the set time. The set time now covers about 95 % (three time constants).
+- **Make variables expand immediately.** `:=` expands at once, so `ENOSC` had to be defined before `MODULAR`.

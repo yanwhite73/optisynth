@@ -141,3 +141,13 @@ The firmware runs 16 oscillators on a 216 MHz microcontroller with table lookups
 - **Lint:** `tools/lint.sh`.
 
 **Measured:** about 1.45 % of one core per voice, because the engine runs all 16 oscillators whatever the count.
+
+## Delivered in 0.0.80 (3 December)
+
+The executable is `26e301f8d823…`. Factory patches 64 and 65 are trimmed to 0.030 rms. Bass patch 64 sums Murmur's stereo output to mono for `voice.mix`, which takes mono and pan-spreads its voices.
+
+**Sanitizer finding, left as upstream.** UBSan reports two float-to-unsigned conversions in easiglib's `Fixed(Float)`: a phase or modulation value beyond 0..1, as when Cross FM's law reaches 36 with one oscillator. The firmware relies on the result. On its ARM processor (and on Apple Silicon, `fcvtzu`), the conversion saturates to 32 bits and keeps the low bits for 16-bit types, so a phase wraps. Rewriting it would change the sound at extreme settings, so the vendored code is unchanged. No memory errors were reported.
+
+**Open:**
+- **Not covered:** listening by Yan; the hardware's analogue output stage and its smoothing of pots and CV; learning new scales from the panel (the 30 factory scales are built in).
+- **Speed:** CPU per voice is about 1.45 %, because the engine always runs 16 oscillators.

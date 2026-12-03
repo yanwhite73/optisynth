@@ -36,17 +36,17 @@ inline Panel definition(){
     // Optisynth's voice section.
     v.push_back({"keys","Keys","",0,1,1,false,1,{"Drone","Notes"}});
     v.push_back({"ratio","FM ratio","",0,6,0,false,1,{"Knob","3:2","2:1","3:1","4:1","5:1","6:1"}});
-    v.push_back({"glide","Glide","ms",0,1000,0});
+    v.push_back({"glide","Glide","ms",0,1000,0,false,1});
     v.push_back({"legato","Legato","",0,1,0,false,1,{"Off","On"}});
-    v.push_back({"attack","Attack","ms",.5f,2000,2,true});
-    v.push_back({"decay","Decay","ms",5,8000,900,true});
+    v.push_back({"attack","Attack","ms",.5f,2000,2,true,.1});
+    v.push_back({"decay","Decay","ms",5,8000,900,true,1});
     v.push_back({"sustain","Sustain","",0,1,.15f});
-    v.push_back({"release","Release","ms",5,8000,250,true});
-    v.push_back({"knock_decay","Knock decay","ms",2,2000,120,true});
+    v.push_back({"release","Release","ms",5,8000,250,true,1});
+    v.push_back({"knock_decay","Knock decay","ms",2,2000,120,true,1});
     v.push_back({"knock_fm","Knock > Cross FM","",0,1,.35f});
     v.push_back({"knock_twist","Knock > Twist","",0,1,.15f});
     v.push_back({"knock_warp","Knock > Warp","",0,1,.2f});
-    v.push_back({"knock_pitch","Knock > Pitch","st",0,24,0});
+    v.push_back({"knock_pitch","Knock > Pitch","st",0,24,0,false,.5});
     v.push_back({"velocity","Velocity > Knock","",0,1,.5f});
     v.push_back({"sub","Sub","",0,1,0});
     v.push_back({"lfo1_rate","LFO 1 rate","",0,8,4,false,1,{"4 bars","2 bars","1 bar","1/2","1/4","1/8","1/16","1/8 T","1/16 T"}});

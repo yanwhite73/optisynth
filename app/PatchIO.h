@@ -533,16 +533,17 @@ inline RackDocument murmurStarter(int which){
                 {"knock_decay",90},{"knock_fm",.5f},{"knock_twist",.2f},{"knock_warp",.3f},{"velocity",.5f},
                 {"attack",2},{"decay",700},{"sustain",.2f},{"release",180},{"glide",40},{"legato",1},{"sub",.35f},
                 {"lfo1_rate",3},{"lfo1_fm",.25f},{"lfo1_warp",.2f},{"lfo2_rate",1},{"lfo2_twist",.15f},{"level",.8f}}},
-            {"voices","voice.mix",{{"voices",1},{"level",1}}},
+            {"mono","utility.downmix",{}},   // voice.mix takes mono; Murmur's output is a stereo pair
+            {"voices","voice.mix",{{"voices",1},{"level",1.9f}}},   // 0.0154 rms at level 1: trimmed to ~0.03
             {"echo","fx.delay",{{"time_l_ms",362.9f},{"time_r_ms",483.9f},{"feedback",.3f},{"mix",.18f},{"highpass_hz",200},{"lowpass_hz",3000}}}};
-        d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bass","out"},{"voices","in"}},{{"voices","out"},{"echo","in"}}};
+        d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bass","out"},{"mono","in"}},{{"mono","out"},{"voices","in"}},{{"voices","out"},{"echo","in"}}};
         d.graph.outputs={{"echo","out"}};
         d.panel={"graphite",{{"FM",{{"bass","cross_fm","Cross FM"},{"bass","ratio","FM ratio"},{"bass","twist","Feedback"},{"bass","warp","Fold"}}},
             {"KNOCK",{{"bass","knock_fm","Knock > FM"},{"bass","knock_warp","Knock > Fold"},{"bass","knock_decay","Knock decay"}}},
             {"VOICE",{{"bass","glide","Glide"},{"bass","decay","Decay"},{"bass","sub","Sub"},{"echo","mix","Echo"}}}}};
         return d;
     }
-    d.gain=.8f;d.tempo=70;
+    d.gain=.145f;d.tempo=70;   // 0.1656 rms at 0.8: trimmed to ~0.03
     d.graph.nodes={{"cluster","osc.murmur",{{"keys",0},{"oscillators",10},{"root",.42f},{"spread",.38f},{"scale",3},{"fm_mode",1},{"cross_fm",.15f},
             {"warp_mode",1},{"warp",.25f},{"twist",.05f},{"detune",.3f},{"balance",.45f},
             {"lfo1_rate",0},{"lfo1_fm",.3f},{"lfo1_warp",.3f},{"lfo2_rate",1},{"lfo2_spread",.2f},{"lfo2_twist",.1f},{"level",.6f}}},
