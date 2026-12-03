@@ -88,7 +88,7 @@ The firmware runs 16 oscillators on a 216 MHz microcontroller with table lookups
 4. **Demonstrations:** factory patches with a hypnotic sequenced bass in Yan's style (a sequencer into Murmur's voice, then a resonator body and drive), plus a pure Murmur chord or drone patch. All are rendered for listening.
 5. **Panel:** native captures at the usual sizes.
 
-## Questions for Yan
+## Yan's decisions (3 December)
 
-- **Voices:** a mono bass voice with glide, or polyphonic too?
-- **Where the extras live:** inside Murmur as a voice section, so one module plays a bass (recommended), or as separate envelope and LFO modules patched around a plain Murmur?
+- **Voices: polyphonic as well.** Murmur is a per-voice module, like Weft, so the rack's voice system plays chords. A mono, legato, glide mode serves basses like his.
+- **Extras: inside Murmur.** The voice section lives in the module, so one module plays a complete bass from the sequencer. The faithful oscillator core stays untouched underneath.

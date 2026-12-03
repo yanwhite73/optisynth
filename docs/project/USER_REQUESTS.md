@@ -2472,3 +2472,5 @@ Ideally ensemble osc _+ extra fm features
 ```
 
 This refines request 253. The target is an organic FM bass with movement, as heard in minimal, psychedelic and hypnotic techno, not a 303 squelch. Next: research the Ensemble Oscillator firmware and manual, and the bass sound in Yan's reference sets. Then design the Ensemble port with FM bass features alongside it.
+
+Decisions on request 254 (asked 3 December): **polyphonic as well**, with a mono, legato, glide mode for the bass; the extra FM features live **inside Murmur**. See [MURMUR.md](../research/modules/MURMUR.md).
