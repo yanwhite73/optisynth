@@ -42,7 +42,7 @@ public:
         for(size_t i=0;i<d.graph.modulations.size();++i){
             const auto& m=d.graph.modulations[i];auto row=std::make_unique<Row>();std::string targetName=m.destination.port;
             for(const auto& n:d.graph.nodes)if(n.id==m.destination.node)for(const auto& p:panel(n.type).parameters)if(p.id==m.destination.port)targetName=p.label;
-            row->label.setText(m.source.node+" / "+m.source.port+"  >  "+m.destination.node+" / "+targetName,dontSendNotification);
+            row->label.setText(m.source.node+" / "+m.source.port+"  >  "+m.destination.node+" / "+targetName+(m.bypassed?" (bypassed)":""),dontSendNotification);
             row->label.setColour(Label::textColourId,paper);row->label.setFont(font(13));row->depth.setScrollWheelEnabled(false);row->depth.setRange(-1,1,.001);row->depth.setValue(m.amount);row->depth.setTextBoxStyle(Slider::TextBoxRight,false,65,24);
             row->depth.onValueChange=[this,index=int(i),p=row.get()]{if(setDepth)setDepth(index,float(p->depth.getValue()));};
             row->remove.onClick=[this,index=int(i)]{if(removeRoute)removeRoute(index);};

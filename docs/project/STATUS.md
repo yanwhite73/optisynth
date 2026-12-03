@@ -1,4 +1,4 @@
-# Optisynth status — 2 December 2026
+# Optisynth status — 3 December 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
@@ -9,6 +9,12 @@ and the current status. It is not cancelled by later requests (request 136).
 **Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
+
+## 0.0.77 — Multi mixer inserts and LFO movements
+
+Each strip in **Multi → Mix** has a switchable low cut and compressor. Bypassed movements retain their depth through graph edits and patch recall. Randomise respects its LFO rate range when changing an existing movement, sharing a source or building a pad. The Multi downbeat issue tracked below remains open.
+
+Installed at the canonical Release location on 3 December, executable SHA-256 `576d2e93dcc1…`. Native app checks, 766 optimized modular checks and 751 ASan/UBSan modular checks passed.
 
 ## 0.0.76 — Carillon: the open SMR resonator
 

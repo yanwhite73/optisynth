@@ -36,7 +36,12 @@ struct Endpoint { std::string node, port; };
 struct Connection { Endpoint source, destination; };
 // destination.port identifies a parameter, not an input socket. Amount is a
 // signed fraction of its normalised range (logarithmic for positive log controls).
-struct Modulation { Endpoint source, destination; float amount = 0; };
+struct Modulation {
+    Endpoint source, destination;
+    float amount = 0;
+    bool bypassed = false;
+    float effectiveAmount() const { return bypassed ? 0.f : amount; }
+};
 struct GraphSpec {
     int version = 1;
     Scope scope = Scope::Voice;

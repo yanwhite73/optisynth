@@ -84,6 +84,13 @@ void grainChecks(){
         for(int i=0;i<blocks;++i)for(int v=0;v<8;++v)voices[size_t(v)]->render(l.data(),rr.data(),quantum,{48+v*3,.8f,true,i==0});
         const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
         std::printf("Grain sampler: 8 voices x density 16 x 120 ms, 10 s audio in %.3f s (%.1f%% of one core)\n",seconds,seconds*10);
+        check(std::all_of(l.begin(),l.end(),[](float v){return std::isfinite(v);}) &&
+              std::all_of(rr.begin(),rr.end(),[](float v){return std::isfinite(v);}),"Dense grain render finishes with finite stereo output");
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+        return; // The throughput budget measures the optimised build.
+#endif
+#endif
         check(seconds<2.5,"Eight dense grain voices use under a quarter of one core");
     }
 }

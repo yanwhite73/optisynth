@@ -153,6 +153,7 @@ inline std::vector<MovementLink> movementLinks(const GraphSpec& graph,const std:
     std::vector<MovementLink> links;
     auto describe=[&](const std::string& source,int route,float amount){
         MovementLink link;link.source=source;link.route=route;link.amount=amount;int ordinal=0;
+        if(route>=0)link.bypassed=graph.modulations[size_t(route)].bypassed;
         for(const auto& n:graph.nodes){
             if(n.type=="mod.lfo")++ordinal;
             if(n.id==source){link.lfo=n.type=="mod.lfo";link.number=ordinal;break;}
@@ -260,6 +261,7 @@ struct Control : juce::Component {
             tip=name+" movement";
             for(const auto& link:links){
                 tip+="\n"+link.name()+(link.route<0?String(" (CV cable)"):" "+String(link.amount>=0?"+":"")+String(link.amount,2));
+                if(link.bypassed)tip+=" (bypassed)";
                 if(link.destinations.size()>1)tip+=" / shared by "+String(int(link.destinations.size()))+" controls";
             }
             tip+="\nClick to edit";

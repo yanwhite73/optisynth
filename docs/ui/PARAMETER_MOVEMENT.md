@@ -90,3 +90,7 @@ An idle affordance costs no oscillator. Prepare a source only for an assigned, r
 The first decision after comparing the mock-ups is placement and target size. Next resolve which destinations warrant a special depth range, which support beat sync, and which historical CV routes can offer genuinely local editing. These are open design and listening questions.
 
 [Artist studies and patch experiments](../research/instruments/RICH_ROACH_PATCH_STRATEGIES.md)
+
+### Movement bypass in 0.0.77
+
+Bypass belongs to an individual source-to-parameter assignment. Playback uses zero contribution while bypassed and remembers the signed depth, including depth changes made in the matrix. Adding or removing other routes, switching layers and saving a patch retain the bypass. A patch without the optional bypass flag loads its routes enabled. On Halo this lets the player mute several movements on FM, add movement to Damping and later restore just one of the FM movements at its previous depth.

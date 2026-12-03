@@ -20,6 +20,8 @@ Bundle implementation, checks and documentation into coherent delivery commits
 to origin; this supersedes the
 inherited no-commit restriction for Optisynth. Preserve independent local backups.
 
+For questions about an observed sound or control, explain the verified mechanism and identify any uncertainty. Treat a request for understanding as an explanation. Change behaviour when Yan asks for that change or reports a confirmed defect (request 251).
+
 ## Development outputs
 
 Put listening files in `build/auditions/`, native screenshots and review receipts in `build/reviews/<release-or-task>/`, and logs in `build/logs/`. Keep research runs together in `build/studies/<topic>/` and temporary scripts in `build/scratch/`. Link auditions by a readable preset name. Existing app staging, archives, and compiled Make targets have fixed locations. Branch versions of the project (Git worktrees) go inside this folder at `branches/<branch-name>` (ignored by Git), never beside the checkout or anywhere else (requests 225–226). Remove it with `git worktree remove` and delete its branch as soon as the branch is merged or abandoned. At handoff, `git worktree list` may show only the main checkout and worktrees of named, unfinished tasks.

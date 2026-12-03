@@ -749,6 +749,12 @@ public:
         mixer->muteButton(1).setToggleState(true,dontSendNotification);mixer->muteButton(1).onClick();
         mixer->levelSlider(0).setValue(.8,sendNotificationSync);
         require(player.mix(1).mute.load()&&std::abs(player.mix(0).level.load()-.8f)<1e-6,"mute and fader reach the player");
+        require(!mixer->lowCutButton(2).isEnabled() && !mixer->thresholdSlider(0).isEnabled(),"empty and bypassed strip controls");
+        mixer->lowCutButton(1).setToggleState(true,dontSendNotification);mixer->lowCutButton(1).onClick();
+        mixer->cutoffSlider(1).setValue(145,sendNotificationSync);
+        mixer->compressorButton(0).setToggleState(true,dontSendNotification);mixer->compressorButton(0).onClick();
+        mixer->thresholdSlider(0).setValue(-24,sendNotificationSync);
+        require(player.mix(1).lowCut && player.mix(1).cutoffHz==145 && player.mix(0).compress && player.mix(0).thresholdDb==-24,"strip edits reach the player");
         {FileOutputStream stream(directory.getChildFile("layer-mixer.png"));stream.setPosition(0);stream.truncate();
          require(PNGImageFormat().writeImageToStream(mixer->createComponentSnapshot(mixer->getLocalBounds()),stream),"mixer capture");}
         if(auto* box=mixerBox.getComponent()){box->setVisible(false);box->dismiss();}
@@ -760,6 +766,15 @@ public:
         require(openSet(file),"open the set");drain();
         require(layers[1].used&&layers[1].document.graph.nodes.front().type=="drum.machine"&&player.mix(1).loaded,"the set restores layer B");
         require(player.mix(1).mute.load()&&std::abs(player.mix(0).level.load()-.8f)<1e-6,"the set restores the mixer");
+        require(player.mix(1).lowCut && player.mix(1).cutoffHz==145 && player.mix(0).compress && player.mix(0).thresholdDb==-24,"set recalls layer inserts");
+        auto legacy=JSON::parse(file);
+        for(auto& entry:*legacy["layers"].getArray()){
+            auto* settings=entry["mix"].getDynamicObject();
+            for(auto key:{"lowCut","cutoffHz","compress","thresholdDb"})settings->removeProperty(key);
+        }
+        const auto oldFile=directory.getChildFile("legacy-mixer.optisynthset");
+        require(oldFile.replaceWithText(JSON::toString(legacy)) && openSet(oldFile),"open older mixer settings");drain();
+        require(!player.mix(0).compress && !player.mix(1).lowCut && player.mix(1).cutoffHz==80 && player.mix(0).thresholdDb==-18,"old multis recall bypassed");
         require(layer==0&&document.info.name==aName,"the set restores the edited layer");
         selectLayer(1);clearLayer(1);
         require(layerEmpty()&&!player.mix(1).loaded&&!layers[1].used,"Clear empties the layer being edited");
@@ -1181,6 +1196,40 @@ public:
             for(int i=0;i<40;++i){auto t=aether;attempt(g,t,Roll::module,"aether",on);resonator|=value(t,"aether",kind)!=value(aether,"aether",kind);
                 require(value(t,"aether",play)==0,"PLAY never rolls");}
             require(resonator,"Model change reaches Aether's resonator");
+        }
+        // A saved knob movement on Dual Looping Delay can already be above the current rate maximum.
+        {
+            RackDocument base;
+            const std::string source="move_delay_b_feedback";
+            base.graph.nodes={{"tone","osc.sine",{}},{"delay","fx.dual_loop",{}},{source,"mod.lfo",{{"rate",1.295589f}}}};
+            base.graph.connections={{{"tone","out"},{"delay","a"}}};
+            base.graph.outputs={{"delay","out"}};
+            base.graph.modulations={{{source,"out"},{"delay","b_feedback"},.2f}};
+            RollSettings s;s.rateMin=.03f;s.rateMax=.5f;s.amount=100;s.controlsMin=s.controlsMax=16;
+            s.modulesMax=RollSettings::kAllModules;s.routesMin=s.routesMax=8;s.soundShare=0;
+            const auto& rate=spec("mod.lfo","rate");
+            PatchVariation g(252);
+            for(int run=0;run<48;++run){
+                for(auto mode:{Roll::module,Roll::patch}){
+                    auto t=base;
+                    g.apply(t,mode,source,s,registry);
+                    const auto hz=value(t,source,rate);
+                    require(hz>=s.rateMin && hz<=s.rateMax,"Vary keeps the delay feedback LFO rate in range");
+                }
+                auto t=base;
+                g.apply(t,Roll::modulation,"",s,registry);
+                require(value(t,source,rate)==1.295589f,"Adding routes preserves the existing feedback speed");
+                for(size_t i=1;i<t.graph.modulations.size();++i){
+                    const auto hz=value(t,t.graph.modulations[i].source.node,rate);
+                    require(hz>=s.rateMin && hz<=s.rateMax,"Reused and fresh sources obey movement limits");
+                }
+            }
+            s.rateMin=s.rateMax=.031f;s.modulesMin=s.modulesMax=1;
+            for(int i=0;i<12;++i){
+                std::string summary;auto pad=g.generatePad(s,registry,summary);
+                for(const auto& n:pad.graph.nodes)if(n.type=="mod.lfo")
+                    require(value(pad,n.id,rate)==s.rateMax,"Generated pad movements respect a fixed LFO rate");
+            }
         }
         // 5. Routes: count, side split, rate and depth ranges, Reroll movements and Reroll routes.
         {
@@ -2049,6 +2098,38 @@ public:
             browser.setSortOrder(6,true);
             require(browser.visibleEntry(0).starter==0,"Oldest-first reverses the chronology");
             browser.setSortOrder(0,true); // Exercise the original catalogue traversal below.
+        }
+        {   // Request 249: three bypassed Halo FM assignments must survive a graph rebuild.
+            require(loadFactory(42),"open Halo for movement bypass regression");drain();
+            const Endpoint fm{"halo","fm_amt"}, colour{"halo","brightness"}, tail{"halo","damping"};
+            auto add=[&](const Endpoint& dest){addMovement(MovementView::rack,dest);drain();closeMovement();};
+            auto links=[&](const Endpoint& dest){return movementLinks(document.graph,"resonator.physical",dest.node,dest.port);};
+            add(colour);
+            for(int i=0;i<3;++i)add(fm);
+            const auto original=links(fm);
+            require(original.size()==3,"three independent FM movements");
+            for(const auto& link:original)bypassMovement(link,true);
+            add(tail);
+            removeMovement(MovementView::rack,colour,links(colour).front());drain();closeMovement();
+            const auto shifted=links(fm);
+            require(shifted.front().route!=original.front().route,"removing a preceding route shifts the indices");
+            setRouteDepth(shifted[1].route,-.31f);
+            auto recalled=readRack(rackJSON(document));
+            Runtime offline(recalled.graph);
+            for(const auto& link:shifted){
+                const auto index=size_t(link.route);
+                require(link.bypassed && recalled.graph.modulations[index].bypassed &&
+                        routeHandles->amounts[index]==0 && offline.routeControls()->amounts[index]==0,
+                        "FM stays bypassed in the editor, rebuilt player and recalled audio graph");
+            }
+            const auto active=links(tail).front();
+            require(!active.bypassed && routeHandles->amounts[size_t(active.route)]!=0,"new damping movement stays active");
+            bypassMovement(shifted[1],false);
+            require(routeHandles->amounts[size_t(shifted[1].route)]==-.31f &&
+                    routeHandles->amounts[size_t(shifted[0].route)]==0 &&
+                    routeHandles->amounts[size_t(shifted[2].route)]==0,"resume exactly one FM route at its edited depth");
+            require(directory.getChildFile("halo-movement-bypass-check.txt").replaceWithText(
+                "PASS: three Halo FM routes kept bypass and depth through add, remove, reindex, depth edit and patch recall.\n"),"Halo bypass receipt");
         }
         {
             require(loadFactory(24),"Prism afterimage loads");drain();
@@ -3583,7 +3664,7 @@ private:
     }
     // Request 120: movement on a parameter (docs/ui/PARAMETER_MOVEMENT.md).
     enum class MovementView{panel,rack,focus};
-    Component::SafePointer<CallOutBox> movementBox;std::set<int> bypassedRoutes;
+    Component::SafePointer<CallOutBox> movementBox;
     std::string modelOf(const std::string& node) const {
         for(const auto& n:document.graph.nodes)if(n.id==node)return n.type;
         return {};
@@ -3626,7 +3707,6 @@ private:
     void rebindMovement(){
         synthPanel.bindMovement(document.graph);for(auto& card:hardware.modules)card->bindMovement(document.graph);
         if(!editor.current.empty())editor.bindMovement(document.graph);
-        for(const int route:bypassedRoutes)showMovementBypass(route,true);
     }
     void tickMovement(){
         synthPanel.tickMovement();
@@ -3662,7 +3742,6 @@ private:
         a.useExisting=[this,view,dest](const std::string& source){addMovement(view,dest,source);};
         a.setDepth=[this](const MovementLink& link,float v){setMovementDepth(link,v);};
         a.bypass=[this](const MovementLink& link,bool on){bypassMovement(link,on);};
-        a.bypassed=[this](const MovementLink& link){return bypassedRoutes.count(link.route)>0;};
         a.remove=[this,view,dest](const MovementLink& link){removeMovement(view,dest,link);};
         a.makeIndependent=[this,view,dest](const MovementLink& link){makeIndependent(view,dest,link);};
         a.setParameter=[this](const std::string& node,const std::string& key,float v){setParameter(node,key,v);rebindMovement();};
@@ -3704,27 +3783,29 @@ private:
     }
     void setMovementDepth(const MovementLink& link,float v){
         if(link.route<0){setParameter(link.source,"depth",v);rebindMovement();return;}   // a cable has no route attenuator
-        cancelLoading();const auto i=size_t(link.route);if(i>=document.graph.modulations.size())return;
-        document.graph.modulations[i].amount=v;
-        if(routeHandles&&!bypassedRoutes.count(link.route))routeHandles->amounts[i]=v;
-        if(flow.isVisible())flow.updateDepth(link.route,v);
+        setRouteDepth(link.route,v);
         if(matrixWindow&&matrixWindow->isVisible())matrixWindow->refresh(document);
+    }
+    void setRouteDepth(int index,float depth){
+        if(index<0 || size_t(index)>=document.graph.modulations.size())return;
+        cancelLoading();
+        auto& route=document.graph.modulations[size_t(index)];
+        route.amount=depth;
+        if(routeHandles)routeHandles->amounts[size_t(index)]=route.effectiveAmount();
+        if(flow.isVisible())flow.updateDepth(index,depth);
+        if(auto* card=hardware.find(route.destination.node))updateVcoActivity(*card);
         if(!presetDirty){presetDirty=true;updatePresetDisplay();}
         rebindMovement();
     }
     void bypassMovement(const MovementLink& link,bool on){
-        if(link.route<0||!routeHandles||size_t(link.route)>=document.graph.modulations.size())return;
-        if(on)bypassedRoutes.insert(link.route);else bypassedRoutes.erase(link.route);
-        routeHandles->amounts[size_t(link.route)]=on?0.f:document.graph.modulations[size_t(link.route)].amount;
-        showMovementBypass(link.route,on);
-    }
-    void showMovementBypass(int index,bool on){
-        const auto dest=document.graph.modulations[size_t(index)].destination;
-        for(auto view:{MovementView::panel,MovementView::rack,MovementView::focus})
-            if(auto* control=movementControl(view,dest)){
-                for(auto& route:control->links)if(route.route==index)route.bypassed=on;
-                control->repaint();
-            }
+        if(link.route<0 || size_t(link.route)>=document.graph.modulations.size())return;
+        cancelLoading();
+        auto& route=document.graph.modulations[size_t(link.route)];
+        route.bypassed=on;
+        if(matrixWindow&&matrixWindow->isVisible())matrixWindow->refresh(document);
+        if(routeHandles)routeHandles->amounts[size_t(link.route)]=route.effectiveAmount();
+        if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+        rebindMovement();
     }
     void removeMovement(MovementView view,const Endpoint& dest,const MovementLink& link){
         auto next=document;auto& g=next.graph;
@@ -3781,7 +3862,7 @@ private:
                 auto next=document;setRackConnection(next.graph,destination,source);return commit(std::move(next),destination.node);};
             matrixWindow->cables->setOutput=[this](const Endpoint& source){auto next=document;next.graph.outputs={source};return commit(std::move(next),source.node);};
             m->addRoute=[this](const Endpoint& source,const Endpoint& destination,float amount){auto next=document;next.graph.modulations.push_back({source,destination,amount});return commit(std::move(next),selected);};
-            m->setDepth=[this](int i,float amount){cancelLoading();if(i>=0&&i<int(document.graph.modulations.size())){document.graph.modulations[size_t(i)].amount=amount;if(routeHandles)routeHandles->amounts[size_t(i)]=amount;if(flow.isVisible())flow.updateDepth(i,amount);if(auto* card=hardware.find(document.graph.modulations[size_t(i)].destination.node))updateVcoActivity(*card);rebindMovement();}};
+            m->setDepth=[this](int i,float amount){setRouteDepth(i,amount);};
             m->removeRoute=[this](int i){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),i]{if(!safe)return;auto next=safe->document;if(i>=0&&i<int(next.graph.modulations.size())){next.graph.modulations.erase(next.graph.modulations.begin()+i);safe->commit(std::move(next),safe->selected);}});};
         }
         matrixWindow->refresh(document);matrixWindow->setVisible(true);matrixWindow->toFront(true);
@@ -3936,6 +4017,7 @@ private:
         if(i==layer){cancelLoading();closeMovement();rollUndo.reset();switchingLayer=true;showEmptyLayer();switchingLayer=false;}
         if(!otherLayersInUse()){multiInfo={};multiKey.clear();updatePresetDisplay();}   // no longer a multi
         auto& m=player.mix(i);m.level=1;m.pan=0;m.mute=false;m.solo=false;m.keys=false;
+        m.lowCut=false;m.cutoffHz=LayerInserts::defaultCutHz;m.compress=false;m.thresholdDb=LayerInserts::defaultThresholdDb;
         updateLayerButtons();
     }
     void updateLayerButtons(){
@@ -3955,6 +4037,7 @@ private:
         mixer->selectedLayer=[this]{return layer;};
         mixer->editLayer=[this](int i){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),i]{if(safe)safe->selectLayer(i);});};
         mixer->clearLayer=[this](int i){clearLayer(i);};
+        mixer->refresh();
         mixerBox=&CallOutBox::launchAsynchronously(std::move(mixer),mixButton.getScreenBounds(),nullptr);
     }
     // A set is every layer's patch, the mixer and the shared tempo.
@@ -3971,6 +4054,8 @@ private:
                 const auto& m=player.mix(i);auto* mix=new DynamicObject;
                 mix->setProperty("level",double(m.level.load()));mix->setProperty("pan",double(m.pan.load()));
                 mix->setProperty("mute",m.mute.load());mix->setProperty("solo",m.solo.load());mix->setProperty("keys",m.keys.load());
+                mix->setProperty("lowCut",m.lowCut.load());mix->setProperty("cutoffHz",double(m.cutoffHz.load()));
+                mix->setProperty("compress",m.compress.load());mix->setProperty("thresholdDb",double(m.thresholdDb.load()));
                 o->setProperty("mix",var(mix));list.add(var(o));
             }
             auto* root=new DynamicObject;
@@ -4004,6 +4089,9 @@ private:
                 auto& m=player.mix(i);const auto& mv=v["mix"];
                 m.level=std::clamp(float(double(mv.getProperty("level",1.0))),0.f,1.5f);m.pan=std::clamp(float(double(mv.getProperty("pan",0.0))),-1.f,1.f);
                 m.mute=bool(mv.getProperty("mute",false));m.solo=bool(mv.getProperty("solo",false));m.keys=bool(mv.getProperty("keys",false));
+                m.lowCut=bool(mv.getProperty("lowCut",false));m.compress=bool(mv.getProperty("compress",false));
+                m.cutoffHz=std::clamp(float(double(mv.getProperty("cutoffHz",LayerInserts::defaultCutHz))),20.f,2000.f);
+                m.thresholdDb=std::clamp(float(double(mv.getProperty("thresholdDb",LayerInserts::defaultThresholdDb))),-48.f,0.f);
                 if(i==chosen)continue;
                 if(!docs[size_t(i)]){player.clearLayer(i);layers[size_t(i)]=StoredLayer{};continue;}
                 auto& d=*docs[size_t(i)];
@@ -4138,7 +4226,7 @@ private:
             runtime->prepareMovementEdit(continuing,document.graph);
         }
         std::map<std::string,std::shared_ptr<Controls>> controls;for(const auto& n:next.graph.nodes)controls[n.id]=runtime->controls(n.id);
-        routeHandles=runtime->routeControls();document=std::move(next);handles=std::move(controls);activeCount=int(runtime->activeModules());bypassedRoutes.clear();
+        routeHandles=runtime->routeControls();document=std::move(next);handles=std::move(controls);activeCount=int(runtime->activeModules());
         player.gain.store(document.gain);gain.setValue(document.gain,dontSendNotification);player.publish(std::move(runtime),movementEdit);
         player.tempo.store(document.tempo);tempo.setValue(document.tempo,dontSendNotification);
         if(!presetLoad.empty()){presetKey=presetLoad;presetDirty=false;}else presetDirty=true;

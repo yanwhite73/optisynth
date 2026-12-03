@@ -1,5 +1,6 @@
 #pragma once
 #include "runtime.h"
+#include "../drum/drum_fx.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -41,6 +42,49 @@ private:
     double limiterGain_=1;
 };
 
+// Audio-thread state for one layer. Both inserts sleep once their bypass ramp finishes.
+class LayerInserts {
+public:
+    static constexpr float defaultCutHz = 80.f, defaultThresholdDb = -18.f;
+    void prepare(bool cut, float hz, bool comp, float threshold) noexcept {
+        cutOn = cut;
+        compOn = comp;
+        if (cut && hz != cutoff) {
+            cutoff = hz;
+            for (auto& channel : filter) channel.set(hz, .70710678f);
+        }
+        if (comp && threshold != thresholdDb) {
+            thresholdDb = threshold;
+            compressor.set({threshold, 3.f, 10.f, 120.f, 0.f, 1.f});
+        }
+    }
+    void process(float& left, float& right) noexcept {
+        if (cutOn || cutMix > 0) {
+            cutMix = ramp(cutMix, cutOn);
+            left += cutMix * (filter[0].tick(left).high - left);
+            right += cutMix * (filter[1].tick(right).high - right);
+            if (cutMix == 0) for (auto& channel : filter) channel.reset();
+        }
+        if (compOn || compMix > 0) {
+            compMix = ramp(compMix, compOn);
+            float wetL = left, wetR = right;
+            compressor.process(&wetL, &wetR, 1);
+            left += compMix * (wetL - left);
+            right += compMix * (wetR - right);
+            if (compMix == 0) { compressor = {}; thresholdDb = 1.f; }
+        }
+    }
+    float reduction() const noexcept { return compMix * compressor.reduction(); }
+private:
+    static float ramp(float amount, bool on) noexcept {
+        return std::clamp(amount + (on ? 1.f : -1.f) / 240.f, 0.f, 1.f);
+    }
+    std::array<drum::Svf,2> filter;
+    drum::Compressor compressor;
+    bool cutOn = false, compOn = false;
+    float cutoff = 0, thresholdDb = 1.f, cutMix = 0, compMix = 0;
+};
+
 // Single UI producer / audio consumer. No deletion in the audio callback.
 // Caller must stop audio before destruction. A 5 ms crossfade retires old plans.
 // Request 234: four layers (A–D), each a complete patch with its own runtime,
@@ -52,6 +96,8 @@ public:
     struct LayerMix {
         std::atomic<float> level{1},pan{0};      // fader 0..1.5, pan −1..1
         std::atomic<bool> mute{false},solo{false};
+        std::atomic<bool> lowCut{false}, compress{false};
+        std::atomic<float> cutoffHz{LayerInserts::defaultCutHz}, thresholdDb{LayerInserts::defaultThresholdDb}, reductionDb{0};
         std::atomic<bool> keys{false};           // receives keys while another layer is selected
         std::atomic<float> peak{0};              // post-fader peak of the last block
         std::atomic<bool> loaded{false};         // UI bookkeeping: a runtime has been published
@@ -164,6 +210,7 @@ private:
         std::atomic<float> patchGain{.25f};
         float smoothedGain=0;
         LayerMix mix;
+        LayerInserts inserts;
         std::array<float,quantum> left{},right{},oldLeft{},oldRight{};
     };
     Slot& slot(int layer){return layers_[size_t(std::clamp(layer,0,layerCount-1))];}
@@ -184,13 +231,13 @@ private:
     }
     void renderLayer(Slot& s,bool isSelected,float selectedGain,bool anySolo,const Note& note,
                      const std::array<ClockFrame,quantum>& time,int count,float* output,float* right) noexcept {
-        if(!s.active&&!s.fading){s.mix.peak.store(0,std::memory_order_relaxed);s.mix.running.store(false,std::memory_order_relaxed);s.fresh=false;return;}
+        if(!s.active&&!s.fading){if(s.mix.running.load(std::memory_order_relaxed)){s.mix.reductionDb.store(0,std::memory_order_relaxed);s.inserts={};}s.mix.peak.store(0,std::memory_order_relaxed);s.mix.running.store(false,std::memory_order_relaxed);s.fresh=false;return;}
         const bool only=selectedOnly.load(std::memory_order_relaxed);
         if(only&&!isSelected&&!s.hadKeys&&s.smoothedGain<1e-5f){
             // Request 241: with Multi off, a layer that is not being edited fades out and then stops
             // rendering, so it costs no DSP. It resumes where the transport is when Multi is on again.
             if(s.fading){s.retired.store(s.fading,std::memory_order_release);s.fading=nullptr;}
-            s.smoothedGain=0;s.mix.peak.store(0,std::memory_order_relaxed);s.mix.running.store(false,std::memory_order_relaxed);return;
+            s.smoothedGain=0;if(s.mix.running.load(std::memory_order_relaxed)){s.mix.reductionDb.store(0,std::memory_order_relaxed);s.inserts={};}s.mix.peak.store(0,std::memory_order_relaxed);s.mix.running.store(false,std::memory_order_relaxed);return;
         }
         s.mix.running.store(true,std::memory_order_relaxed);
         const bool keyed=isSelected||(!only&&s.mix.keys.load(std::memory_order_relaxed));
@@ -221,18 +268,27 @@ private:
         const float target=audible?std::clamp(patch,0.f,1.f)*std::clamp(level,0.f,1.5f):0.f;
         float pan=m.pan.load(std::memory_order_relaxed);pan=std::isfinite(pan)?std::clamp(pan,-1.f,1.f):0.f;
         const float angle=(pan+1.f)*.78539816f,panLeft=std::cos(angle)*1.41421356f,panRight=std::sin(angle)*1.41421356f;
+        s.inserts.prepare(!only && m.lowCut.load(), m.cutoffHz.load(),
+                          !only && m.compress.load(), m.thresholdDb.load());
         float max=0;
         for(int i=0;i<count;++i){
             s.fade=std::min(240,s.fade+1);
             const float mixIn=float(s.fade)/240.f;
             s.smoothedGain+=(target-s.smoothedGain)*.004f;
-            const float x=(s.left[size_t(i)]*mixIn+(s.fading?s.oldLeft[size_t(i)]*(1-mixIn):0.f))*s.smoothedGain*panLeft;
-            const float y=(s.right[size_t(i)]*mixIn+(s.fading?s.oldRight[size_t(i)]*(1-mixIn):0.f))*s.smoothedGain*panRight;
+            float x=s.left[size_t(i)]*mixIn+(s.fading?s.oldLeft[size_t(i)]*(1-mixIn):0.f);
+            float y=s.right[size_t(i)]*mixIn+(s.fading?s.oldRight[size_t(i)]*(1-mixIn):0.f);
+            // Guard the stateful inserts as well as the master against invalid module output.
+            if(!std::isfinite(x))x=0;
+            if(!std::isfinite(y))y=0;
+            s.inserts.process(x,y);
+            x = x*s.smoothedGain*panLeft;
+            y = y*s.smoothedGain*panRight;
             output[i]+=std::isfinite(x)?x:0.f;right[i]+=std::isfinite(y)?y:0.f;
             max=std::max(max,std::max(std::abs(x),std::abs(y)));
         }
         if(s.fading && s.fade>=240){s.retired.store(s.fading,std::memory_order_release);s.fading=nullptr;}
         s.mix.peak.store(max,std::memory_order_relaxed);
+        s.mix.reductionDb.store(s.inserts.reduction(),std::memory_order_relaxed);
     }
     void applyAudition(Note& note,std::array<ClockFrame,quantum>& time,int count,float bpm) noexcept {
         const auto request=auditionRequest_.load(std::memory_order_acquire);

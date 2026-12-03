@@ -1079,7 +1079,7 @@ inline juce::var rackJSON(const RackDocument& document) {
     for(const auto& s:document.spectral)if(s.second)engines->setProperty(juce::Identifier(s.first),juce::String(partials::patchText(s.second->patch)));
     root->setProperty("spectral",juce::var(engines));
     juce::Array<juce::var> modulation;
-    for(const auto& m:document.graph.modulations){auto* row=new juce::DynamicObject;row->setProperty("from",endpointJSON(m.source));row->setProperty("to",endpointJSON(m.destination));row->setProperty("amount",m.amount);modulation.add(row);}
+    for(const auto& m:document.graph.modulations){auto* row=new juce::DynamicObject;row->setProperty("from",endpointJSON(m.source));row->setProperty("to",endpointJSON(m.destination));row->setProperty("amount",m.amount);if(m.bypassed)row->setProperty("bypassed",true);modulation.add(row);}
     root->setProperty("modulations",modulation);
     juce::Array<juce::var> nodes,links,outputs;
     for(const auto& n:document.graph.nodes) {
@@ -1230,7 +1230,11 @@ inline RackDocument readRack(const juce::var& value) {
                 partials::Patch patch;std::string error;if(!partials::parsePatch(text,patch,error))throw std::invalid_argument(error);
                 d.spectral[id]=spectralPreset(std::move(patch));
             }
-            for(const auto& m:*modulation)d.graph.modulations.push_back({readEndpoint(m["from"]),readEndpoint(m["to"]),number(m["amount"])});
+            for(const auto& m:*modulation){
+                const auto bypass=m.getProperty("bypassed",false);
+                if(!bypass.isBool())throw std::invalid_argument("Invalid movement bypass");
+                d.graph.modulations.push_back({readEndpoint(m["from"]),readEndpoint(m["to"]),number(m["amount"]),bool(bypass)});
+            }
             for(const auto& n:d.graph.nodes)if(n.type=="spectral.engine"&&!d.spectral.count(n.id))throw std::invalid_argument("Missing Spectral engine state");
         }
         if(int(value["version"])>=6)readPresetFields(value,d);

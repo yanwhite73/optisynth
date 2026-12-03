@@ -47,7 +47,7 @@ struct RollSettings {
     int routesMin=1, routesMax=3;        // LFOs: routes per routing roll (at least one), and LFOs in a generated patch (0..16)
     int soundShare=60;                   // % of routes on sound modules rather than effects
     bool varyRoutes=false;               // request 214: Vary patch also rerolls the routes made by rolls
-    float rateMin=.03f, rateMax=.5f;     // Hz, for new movements
+    float rateMin=.03f, rateMax=.5f;     // Hz, for rates written or assigned by a roll
     int depthMin=5, depthMax=20;         // % of the target's range
     RollSettings(){families[kSequencers].chance=0;}
 
@@ -462,6 +462,7 @@ public:
         d.panel=padPanel(model);
         for(auto& n:d.graph.nodes){
             if(n.type=="voice.mix"||n.type=="mod.wheel")continue;
+            if(!sourceRateAllowed(n,s))store(n,lfoRateParameter(),logRate(s));
             vary(d,n,depth(s,rollFamily(n.type)),s);
             if(chance(s.modelChance))switchModel(d,n);
         }
@@ -636,7 +637,16 @@ private:
         targets.resize(std::min(targets.size(),size_t(want)));
         int edits=0;
         for(const auto* p:targets){
-            const float old=saved(n,*p),n0=normalise(*p,old);
+            const float old=saved(n,*p);
+            if(n.type=="mod.lfo" && p->id=="rate"){
+                const float centre=std::log(std::clamp(old,s.rateMin,s.rateMax));
+                const float low=std::log(s.rateMin),high=std::log(s.rateMax);
+                const float reach=spread*(high-low);
+                const float hz=std::clamp(std::exp(real(std::max(low,centre-reach),std::min(high,centre+reach))),s.rateMin,s.rateMax);
+                if(hz!=old){store(n,*p,hz);++edits;}
+                continue;
+            }
+            const float n0=normalise(*p,old);
             float hi=std::min(1.f,n0+spread);const float lo=std::max(0.f,n0-spread);
             if(capped(p->id))hi=std::max(lo,std::min(hi,std::max(kCap,n0)));
             float v=old;
@@ -715,7 +725,18 @@ private:
         if(it==registry.end())throw std::invalid_argument("Unknown module "+type);
         return *it;
     }
-    float logRate(const RollSettings& s){return std::exp(real(std::log(s.rateMin),std::log(s.rateMax)));}
+    float logRate(const RollSettings& s){
+        return std::clamp(std::exp(real(std::log(s.rateMin),std::log(s.rateMax))),s.rateMin,s.rateMax);
+    }
+    static const Parameter& lfoRateParameter(){
+        for(const auto& p:panel("mod.lfo").parameters)if(p.id=="rate")return p;
+        throw std::logic_error("Missing LFO rate parameter");
+    }
+    static bool sourceRateAllowed(const NodeSpec& n,const RollSettings& s){
+        if(n.type!="mod.lfo")return true;
+        const float hz=saved(n,lfoRateParameter());
+        return hz>=s.rateMin && hz<=s.rateMax;
+    }
     int shape(){const int r=integer(1,10);return r<=4?0:r<=7?1:r<=9?2:3;}   // mostly sine and triangle, some ramp, a little pulse
 
     // movementsOnly (request 212): sources are roll-made LFOs only, so the routes stay rerollable.
@@ -745,7 +766,7 @@ private:
                 const auto& n=g.nodes[size_t(order[size_t(k)])];
                 const bool sequencer=n.type.rfind("seq.",0)==0;
                 if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
-                if(movementsOnly&&!rollMovement(n.id))continue;
+                if(!sourceRateAllowed(n,s)||(movementsOnly&&!rollMovement(n.id)))continue;
                 if(voice.count(n.id)&&!voice.count(target.destination.node))continue;   // a voice cannot reach past the mixer
                 for(const auto& out:definition(registry,n.type).outputs){
                     if(out.type!=SignalType::Control)continue;
@@ -793,6 +814,7 @@ private:
             const auto& n=g.nodes[size_t(order[size_t(k)])];
             const bool sequencer=n.type.rfind("seq.",0)==0;
             if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
+            if(!sourceRateAllowed(n,s))continue;
             if(voice.count(n.id)&&!voice.count(target.node))continue;   // a voice cannot reach past the mixer
             for(const auto& out:definition(registry,n.type).outputs){
                 if(out.type!=SignalType::Control)continue;

@@ -79,12 +79,39 @@ static void playerLayerChecks() {
         check(!p.mix(1).loaded && cleared[3] < 1e-6, "Clearing a layer fades it out and frees it");
         p.collect();
     }
+    {   // Fixed-frequency measurements of the two quick inserts at engine rate.
+        auto response=[](float hz,bool cut,bool comp) {
+            LayerInserts fx; fx.prepare(cut,200,comp,-18);
+            double dry=0,wet=0; bool stereo=true;
+            for(int i=0;i<48000;++i){
+                const float sample=.8f*std::sin(float(i)*hz*drum::kTwoPi/48000.f);
+                float l=sample,r=sample*.25f;fx.process(l,r);
+                if(i<24000)continue;
+                dry+=double(sample)*sample;wet+=double(l)*l;
+                stereo=stereo && std::abs(r-.25f*l)<1e-5f;
+            }
+            return std::array<double,3>{10*std::log10(wet/dry),fx.reduction(),stereo?1.:0.};
+        };
+        const auto low=response(50,true,false),high=response(2000,true,false);
+        const auto comp=response(1000,false,true),dry=response(1000,false,false);
+        check(low[0]<-23 && high[0]>-.1 && high[0]<.1,"Layer low cut removes bass and passes highs");
+        check(comp[0]<-6 && comp[1]>6 && comp[2]==1,"Layer compressor reduces loud peaks and preserves stereo balance");
+        check(dry[0]==0 && dry[1]==0,"Bypassed inserts pass the input unchanged");
+        Player p;p.gain=1;p.playing=true;p.note(60,true);
+        p.publish(0,std::make_unique<Runtime>(rackPreset(0)));
+        p.publish(1,std::make_unique<Runtime>(drums()));
+        p.mix(0).compress=true;p.mix(0).thresholdDb=-48;run(p,.6);
+        check(p.mix(0).reductionDb>0 && p.mix(1).reductionDb==0,"Compression runs only on the chosen strip");
+        p.selectedOnly=true;run(p,.1);
+        check(p.mix(0).reductionDb==0,"Disabling Multi bypasses layer inserts");
+    }
     {   // Four loaded layers render without allocation.
         Player p; p.playing = true;
         for (int l = 0; l < Player::layerCount; ++l)
             p.publish(l, std::make_unique<Runtime>(l % 2 ? drums() : rackPreset(0)));
         std::vector<float> l(480), r(480);
         p.render(l.data(), r.data(), 480); p.collect();
+        for(int i=0;i<Player::layerCount;++i){p.mix(i).lowCut=true;p.mix(i).compress=true;}
         allocations = 0; watchAllocations = true;
         for (int i = 0; i < 100; ++i) p.render(l.data(), r.data(), 480);
         watchAllocations = false;

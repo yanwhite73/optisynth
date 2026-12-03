@@ -219,7 +219,7 @@ Runtime::Runtime(const GraphSpec& spec,const SampleBank& samples,const SpectralB
         }
     }
     if(mixer_>=0)for(int v=0;v<maximumVoices;++v)if(!mixLeft_[size_t(v)]){mixLeft_[size_t(v)]=zero_.data();mixRight_[size_t(v)]=zero_.data();}
-    for(size_t i=0;i<spec.modulations.size();++i)routes_->amounts[i]=spec.modulations[i].amount;
+    for(size_t i=0;i<spec.modulations.size();++i)routes_->amounts[i]=spec.modulations[i].effectiveAmount();
     for(const auto& m:graph_.plan.modulations)for(int v=0;v<voicesOf(m.destination.node);++v)
         instance(m.destination.node,v).routes.push_back(
             {instance(m.source.node,voiceNode_[size_t(m.source.node)]?v:0).out[size_t(m.source.port)],m.destination.port,m.index});

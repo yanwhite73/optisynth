@@ -28,8 +28,7 @@ struct MovementActions {
     std::function<void()> add;                                       // a private LFO for this parameter
     std::function<void(const std::string&)> useExisting;            // route an LFO already in the patch
     std::function<void(const MovementLink&,float)> setDepth;         // route amount, or a cable source's level
-    std::function<void(const MovementLink&,bool)> bypass;            // live only; the saved amount is kept
-    std::function<bool(const MovementLink&)> bypassed;
+    std::function<void(const MovementLink&,bool)> bypass;            // keeps the assigned depth
     std::function<void(const MovementLink&)> remove;
     std::function<void(const MovementLink&)> makeIndependent;
     std::function<void(const std::string&,const std::string&,float)> setParameter;   // the source's own settings
@@ -139,7 +138,7 @@ private:
                 depth->slider.setTooltip("Percent of the full parameter range each side of its base. Negative reverses direction.");
                 addAndMakeVisible(*depth);
                 addAndMakeVisible(bypass);bypass.setClickingTogglesState(true);
-                bypass.setToggleState(owner.actions.bypassed&&owner.actions.bypassed(link),dontSendNotification);
+                bypass.setToggleState(link.bypassed,dontSendNotification);
                 bypass.setColour(TextButton::buttonOnColourId,orange);bypass.setColour(TextButton::textColourOnId,ink);
                 bypass.setTooltip("Hear the control without this movement; the depth is kept");
                 bypass.onClick=[this]{if(owner.actions.bypass)owner.actions.bypass(link,bypass.getToggleState());owner.updateRange();};

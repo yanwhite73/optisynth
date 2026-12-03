@@ -130,3 +130,9 @@ Vary accepts the first level-safe draw reaching the target. It compares up to th
 ### Playback during Vary and Undo
 
 When a variation changes routing, matching module instances keep their processors and receive the new base controls and score. The sequencer clock, held notes and delay tails continue through the edit. Run the impact audit with `impact=1 reroute=1` to check the accepted values after the audio handover across the patch library.
+
+## LFO Rate min and Rate max (request 252, 0.0.77)
+
+The two Hz controls in Randomise bound the base rate whenever a roll varies an LFO or assigns one to a new knob or CV socket. Amount scales the reach within that interval on a logarithmic scale. Setting both endpoints to the same value fixes the rate. Generated analog pads also bring their template LFOs inside the selected interval.
+
+An existing LFO can feed another target if its base rate lies inside the interval. Otherwise the roll can choose another source or create a fresh LFO. This preserves the speed of a shared movement on its existing destinations. Recall restores the saved rate. Manual edits and the personal default for the wave button remain available independently of Randomise.

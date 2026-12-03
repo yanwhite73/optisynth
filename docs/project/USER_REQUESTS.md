@@ -2420,6 +2420,41 @@ does randomize already include carillon and drummer?
 
 Checked against the installed 0.0.76 source. **Vary patch** can vary Carillon under **Effects** and Optidrummer under **Sources**. A module die targets its own instance. **Generate new patch** and **Insert chain** can choose Carillon as a compatible processor. Neither adds Optidrummer. Its ordinary die changes lane sound parameters. For rhythm, **Drums → Lane controls → Roll role hits** regenerates one supported lane in the edited part. **Carillon / Struck chords** has both modules ready to try. [Roll selection and generation](../../app/PatchVariation.h) · [Drum editor](../../app/OptidrummerEditor.h)
 
+## 248 — Multi mixer quick inserts
+
+```text
+in the currently playing patch there's no mixer module so I dont really have full control of levels
+Perhaps the multi mixer could also have quick effects inserts for low cut and compression
+```
+
+## 249 — Bypassed Halo FM routes re-enable after adding another LFO
+
+```text
+when I bypass fm lfos (3) on halo and then add an lfo somewhere else, it removes the bypass on lfo - thats a bug
+```
+
+## 250 — Does Randomise favour Halo FM?
+
+```text
+halo fm seems to often get 3 lfos - is there a probability bias there?
+```
+
+Halo FM has an internal normalled signal. Movement rolls select eligible controls uniformly within the sound or effects pool and can select a destination repeatedly. On 3 December, 76 Halo instances in the local preset library had 56 with zero LFO routes to FM amount, nine with one and eleven with two. This is a count of saved instances, not independent draws. No randomisation change requested.
+
+## 251 — Explain observed behaviour before treating it as a defect
+
+```text
+"Halo FM has an eligibility bias. Its input has an internal signal, so Randomise can choose FM with no cable plugged in" thanks for the clear explanation without trying to action anything. This is good. If I dont know something, explain it clearly like this so I dont think theres a bug
+```
+
+## 252 — Respect the LFO rate range when rolling existing movements
+
+```text
+also my lfo rate max is now being exceeded, like on dual loping delay feedback
+```
+
+The saved B Feedback movement in *subtle detuning* reads 1.295589 Hz against a current roll maximum of 0.5 Hz. Its saved state does not identify the action that set the rate.
+
 ## 253 — FM, wavefolding and squelch bass: what is open source, and what does it cost?
 
 ```text
