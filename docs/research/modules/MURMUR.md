@@ -111,3 +111,33 @@ The firmware runs 16 oscillators on a 216 MHz microcontroller with table lookups
 2. Build a per-instance core.
 3. Compare its renders with an independent build.
 4. Add the voice section, panel, factory patches and checks.
+
+## Built (3 December)
+
+**Engine:**
+- `third_party/4ms/enosc`: the pinned DSP, unchanged, via `tools/import_enosc.py`. Tables come from the first-party `tools/generate_murmur_data.py`.
+- `src/modular/murmur_engine.{h,cpp}`: the only file that sees easiglib. Each engine is built in zeroed memory, and the shared runtime tables once.
+- Knob laws are copied from `control.hh` in easiglib arithmetic. CV and internal modulation add to the knob position before the law, as on the jacks. The hardware's pot and CV smoothing is not reproduced, so the knock stays sharp.
+
+**Module:** `src/modular/murmur.h`, `osc.murmur`.
+- **Per voice:** it is not global-only, so `voice.mix` sets the polyphony, and one voice with Glide and Legato gives the mono bass.
+- **Sockets:** CV for Pitch (1V/oct, 5 V = 60 semitones), Root, Spread, Balance, Cross FM, Twist, Warp, Scale and Freeze; a stereo output.
+- **Voice section:**
+  - Keys or Drone; an FM ratio step (3:2 to 6:1, added after the Spread law); Glide, where the set time covers about 95 % of the interval; Legato.
+  - Attack, decay, sustain and release.
+  - A knock envelope with amounts to Cross FM, Twist, Warp and Pitch, and Velocity > Knock.
+  - A sub one octave below the root oscillator.
+  - Two tempo-synced LFOs, at 4 bars to 1/16 including triplets, on Cross FM, Warp, Twist and Spread, with a reset on each note.
+
+**Panel and presets:** eight faceplate rows (`app/Panel.h`). Factory patch 64 is *Murmur / Hypnotic FM bass*; 65 is *Murmur / Ensemble drone*.
+
+**Checks:**
+- **`tests/murmur_checks.h`:**
+  - **Laws:** Balance (1/16 to 16), Detune, Cross FM, Spread, the ratio step, Root and Pitch.
+  - **Audio path:** no allocation and a finite output.
+  - **Voice:** the knock makes the attack 2.9× brighter than the tail; release falls silent; glide arrives on time; drone mode sounds.
+  - **Rack:** it sounds through the rack graph.
+- **Native:** `murmurChecks` in the suite.
+- **Lint:** `tools/lint.sh`.
+
+**Measured:** about 1.45 % of one core per voice, because the engine runs all 16 oscillators whatever the count.
