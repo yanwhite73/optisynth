@@ -42,6 +42,7 @@ Colour panelColour(const std::string& id) {
     if(id=="osc.macro")return Colour(0xffdfe0dc);   // Weft: pale satin grey
     if(id=="resonator.modal_synth")return Colour(0xffe3e0d8);   // Aether: off-white
     if(id=="resonator.carillon")return Colour(0xff2c2f33);       // Carillon: dark slate, so the ring lights read
+    if(id=="osc.murmur")return Colour(0xffd8d3e2);               // Murmur: pale lilac (requests 253-254)
     if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
@@ -61,6 +62,7 @@ int panelWidth(const std::string& id) {
     if(id=="seq.performance"||id=="seq.orbit")return 800;
     if(id=="drum.machine")return 540;
     if(id=="resonator.carillon")return 520;
+    if(id=="osc.murmur")return 520;
     if(id=="seq.probability")return 650;
     if(isSequencer(id))return 560;
     if(id=="spectral.engine")return 580;
@@ -600,6 +602,13 @@ inline const Faceplate* faceplate(const std::string& type) {
                          {"Pitch memory",95,{"root","scale","spread","pitch_drift","pitch_take"}}}},
         {"analog.dual_lpg",{{"Gate opening",145,{"a_control","b_control"}},{"Damping",95,{"a_damp","b_damp"}},
                              {"Key strike",70,{"a_keys","b_keys"}}}},
+        // Requests 253-254: Murmur. The hardware's controls first, then Optisynth's voice section.
+        {"osc.murmur",{{"Ensemble",120,{"root","pitch","spread","detune"}},{"Timbre",110,{"balance","cross_fm","twist","warp"}},
+                       {"Modes",70,{"scale_group","scale","fm_mode","twist_mode","warp_mode"}},
+                       {"Oscillators",70,{"oscillators","stereo_mode","freeze_mode","crossfade","freeze"}},
+                       {"Voice",80,{"keys","ratio","glide","legato","sub","level"}},{"Envelope",80,{"attack","decay","sustain","release"}},
+                       {"Knock",75,{"knock_decay","knock_fm","knock_twist","knock_warp","knock_pitch","velocity"}},
+                       {"Movement",70,{"lfo1_rate","lfo1_fm","lfo1_warp","lfo2_rate","lfo2_twist","lfo2_spread","lfo_retrigger"}}}},
         {"fx.twin_loops",{{"Loop clocks",140,{"a_time","b_time"}},{"Range",80,{"a_range","b_range"}},
                           {"Record",95,{"a_feed","a_feedback","b_feedback","b_feed"}},
                           {"Output",100,{"a_mix","b_mix"}},{"Transport A",70,{"a_hold","a_reverse","a_lock"}},

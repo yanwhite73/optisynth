@@ -2522,3 +2522,9 @@ arent you running a linter on your code?
 ```
 
 No linter was in the loop: only compiler warnings, some suppressed for vendored code. `tools/lint.sh` (`make lint`) now runs strict warnings and clang's static analyser on Optisynth's own module code. See ENGINEERING_LOG, 3 December.
+
+Go-ahead to finish Murmur (3 December):
+
+```text
+ok finish
+```

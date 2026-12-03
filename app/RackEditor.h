@@ -430,6 +430,32 @@ public:
         player.note(60,false);player.releaseAll();
         require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
     }
+    // Requests 253-254: Murmur, the open Ensemble Oscillator with its FM voice section.
+    void murmurChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Murmur: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto capture=[&](const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"capture "+name.toStdString());};
+        std::string levels;
+        for(int which:{64,65}){
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            require(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f,"factory patch sounds: "+shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+        }
+        require(loadFactory(64),"open Hypnotic FM bass");drain();
+        focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+        auto* card=hardware.find("bass");require(card&&card->isShowing(),"the Murmur card shows in the rack");
+        for(const char* id:{"root","cross_fm","warp","knock_fm","lfo1_rate","glide"})require(card->control(id)&&card->control(id)->isVisible(),std::string("control on the card: ")+id);
+        rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("murmur-card.png");
+        setSize(1120,800);resized();rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("murmur-card-minimum.png");setSize(1440,940);resized();
+        setView("panel",false);resized();capture("murmur-panel.png");
+        require(directory.getChildFile("murmur-check.txt").replaceWithText(
+            "PASS: Murmur factory patches 64 and 65 sound; the card shows the hardware controls and the voice section (knock, movement, glide); "
+            "normal, minimum and panel captures. Engine laws, notes, knock brightness, glide, drone and graph: tests/murmur_checks.h.\n"+levels),"receipt");
+    }
     // Request 245: Carillon, the open SMR design. Firmware fidelity is tools/compare_smr_firmware.py.
     void carillonChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Carillon: "+why);};
@@ -1675,6 +1701,7 @@ public:
             multiChecks(directory);
             grainSamplerChecks(directory);
             carillonChecks(directory);
+            murmurChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")

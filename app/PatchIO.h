@@ -105,6 +105,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"polyphonic","swell"}},"panel"},
         {49,1795965000,{"Chord arp / Held wire","Ostinato","Press Play seq, then hold a chord. Latch keeps it sounding until the next chord. Save played steps on the arp card captures the phrase as an editable preset.",{"arpeggiator","held-chord","string","capture"}},"modular"},
         {51,1795966800,{"Memory loom / Passing thread","Sequence","An eight-step plucked-string figure. The accents repeat while one pitch decision evolves each lap. Catch pitch to keep a pass, then use Change one below the rhythm strip to loosen its pattern of accents.",{"generative","plucked-string","sequence"}},"modular"},
+        {64,1796302800,{"Murmur / Hypnotic FM bass","Bass","A Memory loom line plays a two-oscillator FM bass from the open Ensemble Oscillator design. Press Play seq. Each note knocks the Cross FM, fold and feedback open and lets them settle; two slow tempo-locked waves keep the tone moving. Try Knock > Cross FM, FM ratio and Glide.",{"fm","bass","hypnotic","sequence","evolving"}},"panel"},
+        {65,1796302800,{"Murmur / Ensemble drone","Drone","Ten sine oscillators on a scale, cross-modulating each other through Chebyshev warping, with no note needed. Slow waves move the FM and the spread, so the cluster shifts between chord and timbre. Turn Spread, Cross FM and Warp.",{"fm","drone","evolving","chords"}},"panel"},
         {62,1796250000,{"Carillon / Struck chords","Percussion","Organic drift's drums strike six tuned bands, as the manual's marimba-and-gong patch: each hit rings a chord. Press Play seq. A slow wave turns the Rotation control and moves the chord around the ring at the Morph speed; Res (Q) runs from wood block to bell.",{"resonator","chords","percussion","evolving"}},"panel"},
         {63,1796250000,{"Carillon / Noise chord","Drone","Nothing patched into Carillon: its internal noise sounds through six resonant bands tuned to a pentatonic scale. Two slow waves rotate and spread the chord. Turn Res (Q) down for filtered noise or up for pure tones.",{"resonator","drone","evolving"}},"panel"},
         {50,1795966200,{"Twin loops / Shuttle glass","Sequence","A four-bar plucked phrase and two independent echo memories. Play seq. Hold B in the second half, reverse the captured phrase, then lower A Feed to hear its short repeats fade.",{"looping-delay","four-bars","plucked"}},"panel"},
@@ -521,6 +523,36 @@ inline RackDocument grainStarter(int which,float) {
     return d;
 }
 // Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
+// Requests 253-254: Murmur, the open Ensemble Oscillator with its FM voice section.
+inline RackDocument murmurStarter(int which){
+    RackDocument d;
+    if(which==64){
+        d.gain=.8f;d.tempo=124;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",8},{"division",4},{"seed",2481},{"density",.72f},{"gate",.45f},{"root",36},{"scale",2},{"spread",7},{"pitch_drift",.4f}}},
+            {"bass","osc.murmur",{{"root",60.f/108.f},{"oscillators",2},{"ratio",2},{"balance",.38f},{"cross_fm",.16f},{"twist",.1f},{"warp",.08f},
+                {"knock_decay",90},{"knock_fm",.5f},{"knock_twist",.2f},{"knock_warp",.3f},{"velocity",.5f},
+                {"attack",2},{"decay",700},{"sustain",.2f},{"release",180},{"glide",40},{"legato",1},{"sub",.35f},
+                {"lfo1_rate",3},{"lfo1_fm",.25f},{"lfo1_warp",.2f},{"lfo2_rate",1},{"lfo2_twist",.15f},{"level",.8f}}},
+            {"voices","voice.mix",{{"voices",1},{"level",1}}},
+            {"echo","fx.delay",{{"time_l_ms",362.9f},{"time_r_ms",483.9f},{"feedback",.3f},{"mix",.18f},{"highpass_hz",200},{"lowpass_hz",3000}}}};
+        d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bass","out"},{"voices","in"}},{{"voices","out"},{"echo","in"}}};
+        d.graph.outputs={{"echo","out"}};
+        d.panel={"graphite",{{"FM",{{"bass","cross_fm","Cross FM"},{"bass","ratio","FM ratio"},{"bass","twist","Feedback"},{"bass","warp","Fold"}}},
+            {"KNOCK",{{"bass","knock_fm","Knock > FM"},{"bass","knock_warp","Knock > Fold"},{"bass","knock_decay","Knock decay"}}},
+            {"VOICE",{{"bass","glide","Glide"},{"bass","decay","Decay"},{"bass","sub","Sub"},{"echo","mix","Echo"}}}}};
+        return d;
+    }
+    d.gain=.8f;d.tempo=70;
+    d.graph.nodes={{"cluster","osc.murmur",{{"keys",0},{"oscillators",10},{"root",.42f},{"spread",.38f},{"scale",3},{"fm_mode",1},{"cross_fm",.15f},
+            {"warp_mode",1},{"warp",.25f},{"twist",.05f},{"detune",.3f},{"balance",.45f},
+            {"lfo1_rate",0},{"lfo1_fm",.3f},{"lfo1_warp",.3f},{"lfo2_rate",1},{"lfo2_spread",.2f},{"lfo2_twist",.1f},{"level",.6f}}},
+        {"space","fx.reverb",{{"mix",.35f},{"time_s",9},{"damping",.4f},{"mod_depth",10},{"predelay_ms",30}}}};
+    d.graph.connections={{{"cluster","out"},{"space","in"}}};
+    d.graph.outputs={{"space","out"}};
+    d.panel={"graphite",{{"CLUSTER",{{"cluster","spread","Spread"},{"cluster","cross_fm","Cross FM"},{"cluster","warp","Warp"},{"cluster","balance","Balance"}}},
+        {"SPACE",{{"space","mix","Reverb"}}}}};
+    return d;
+}
 // Request 245: Carillon, the open SMR design.
 inline RackDocument carillonStarter(int which){
     RackDocument d;
@@ -572,6 +604,7 @@ inline RackDocument optidrummerStarter(int which){
 inline RackDocument starterDocument(int which,float gain) {
     if(which>=55&&which<=61)return optidrummerStarter(which);
     if(which==62||which==63)return carillonStarter(which);
+    if(which==64||which==65)return murmurStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
     if(which==49){
         RackDocument d;d.gain=.84f;d.tempo=98;
