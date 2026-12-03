@@ -2463,3 +2463,12 @@ I like fm modulation but also wave folding, and some of the organic squelch bass
 ```
 
 Research question; logged by the Claude session working on Carillon while another session's edits to this file were uncommitted. Findings: [FM_FOLD_SQUELCH.md](../research/modules/FM_FOLD_SQUELCH.md).
+
+## 254 — An organic FM bass with movement: Ensemble Oscillator plus extra FM
+
+```text
+open303 ok, but the kind of sound Im thinking of appears in minimal psychedelic hypnotic techno and is more of an fm organic bass sound with movement
+Ideally ensemble osc _+ extra fm features
+```
+
+This refines request 253. The target is an organic FM bass with movement, as heard in minimal, psychedelic and hypnotic techno, not a 303 squelch. Next: research the Ensemble Oscillator firmware and manual, and the bass sound in Yan's reference sets. Then design the Ensemble port with FM bass features alongside it.
