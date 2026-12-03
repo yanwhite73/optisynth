@@ -357,6 +357,7 @@ public:
             const int family=rollFamily(n.type);
             const bool shapeSound=mode==Roll::patch && (family==kSources || family==kResonators || family==kFilters || family==kEffects);
             edits+=vary(d,n,depth(s,family),s,displayed,shapeSound);
+            if(n.type=="drum.machine" && varyDrumPart(d,n,s))++sequences;
             if(!custom && chance(s.modelChance))models+=switchModel(d,n);
         }
         // Request 214: with the option on, Vary patch also rerolls the routes made by rolls, or adds routes
@@ -388,25 +389,35 @@ public:
         const bool useSource=integer(1,sourceWeight+resonatorWeight)<=sourceWeight;
         // Request 206: half the source choices are the analog polyphonic pad voice.
         if(useSource&&chance(50))return generatePad(s,registry,summary);
-        const auto voiceType=useSource?pick(std::vector<std::string>{"osc.macro","modal.voice","drum.analog"})
+        const auto voiceType=useSource?pick(std::vector<std::string>{"osc.macro","modal.voice","drum.analog","drum.machine"})
                                       :pick(std::vector<std::string>{"resonator.modal_synth","resonator.physical"});
         RackDocument d;
         d.tempo=float(integer(64,116));d.view="modular";
         NodeSpec voice{"voice",voiceType,{}};
+        const bool drums=voiceType=="drum.machine";
+        if(drums){
+            const int kit=integer(0,int(drum::factoryKitNames().size())-1);
+            auto starter=optidrummerStarter(55+kit);
+            voice=std::move(starter.graph.nodes.front());
+            voice.id="voice";
+            d.tempo=starter.tempo;
+            d.gain=starter.gain;
+        }
         vary(d,voice,depth(s,rollFamily(voiceType)),s);
+        if(drums)varyDrumPart(d,voice,s);
         if(chance(s.modelChance))switchModel(d,voice);
         d.graph.nodes.push_back(voice);
         const auto& outputs=definition(registry,voiceType).outputs;
         d.graph.outputs={{voice.id,outputs.front().id}};
         int free=budget-1;
-        if(free && chance(s.weight(kSequencers))){
+        if(!drums && free && chance(s.weight(kSequencers))){
             const auto type=pick(std::vector<std::string>{"seq.memory","seq.pattern","seq.probability"});
             juce::Random random(integer(1,std::numeric_limits<int>::max()));
             d.graph.nodes.push_back(rollSequence({"sequence",type,{}},true,random));
             d.graph.connections.push_back({{"sequence","notes"},{"voice","notes"}});
             --free;
         }
-        if(free && chance(s.weight(kEnvelopes)) && (chance(40)||(!s.weight(kFilters)&&!s.weight(kEffects)&&!s.weight(kModulation)))){
+        if(!drums && free && chance(s.weight(kEnvelopes)) && (chance(40)||(!s.weight(kFilters)&&!s.weight(kEffects)&&!s.weight(kModulation)))){
             const auto targets=controls(d,voice);
             if(!targets.empty()){
                 NodeSpec env{"envelope",pick(std::vector<std::string>{"analog.env","spectral.adsr","spectral.ahdsfr"}),{}};
@@ -432,8 +443,9 @@ public:
             throw std::invalid_argument("Include another processor family or lower the module minimum");
         compileGraph(d.graph,registry);
         d.info.name=panel(voiceType).name+" variation";
-        d.info.category="Template";d.info.tags={"generated"};
+        d.info.category=drums?"Drums":"Template";d.info.tags={"generated"};
         summary=panel(voiceType).name;
+        if(drums)summary+=" / "+drum::factoryKitNames().at(size_t(saved(voice,*findParameter(voiceType,"kit"))));
         for(const auto& node:d.graph.nodes)if(node.id!=voice.id)summary+=", "+panel(node.type).name;
         d.info.description=summary;
         return d;
@@ -517,13 +529,52 @@ public:
     static bool level(const std::string& k){
         return k=="main_volume"||k=="level"||k=="volume"||k=="output"||k.find("gain")!=std::string::npos;
     }
+    // The public panel reserves controls for twelve lanes. Kits use different subsets.
+    static const std::vector<drum::Role>& drumRoles(int kit){
+        static const auto roles=[]{
+            std::vector<std::vector<drum::Role>> result;
+            for(const auto& name:drum::factoryKitNames()){
+                const auto factory=drum::factoryKit(name,[](const std::string&){return drum::SamplePtr{};});
+                auto& row=result.emplace_back();
+                for(const auto& lane:factory.lanes)row.push_back(lane.role);
+            }
+            return result;
+        }();
+        return roles.at(size_t(kit));
+    }
+    static std::array<bool,drumLanes> drumRollLanes(const GraphSpec& graph,const NodeSpec& n){
+        const auto& ps=panel(n.type).parameters;
+        const int kit=int(std::lround(saved(n,ps[DrumKit])));
+        const auto arrangement=n.drum?n.drum:drumFactoryArrangement(kit);
+        const int loop=int(std::lround(saved(n,ps[DrumPart])))-1;
+        const bool external=saved(n,ps[DrumRun])<=.5f || std::any_of(graph.connections.begin(),graph.connections.end(),
+            [&](const Connection& c){return c.destination.node==n.id && c.destination.port=="notes";});
+        std::array<bool,drumLanes> active{};
+        for(int i=0;i<std::min(drumLanes,int(drumRoles(kit).size()));++i){
+            if(saved(n,ps[drumIndex(i,DrumMute)])>.5f || saved(n,ps[drumIndex(i,DrumLaneLevel)])<=0)continue;
+            auto heard=[&](int part){
+                if(arrangement->parts.empty())return false;
+                const auto& lane=arrangement->parts[size_t(std::clamp(part,0,int(arrangement->parts.size())-1))].lanes[size_t(i)];
+                return lane.hits()>0 || lane.evolve.euclidMax>0;
+            };
+            active[size_t(i)]=external || (loop>=0?heard(loop):std::any_of(arrangement->song.begin(),arrangement->song.end(),
+                [&](const drum::SongEntry& entry){return heard(entry.part);}));
+        }
+        return active;
+    }
     // Continuous controls a roll may move, panel controls first.
     static std::vector<const Parameter*> controls(const RackDocument& d,const NodeSpec& n){
         std::vector<const Parameter*> visible,other;
         if(n.type.rfind("seq.",0)==0||n.bypassed)return visible;   // a bypassed module is not heard
         const auto& specs=panel(n.type).parameters;
         auto spectral=n.type=="spectral.engine"?effectiveSpectral(d,n.id):SpectralPtr{};
+        std::array<bool,drumLanes> lanes{};
+        if(n.type=="drum.machine")lanes=drumRollLanes(d.graph,n);
         for(const auto& p:specs){
+            if(n.type=="drum.machine"){
+                const auto index=&p-specs.data();
+                if(index>=DrumGlobalCount && !lanes[size_t(index-DrumGlobalCount)/DrumLaneControlCount])continue;
+            }
             const auto& k=p.id;
             if(locked(d,n.id,k)||idleAmount(d.graph,n,k))continue;
             if(spectral){
@@ -616,6 +667,52 @@ private:
         int r=integer(1,total);
         for(size_t k=0;k<modules.size();++k){r-=weights[k];if(r<=0)return modules[k];}
         return modules.back();
+    }
+
+    // Vary accents on the sounding part. Weak auxiliary hits can move into a neighbouring rest.
+    // Keep bass strokes, the downbeat, and the positions and contents of programmed special hits.
+    bool varyDrumPart(const RackDocument& d,NodeSpec& n,const RollSettings& s){
+        const float spread=depth(s,kSources);
+        if(spread<=0 || !chance(s.weight(kSequencers)) || locked(d,n.id,"part"))return false;
+        const auto& ps=panel(n.type).parameters;
+        if(saved(n,ps[DrumRun])<=.5f)return false;
+        const int kit=int(std::lround(saved(n,ps[DrumKit])));
+        const auto base=n.drum?n.drum:drumFactoryArrangement(kit);
+        const int loop=int(std::lround(saved(n,ps[DrumPart])))-1;
+        const int part=std::clamp(loop>=0?loop:base->song.front().part,0,int(base->parts.size())-1);
+        const auto active=drumRollLanes(d.graph,n);
+        struct Hit{int lane,step;};
+        std::vector<Hit> hits;
+        for(size_t l=0;l<drumRoles(kit).size() && l<drumLanes;++l){
+            if(!active[l])continue;
+            const auto role=drumRoles(kit)[l];
+            if(role==drum::Role::Kick || role==drum::Role::Doum || role==drum::Role::Bayan)continue;
+            const auto& lane=base->parts[size_t(part)].lanes[size_t(l)];
+            for(int i=1;i<lane.length;++i){
+                const auto& hit=lane.steps[size_t(i)];
+                if(hit.on() && !hit.fill && !hit.of && hit.ratchet==1 && !hit.lockArtic && hit.send==0
+                    && hit.macro==std::array<float,6>{})hits.push_back({int(l),i});
+            }
+        }
+        if(hits.empty())return false;
+        auto next=std::make_shared<drum::Arrangement>(*base);
+        std::shuffle(hits.begin(),hits.end(),rng);
+        const int count=std::min(int(hits.size()),std::max(1,int(std::lround(spread*hits.size()*.4))));
+        for(int i=0;i<count;++i){
+            const auto h=hits[size_t(i)];
+            auto& lane=next->parts[size_t(part)].lanes[size_t(h.lane)];
+            auto& hit=lane.steps[size_t(h.step)];
+            const int neighbour=h.step+(chance(50)?1:-1);
+            if(drumRoles(kit)[size_t(h.lane)]!=drum::Role::Dayan && hit.velocity<.8f && neighbour>0 && neighbour<lane.length &&
+               lane.steps[size_t(neighbour)]==drum::Step{} && chance(int(spread*100))){
+                std::swap(hit,lane.steps[size_t(neighbour)]);
+            }else{
+                const float delta=spread*real(.18f,.5f);
+                hit.velocity=std::clamp(hit.velocity+(hit.velocity>.8f?-delta:hit.velocity<.25f?delta:chance(50)?delta:-delta),.02f,1.f);
+            }
+        }
+        n.drum=std::move(next);
+        return true;
     }
 
     // Each chosen control lands uniformly inside +-spread of its range around the saved value.
@@ -1068,7 +1165,7 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
                     const int family=rollFamily(edited.type);
                     if(family<0)continue;
                     const auto original=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const auto& n){return n.id==edited.id;});
-                    if(original==d.graph.nodes.end() || original->parameters!=edited.parameters || original->performance!=edited.performance)
+                    if(original==d.graph.nodes.end() || original->parameters!=edited.parameters || original->performance!=edited.performance || original->drum!=edited.drum)
                         amount=std::max(amount,s.families[size_t(family)].warp);
                 }
             }

@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.78 — Optidrummer rolls
+
+Generate can draw a clocked drum kit under Sources. Vary and the module die change sounding lane controls and can vary a part when Sequencers is enabled. The [roll guide](../architecture/ROLL_RANGES.md#optidrummer-in-randomise-0078) covers the part selection, rhythm anchors and Undo.
+
 ## 0.0.77 — Multi mixer inserts and LFO movements
 
 Each strip in **Multi → Mix** has a switchable low cut and compressor. Bypassed movements retain their depth through graph edits and patch recall. Randomise respects its LFO rate range when changing an existing movement, sharing a source or building a pad. The Multi downbeat issue tracked below remains open.

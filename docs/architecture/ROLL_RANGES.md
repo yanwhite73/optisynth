@@ -136,3 +136,11 @@ When a variation changes routing, matching module instances keep their processor
 The two Hz controls in Randomise bound the base rate whenever a roll varies an LFO or assigns one to a new knob or CV socket. Amount scales the reach within that interval on a logarithmic scale. Setting both endpoints to the same value fixes the rate. Generated analog pads also bring their template LFOs inside the selected interval.
 
 An existing LFO can feed another target if its base rate lies inside the interval. Otherwise the roll can choose another source or create a fresh LFO. This preserves the speed of a shared movement on its existing destinations. Recall restores the saved rate. Manual edits and the personal default for the wave button remain available independently of Randomise.
+
+## Optidrummer in Randomise (0.0.78)
+
+**Generate new patch** can select Optidrummer under Sources. It draws from the six kits, starts at the kit tempo and previews the internal song. The generator can route its stereo output through the enabled processors and assign movements. The kit supplies its own clocked pattern.
+
+**Vary patch** can select an existing Optidrummer under Sources. The module die selects that particular instance. Sound rolls choose lane macros from populated, unmuted lanes with level. For internal playback the lane must have hits or evolving Euclidean pulses in the selected loop or song. A cable into Notes or disabling internal transport also enables lanes played externally.
+
+The Sequencers switch and Chance govern pattern edits on a selected drum machine. With it enabled, Amount sets the reach of accent changes and the number of eligible hits to vary. Softer hits can also move to an adjacent empty step. The roll edits the looped part or the first part in Song mode. Kick, doum and bayan patterns retain their anchors, and dayan strokes retain their positions. Muted and programmed special hits are preserved. Undo last roll restores both the sound and pattern. In Multi the roll targets the selected layer.

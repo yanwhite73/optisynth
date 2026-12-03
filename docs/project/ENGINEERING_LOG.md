@@ -2214,3 +2214,11 @@ Verified the installed arm64 standalone against its candidate (SHA-256 `12a96f57
 - The dense-grain throughput assertion had also failed on the previous release under sanitizer instrumentation. It still runs at the existing quarter-core budget in the optimized suite. The instrumented suite executes the same ten seconds of eight-voice DSP and checks finite output without asserting release throughput.
 
 The insert audit rendered 202 patches with exact dry bypass. The subsequent rate audit covered 205 factory and library patches at the default range and a fixed 0.031 Hz, including 1,884 successful variations, 3,771 new or changed LFO rates and 1,945 newly assigned routes/cables from LFOs. Both audits read the local library without writing presets. Receipts are in [the 0.0.77 review directory](../../build/reviews/mixer-0.0.77).
+
+## 3 December 2026 — Optidrummer Randomise and sequencer selection (255–256)
+
+The generator's source list contained the analog percussion voice but omitted the complete drum machine. Vary could select lane offsets on unused lanes and could never edit the drum arrangement. The generated-patch preview also recognised only separate sequencer modules. A kit now follows the same internal-clock audition as a sequenced synth. Direct rolls publish the changed arrangement to both the editor and live engine. Structural rolls that preserve a playing processor also publish the new pattern to its existing controls. The native check exercises the module die, audio exchange, save/recall and Undo.
+
+Memory Loom, Pattern / Motion and Probability Grid each occupy one entry in both sequencer draw lists. The previous default audition batch had 10, 14 and 8 respectively amongst its sequenced results. Other sequencer models are available in Add module. Yan asked about the distribution; its weights have been retained.
+
+Delivered 0.0.78 at the canonical path, executable `54ca72d3aad4…`. Native checks, 766 optimized and 751 sanitized modular checks passed. Across 207 factory and local documents, the eight drum patches passed 16 targeted rolls at moderate and maximum amounts. Independent playback passed for 64 default and 64 personal-settings generated racks, including 18 drum racks. Receipts are under `build/reviews/drummer-roll-0.0.78/`.

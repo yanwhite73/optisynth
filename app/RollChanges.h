@@ -49,6 +49,7 @@ public:
         for(const auto& n:after.graph.nodes){
             const auto old=std::find_if(before.graph.nodes.begin(),before.graph.nodes.end(),[&](const NodeSpec& b){return b.id==n.id;});
             juce::StringArray names;
+            if(old!=before.graph.nodes.end() && n.type=="drum.machine" && n.drum!=old->drum)names.add("Drum pattern");
             for(const auto& p:panel(n.type).parameters){
                 auto value=[&](const NodeSpec& x){for(const auto& e:x.parameters)if(e.first==p.id)return e.second;return p.initial;};
                 if(old==before.graph.nodes.end()||value(*old)!=value(n))names.add(p.label);

@@ -68,6 +68,7 @@ inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings&
                     changed.add(n.id+"."+p.id);
             }
             if(n.performance!=old->performance)changed.add(n.id+" score");
+            if(n.drum!=old->drum)changed.add(n.id+" drum pattern");
         }
         return changed.joinIntoString(" ");
     };

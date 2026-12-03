@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "analog.h"
 #include "performance.h"
+#include "../drum/drum_arrangement.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -251,6 +252,8 @@ void Runtime::prepareMovementEdit(const std::map<std::string,std::shared_ptr<Con
         // Reuse the processor and its UI handles, but apply the edits that accompanied the wiring.
         if(old->performance!=next.performance&&live->performance)
             live->performance->publish(next.performance?*next.performance:defaultPerformance());
+        if(old->drum!=next.drum && live->drum && node.module->controls->drum)
+            live->drum->publish(node.module->controls->drum->consume());
         if(old->parameters!=next.parameters){
             live->editRevision.fetch_add(1);
             for(size_t k=0;k<node.parameters.size();++k)

@@ -485,6 +485,40 @@ public:
         snap(*view,"optidrummer-editor.png");
         view->setSize(1180,760);snap(*view,"optidrummer-editor-minimum.png");view->setSize(1280,860);
         snap(*card,"optidrummer-card.png");
+        {
+            RollSettings settings;settings.controlsMin=settings.controlsMax=6;settings.families[kSequencers].chance=100;
+            auto original=rackJSON(document);
+            const auto old=document.graph.nodes.front().drum;
+            const auto result=rollPatch(Roll::module,"drums",settings);
+            require(rollUndo.has_value() && document.graph.nodes.front().drum!=old,"module die rolls the arrangement: "+result.toStdString());
+            const auto& rolled=*document.graph.nodes.front().drum;
+            require(handles.at("drums")->drum->consume()==rolled,"rolled arrangement reached the audio engine");
+            require(rolled.parts.front().lanes[0]==old->parts.front().lanes[0],"organic bass anchor preserved");
+            require(*readRack(rackJSON(document)).graph.nodes.front().drum==rolled,"rolled hits survive recall");
+            undoRoll();
+            require(JSON::toString(rackJSON(document))==JSON::toString(original),"Undo restores the exact pre-roll kit");
+            const auto restored=document.graph.nodes.front().drum;
+            settings.families[kSequencers].included=false;
+            PatchVariation g(255);auto sound=document;
+            g.apply(sound,Roll::module,"drums",settings,registry);
+            require(sound.graph.nodes.front().drum==restored,"sound-only roll preserves hits");
+            settings.families[kSources].included=false;auto excluded=document;
+            bool refused=false;
+            try{g.apply(excluded,Roll::patch,"",settings,registry);}catch(const std::invalid_argument&){refused=true;}
+            require(refused && JSON::toString(rackJSON(excluded))==JSON::toString(original),"Sources off excludes Optidrummer");
+            settings.families[kSources].included=true;settings.families[kResonators].included=false;
+            settings.modulesMin=settings.modulesMax=1;
+            bool found=false;
+            for(int i=0;i<128 && !found;++i){
+                std::string summary;auto generated=g.generate(settings,registry,summary);
+                if(generated.graph.nodes.front().type!="drum.machine")continue;
+                found=true;
+                require(hasClockedPattern(generated) && generated.info.category=="Drums","generated drum kit uses clock preview");
+                auto take=rollListen(generated);
+                require(take.finite && take.rms>.005,"generated drum pattern produces audio");
+            }
+            require(found,"generator can draw Optidrummer");
+        }
         // Step edits reach the patch, undo restores it, and the text survives a save.
         const auto before=*document.graph.nodes.front().drum;
         const bool wasOn=before.parts[0].lanes[0].steps[1].on();
@@ -3279,6 +3313,13 @@ private:
         for(size_t i=0;i<target.graph.nodes.size();++i){
             const auto& desired=target.graph.nodes[i];
             auto& current=document.graph.nodes[i];
+            if(current.drum!=desired.drum){
+                current.drum=desired.drum;
+                const int kit=int(std::lround(nodeParameter(target.graph,current.id,"kit",0)));
+                const auto data=current.drum?current.drum:drumFactoryArrangement(kit);
+                publishDrumPattern(current.id,*data);
+                presetDirty=true;updatePresetDisplay();
+            }
             if(current.performance!=desired.performance){
                 current.performance=desired.performance;
                 const auto& data=current.performance?*current.performance:defaultPerformance();
@@ -3329,8 +3370,7 @@ private:
             if(generating){
                 auto fresh=generateChecked(variation,settings,registry);
                 if(!fresh.doc)return "Could not generate a playable patch: "+String(fresh.lastReason);
-                sequenced=std::any_of(fresh.doc->graph.nodes.begin(),fresh.doc->graph.nodes.end(),
-                    [](const NodeSpec& n){return n.type.rfind("seq.",0)==0;});
+                sequenced=hasClockedPattern(*fresh.doc);
                 if(!running)toggleAudio();
                 if(!running)return "Could not open audio output. Choose an output in Settings > Audio and MIDI devices.";
                 outcome.result=std::string(sequenced?(player.playing.load()?"Sequence playing: ":"Sequence preview / Play seq to loop: "):"Keyboard patch / play keys: ")+fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
@@ -3350,6 +3390,9 @@ private:
                     if(isSequencerModule(target->type))result=id+" / sequence rolled";
                     else{
                         StringArray names;
+                        if(target->type=="drum.machine"){
+                            for(const auto& old:document.graph.nodes)if(old.id==id && old.drum!=target->drum)names.add("Drum pattern");
+                        }
                         for(const auto& p:panel(target->type).parameters)
                             if(nodeParameter(document.graph,id,p.id,p.initial)!=nodeParameter(outcome.doc->graph,id,p.id,p.initial))names.add(p.label);
                         if(!names.isEmpty())result=id+" / "+names.joinIntoString(", ",0,3).toStdString()+
@@ -3937,13 +3980,17 @@ private:
             view->dataChanged=[this,id](const drum::Arrangement& data){cancelLoading();drum::validate(data);auto saved=std::make_shared<const drum::Arrangement>(data);
                 for(auto& n:document.graph.nodes)if(n.id==id)n.drum=saved;
                 if(!presetDirty){presetDirty=true;updatePresetDisplay();}
-                if(auto handle=handles[id])if(handle->drum)handle->drum->publish(data);
-                if(auto* p=hardware.find(id))if(p->drum)p->drum->setData(data);
-                if(editor.instance==id&&editor.drum)editor.drum->setData(data);
+                publishDrumPattern(id,data);
             };
             // A kit brings its own sounds and patterns: rebuild the node off the audio thread.
             view->kitChanged=[this,id](int kit){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),id,kit]{if(safe)safe->changeDrumKit(id,kit);});};
         }
+    }
+    void publishDrumPattern(const std::string& id,const drum::Arrangement& data){
+        const auto handle=handles.find(id);
+        if(handle!=handles.end() && handle->second && handle->second->drum)handle->second->drum->publish(data);
+        if(auto* card=hardware.find(id);card&&card->drum)card->drum->setData(data);
+        if(editor.instance==id&&editor.drum)editor.drum->setData(data);
     }
     bool changeDrumKit(const std::string& id,int kit){
         auto next=document;

@@ -2475,6 +2475,20 @@ This refines request 253. The target is an organic FM bass with movement, as hea
 
 Decisions on request 254 (asked 3 December): **polyphonic as well**, with a mono, legato, glide mode for the bass; the extra FM features live **inside Murmur**. See [MURMUR.md](../research/modules/MURMUR.md).
 
+## 255 — Optidrummer and Randomise
+
+```text
+randomize is not rolling opti drummer
+```
+
+## 256 — Memory Loom frequency in generated patches
+
+```text
+also is memory loom more likely to appear than other sequencers?
+```
+
+Both generator branches draw uniformly from Memory Loom, Pattern / Motion and Probability Grid. Audio qualification can change the distribution of accepted patches.
+
 Go-ahead on request 254 (3 December):
 
 ```text
@@ -2487,4 +2501,10 @@ Build the Murmur tables with a first-party generator instead of running the repo
 
 ```text
 the mixer could be used creatively in a patch, but there must be a master output mixer, ideally with different independent sound sources that would in some situations allow me to isolate different parts of a sound. In the current patch there is a mixer but its before effects and a/b seem to produce the same sound. This is not so simple I realise, as sometimes the elements of a sound are mixed and not easily isolated. But where paths are disctinct the mixer could allow independent level setting
+```
+
+## 258 — Keep the banging sound and reduce the drone
+
+```text
+for instance, in the current sound there is an interesting banging sound that I would like to keep, and a mid frequency drone that I'd like to dial out, how could I do that?
 ```
