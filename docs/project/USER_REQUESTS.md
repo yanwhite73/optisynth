@@ -2474,3 +2474,17 @@ Ideally ensemble osc _+ extra fm features
 This refines request 253. The target is an organic FM bass with movement, as heard in minimal, psychedelic and hypnotic techno, not a 303 squelch. Next: research the Ensemble Oscillator firmware and manual, and the bass sound in Yan's reference sets. Then design the Ensemble port with FM bass features alongside it.
 
 Decisions on request 254 (asked 3 December): **polyphonic as well**, with a mono, legato, glide mode for the bass; the extra FM features live **inside Murmur**. See [MURMUR.md](../research/modules/MURMUR.md).
+
+Go-ahead on request 254 (3 December):
+
+```text
+ok sounds good continue
+```
+
+Build the Murmur tables with a first-party generator instead of running the repository's `data.py`.
+
+## 257 — Master output mixer for distinct paths
+
+```text
+the mixer could be used creatively in a patch, but there must be a master output mixer, ideally with different independent sound sources that would in some situations allow me to isolate different parts of a sound. In the current patch there is a mixer but its before effects and a/b seem to produce the same sound. This is not so simple I realise, as sometimes the elements of a sound are mixed and not easily isolated. But where paths are disctinct the mixer could allow independent level setting
+```
