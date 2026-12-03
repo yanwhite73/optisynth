@@ -2232,3 +2232,27 @@ The *mixer test* file routes VCO 1 to A and VCO 2 to B of the oscillator mixer. 
 Eight 20-second offline comparisons and six individual Carillon band mutes used the saved sequence at 85 BPM. A stereo short-time spectrum (8,192-sample Hann windows, 2,048-sample hops, median power from seconds 4–20) placed the strongest persistent component near 223 Hz. Muting band 4, saved at 0.972, reduced this bin by 35.7 dB on the first comparison and 38.0 dB on the final listening pair. Both files in the pair have identical 6.02 dB attenuation for headroom. The [measurement table](../../build/studies/mixer-test-258/sustained-tone.csv) records the individual band tests. Muting each of the other bands changed this bin by less than 1.5 dB. The remaining sound has a component around 199 Hz. These measurements identify a selective control; only the listener can establish which transient they want to keep. [Original](../../build/auditions/mixer-test-258/Original.wav) · [Band 4 muted](../../build/auditions/mixer-test-258/Band%204%20muted.wav).
 
 Delivered 0.0.79 to the usual Release app, SHA-256 `5cdd92059511f6760962814d7ebbcf28986ca6503f1ec018a30ea0221ad2f192`. The native check operated the mixer, audition selector and parallel output menu. All 772 optimized and 757 sanitized modular checks passed. The library audit rendered 208 patches and checked for finite samples, available listening points and silence at muted outputs. [Mixer screenshot](../../build/reviews/output-mix-0.0.79/output-mixer.png) · [Patch audit](../../build/reviews/output-mix-0.0.79/outputs.csv).
+
+## 3 December 2026 — No linter in the loop (request 254)
+
+Yan asked: "arent you running a linter on your code?" No.
+
+**What the loop relied on.** Compiler errors and the build's ordinary warnings. Warnings were suppressed inside the vendored firmware fragments, and nothing checked edits before a full build.
+
+**What that cost.**
+- **A swallowed comment, twice:** a `//` comment inserted by a script edit swallowed the rest of its line, including a closing brace. In Carillon it broke `showBrowser`; in Murmur it broke the test file. Each time, a full build cycle passed before the error was found.
+- **A false clean result:** the first manual lint passed its warning flags through one unsplit zsh variable. Clang rejected the arguments, compiled nothing, and the filtered output looked clean. The lint now checks that each compile actually ran.
+
+**The correction.** `tools/lint.sh` (`make lint`) runs over Optisynth's own module code; vendored firmware is excluded.
+- **Strict warnings:** `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wdouble-promotion -Wimplicit-fallthrough -Wunused`.
+- **Static analyser:** clang's `--analyze` runs on the same files.
+- **Failure:** it fails on any finding and on any compile that does not run. A planted unused variable is reported.
+- **Coverage:** Carillon's module, Murmur's module and its engine wrapper. The first run found five sign conversions and seven unmarked float-to-double promotions, which are now explicit; no analyser findings.
+
+**Prevention.**
+1. After every scripted edit to C++, run `clang++ -fsyntax-only` on the touched file before building. Never append a comment to an edited line; put comments on their own line.
+2. Add each new module to the lint script.
+3. Run `make lint` with `make test` before every delivery.
+4. Use bash arrays or `${=VAR}` for flag lists in zsh.
+
+**Not installed.** No clang-tidy, cppcheck or clang-format on this machine. Installing LLVM's clang-tidy is a separate decision for Yan (about 2 GB through Homebrew).

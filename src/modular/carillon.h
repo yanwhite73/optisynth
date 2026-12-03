@@ -99,7 +99,7 @@ public:
             const float hostL=connected[Odds]?b.inputs[Odds][i]:connected[In]?b.inputs[In][i]:0.f;
             const float hostR=connected[Evens]?b.inputs[Evens][i]:connected[In]&&stereoIn&&b.inputsRight?b.inputsRight[In][i]:hostL;
             inOdds[pos]=hostL;inEvens[pos]=hostR;
-            for(int c=0;c<6;++c)cvLevel[size_t(c)]=connected[Level1+c]?b.inputs[Level1+c][i]:1.f;
+            for(int c=0;c<6;++c)cvLevel[size_t(c)]=connected[size_t(Level1+c)]?b.inputs[Level1+c][i]:1.f;
             edges(b,i);
             const float a=outOdds[pos],e=outEvens[pos];
             b.outputs[Out][i]=a;if(b.outputsRight)b.outputsRight[Out][i]=e;
@@ -175,7 +175,7 @@ private:
     void edges(const AudioBlock& b,int i){
         const int jacks[4]={RotCW,RotCCW,LockOdds,LockEvens};
         for(int k=0;k<4;++k){
-            const bool high=connected[jacks[k]]&&b.inputs[jacks[k]][i]>.4f;
+            const bool high=connected[size_t(jacks[k])]&&b.inputs[jacks[k]][i]>.4f;
             if(high&&!triggerHigh[k]){
                 if(k==0)core->rotate_up();else if(k==1)core->rotate_down();
                 else if(k==2)core->do_LOCK135=1;else core->do_LOCK246=1;
@@ -185,17 +185,17 @@ private:
     }
     void writeAdcs(const AudioBlock* b,int i){
         auto& c=*core;
-        auto cv=[&](int port)->double{return b&&connected[port]?double(b->inputs[port][i])*5.0:0.0;};   // volts
-        c.potadc_buffer[smr::Core::QPOT_ADC]=adc(value(P.res));
-        for(int k=0;k<6;++k)c.potadc_buffer[smr::Core::SLIDER_ADC_BASE+k]=adc(value(P.level[k]));
+        auto cv=[&](int port)->double{return b&&connected[size_t(port)]?double(b->inputs[port][i])*5.0:0.0;};   // volts
+        c.potadc_buffer[smr::Core::QPOT_ADC]=adc(double(value(P.res)));
+        for(int k=0;k<6;++k)c.potadc_buffer[smr::Core::SLIDER_ADC_BASE+k]=adc(double(value(P.level[k])));
         for(int k=0;k<6;++k)c.adc_buffer[smr::Core::LEVEL_ADC_BASE+k]=adc(double(cvLevel[size_t(k)]));   // 0..5 V; unpatched reads 5 V
         c.adc_buffer[smr::Core::QVAL_ADC]=adc(cv(Res)/5.0);
-        c.adc_buffer[smr::Core::MORPH_ADC]=adc(value(P.morph)+cv(MorphCV)/10.0);
-        c.adc_buffer[smr::Core::SPREAD_ADC]=adc(value(P.spread)+cv(SpreadCV)/10.0);
+        c.adc_buffer[smr::Core::MORPH_ADC]=adc(double(value(P.morph))+cv(MorphCV)/10.0);
+        c.adc_buffer[smr::Core::SPREAD_ADC]=adc(double(value(P.spread))+cv(SpreadCV)/10.0);
         c.adc_buffer[smr::Core::ROTCV_ADC]=adc(cv(RotCV)/5.0);
         c.adc_buffer[smr::Core::SCALE_ADC]=adc(cv(ScaleCV)/5.0);
-        c.adc_buffer[smr::Core::FREQNUDGE1_ADC]=adc(value(P.nudgeOdds));
-        c.adc_buffer[smr::Core::FREQNUDGE6_ADC]=adc(value(P.nudgeEvens));
+        c.adc_buffer[smr::Core::FREQNUDGE1_ADC]=adc(double(value(P.nudgeOdds)));
+        c.adc_buffer[smr::Core::FREQNUDGE6_ADC]=adc(double(value(P.nudgeEvens)));
         c.adc_buffer[smr::Core::FREQCV1_ADC]=adc(cv(FreqOdds)/10.0);
         c.adc_buffer[smr::Core::FREQCV6_ADC]=adc(cv(FreqEvens)/10.0);
         c.sw_env_pre=on(P.prePost);c.sw_mod135_single=on(P.oddsMode);c.sw_mod246_single=on(P.evensMode);
@@ -213,7 +213,7 @@ private:
         for(int k=0;k<6;++k){
             if(changed(P.lock[k]))c.toggle_lock(k);   // a press toggles, as the Lock button does
             if(changed(P.transpose[k]))c.transpose(k,ivalue(P.transpose[k]));
-            if(on(P.qlock[k]))c.q_lock(k,float(adc(value(P.qhold[k]))));   // Q-lock is its own switch here
+            if(on(P.qlock[k]))c.q_lock(k,float(adc(double(value(P.qhold[k])))));   // Q-lock is its own switch here
             else if(c.q_locked[k])c.q_locked[k]=0;
         }
         if(changed(P.forbidden))applyForbidden(uint32_t(ivalue(P.forbidden)));
