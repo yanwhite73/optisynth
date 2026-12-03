@@ -2419,3 +2419,12 @@ does randomize already include carillon and drummer?
 ```
 
 Checked against the installed 0.0.76 source. **Vary patch** can vary Carillon under **Effects** and Optidrummer under **Sources**. A module die targets its own instance. **Generate new patch** and **Insert chain** can choose Carillon as a compatible processor. Neither adds Optidrummer. Its ordinary die changes lane sound parameters. For rhythm, **Drums → Lane controls → Roll role hits** regenerates one supported lane in the edited part. **Carillon / Struck chords** has both modules ready to try. [Roll selection and generation](../../app/PatchVariation.h) · [Drum editor](../../app/OptidrummerEditor.h)
+
+## 253 — FM, wavefolding and squelch bass: what is open source, and what does it cost?
+
+```text
+what can we build in terms of an fm engine?
+I like fm modulation but also wave folding, and some of the organic squelch bass sounds found in techno - what exists thats open source? is it computationally expensive?
+```
+
+Research question; logged by the Claude session working on Carillon while another session's edits to this file were uncommitted. Findings: [FM_FOLD_SQUELCH.md](../research/modules/FM_FOLD_SQUELCH.md).
