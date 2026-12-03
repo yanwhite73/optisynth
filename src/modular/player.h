@@ -143,6 +143,7 @@ public:
     std::atomic<float> gain{.25f};          // patch gain of the selected layer
     std::atomic<int> selected{0};
     std::atomic<bool> selectedOnly{false};  // request 241: Multi off, only the selected layer sounds
+    std::atomic<float> masterOutput{1.f};
     std::atomic<bool> masterDynamicsEnabled{true};
     std::atomic<float> peak{0};
     std::atomic<float> tempo{120};
@@ -188,13 +189,17 @@ public:
             load.store(smoothedLoad_,std::memory_order_relaxed);
             float max=0;
             const bool dynamicsOn=masterDynamicsEnabled.load(std::memory_order_relaxed);
+            const float targetMaster=std::clamp(masterOutput.load(std::memory_order_relaxed),0.f,1.f);
+            const float change=(targetMaster-masterLevel_)/count;
             for(int i=0;i<count;++i) {
+                masterLevel_+=change;
                 float x=output[i],y=right[i];
                 dynamics_.process(x,y,dynamicsOn);
-                output[i]=std::clamp(x,-.95f,.95f);
-                right[i]=std::clamp(y,-.95f,.95f);
+                output[i]=std::clamp(x,-.95f,.95f)*masterLevel_;
+                right[i]=std::clamp(y,-.95f,.95f)*masterLevel_;
                 max=std::max(max,std::max(std::abs(output[i]),std::abs(right[i])));
             }
+            masterLevel_=targetMaster;
             peak.store(max,std::memory_order_relaxed);
             output+=count;right+=count;n-=count;
         }
@@ -356,7 +361,7 @@ private:
     std::atomic<uint64_t> packed_{48<<1};
     uint64_t serial_=0,seen_=0;
     MasterDynamics dynamics_;
-    float smoothedLoad_=0;
+    float smoothedLoad_=0, masterLevel_=1;
 };
 
 // Bounded, causal 32-tap / 256-phase windowed-sinc output conversion. Tables

@@ -2508,3 +2508,9 @@ the mixer could be used creatively in a patch, but there must be a master output
 ```text
 for instance, in the current sound there is an interesting banging sound that I would like to keep, and a mid frequency drone that I'd like to dial out, how could I do that?
 ```
+
+## 259 — Reverb and amp release did not isolate the drone
+
+```text
+hm neither worked
+```

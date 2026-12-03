@@ -2,6 +2,7 @@
 // No renderer is implied by a valid plan: a subsequent runtime owns buffers,
 // per-voice instances, event scheduling and atomic plan exchange.
 #pragma once
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -27,12 +28,19 @@ struct NodeSpec {
     std::shared_ptr<const PerformanceData> performance;
     std::shared_ptr<const drum::Arrangement> drum; // Optidrummer patterns (request 231)
     bool bypassed = false;
+    std::array<float,2> inputTrims{{1,1}}; // Independent of the rack mixer gain knobs.
     NodeSpec() = default;
     NodeSpec(std::string name,std::string model,std::vector<std::pair<std::string,float>> values,
              std::shared_ptr<const PerformanceData> banks={})
         :id(std::move(name)),type(std::move(model)),parameters(std::move(values)),performance(std::move(banks)){}
 };
 struct Endpoint { std::string node, port; };
+struct OutputEndpoint : Endpoint {
+    OutputEndpoint(std::string nodeId,std::string portId,float level=1) : Endpoint{std::move(nodeId),std::move(portId)},trim(level) {}
+    OutputEndpoint(const Endpoint& endpoint) : Endpoint(endpoint) {}
+    float trim=1;
+};
+inline bool isAudioMixer(const std::string& type){return type=="utility.mix" || type=="utility.stereo_mix";}
 struct Connection { Endpoint source, destination; };
 // destination.port identifies a parameter, not an input socket. Amount is a
 // signed fraction of its normalised range (logarithmic for positive log controls).
@@ -47,7 +55,7 @@ struct GraphSpec {
     Scope scope = Scope::Voice;
     std::vector<NodeSpec> nodes;
     std::vector<Connection> connections;
-    std::vector<Endpoint> outputs;
+    std::vector<OutputEndpoint> outputs;
     std::vector<Modulation> modulations;
 };
 

@@ -56,3 +56,13 @@ In an offline test using the release objects, two identical sixteenth-note Proba
 In **Multi → Mix**, each loaded A–D strip has two independent switches. **Low cut** is a stereo 12 dB/octave high-pass filter with a 20–2,000 Hz cutoff, initially 80 Hz. **Compressor** is stereo-linked at 3:1, with a 10 ms attack, 120 ms release and unity makeup. Lower the threshold from its initial −18 dB to compress more. The reduction readout shows how much gain the compressor takes off.
 
 The layer signal passes through low cut, then compression, before patch gain, strip fader, pan and the master stage. Lowering the strip fader preserves the compressor's action. The strip controls the sum from that layer. For independent balances inside a patch, route its sources to the rack Mixer or Stereo mixer. Inserts start bypassed, save in the multi and bypass when Multi is off. Older multis open with dry strips.
+
+### Master output mixer in 0.0.79
+
+**Output mix** beside the keyboard is available in single and Multi modes. **Master output** controls all layers after master dynamics. Its level is an app preference. The peak readout follows the resulting signal.
+
+To bring a second audio path to the master, click its output jack and choose **Add to output mix (start muted)**. Raise its fader in Output mix. **Remove from output mix** removes only that parallel feed. Per-voice sounds reach the output through their voice mixer.
+
+**Patch outputs** trims the actual finished outputs of the selected patch before they are summed. **Rack mixer inputs** names the upstream module and socket feeding each connected A/B channel of an audible rack mixer. These trims multiply the rack's existing gain and modulation. The label shows the rack gain so a muted source can be traced. The same endpoint wired to both inputs is identified. A solo isolates one input of that mixer, or one output in the final sum. Trims save with the patch. Solo is temporary and restores the levels when the mixer closes.
+
+**Listen after** auditions the signal immediately after a selected processing stage. Downstream processing continues running and resuming Finished patch restores its output. The list exposes connected audio outputs running once per rack. Polyphonic signals become available at their voice mixer. A solo upstream of a shared delay or reverb lets its existing tail decay. Listening after a stage compares consecutive signals and does not extract a wet-only stem from a shared effect.

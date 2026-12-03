@@ -1065,7 +1065,7 @@ private:
                 tg.connections.push_back({previous,{n.id,choice->input}});previous={n.id,choice->output};
                 label+=(i?", ":"")+n.id;
             }
-            if(link.output)tg.outputs[size_t(link.index)]=previous;else tg.connections[size_t(link.index)].source=previous;
+            if(link.output){auto& output=tg.outputs[size_t(link.index)];output.node=previous.node;output.port=previous.port;}else tg.connections[size_t(link.index)].source=previous;
             try{compileGraph(tg,registry);}catch(const std::exception&){continue;}
             d=std::move(trial);
             return label;

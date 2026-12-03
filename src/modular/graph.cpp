@@ -44,6 +44,7 @@ GraphPlan compileGraph(const GraphSpec& spec, const Registry& registry) {
         const auto type = types.find(node.type);
         require(type != types.end(), "Unknown module type: " + node.type);
         definitions[i] = type->second;
+        for(float gain:node.inputTrims)require(std::isfinite(gain) && gain>=0 && gain<=2,"Invalid mixer input trim");
         std::set<std::string> parameters;
         for (const auto& p : node.parameters)
             require(!p.first.empty() && std::isfinite(p.second) && parameters.insert(p.first).second,
@@ -82,7 +83,10 @@ GraphPlan compileGraph(const GraphSpec& spec, const Registry& registry) {
         modulations.push_back({from,{target->second,int(param-params.begin())},int(i)});
     }
     std::vector<ResolvedEndpoint> outputs;
-    for (const auto& e : spec.outputs) outputs.push_back(endpoint(e, false));
+    for (const auto& e : spec.outputs) {
+        require(std::isfinite(e.trim) && e.trim>=0 && e.trim<=2,"Invalid output trim");
+        outputs.push_back(endpoint(e,false));
+    }
     // Validate cycles throughout the saved graph, including dormant subgraphs.
     std::vector<int> state(count), order;
     std::function<void(int)> visit = [&](int n) {

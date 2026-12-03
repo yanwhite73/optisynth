@@ -14,6 +14,7 @@
 #include "SignalFlow.h"
 #include "PresetBrowser.h"
 #include "LayerMixer.h"
+#include "OutputMixer.h"
 #include "MultiSaveDialog.h"
 #include <chrono>
 #include <fstream>
@@ -74,6 +75,7 @@ public:
         };
         addAndMakeVisible(cablesButton);
         cablesButton.setClickingTogglesState(true);
+        player.masterOutput.store(float(std::clamp(prefs.number("masterOutput",1),0.,1.)));
         player.masterDynamicsEnabled.store(prefs.number("masterDynamics",1)!=0);
         hardware.showCables=prefs.number("showRackCables",1)!=0;
         cablesButton.setToggleState(hardware.showCables,dontSendNotification);
@@ -222,6 +224,9 @@ public:
         position.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(),13.f,Font::plain)));position.setColour(Label::textColourId,Colour(0xff8fd0c2));
         position.setJustificationType(Justification::centred);position.setTooltip("Position: bar . beat . sixteenth");
         position.setColour(Label::backgroundColourId,Colour(0xff111416));position.setColour(Label::outlineColourId,Colour(0xff3c4449));
+        outputMixButton.setTooltip("Master output and levels for the selected patch’s signal paths");
+        outputMixButton.onClick=[this]{showOutputMixer();};addAndMakeVisible(outputMixButton);
+        gain.setTooltip("Selected patch volume");
         gain.setScrollWheelEnabled(false);gain.setSliderStyle(Slider::LinearHorizontal);gain.setRange(0,1,.001);gain.setValue(document.gain);
         gain.setTextBoxStyle(Slider::TextBoxRight,false,55,24);gain.setColour(Slider::trackColourId,teal);
         gain.onValueChange=[this]{cancelLoading();document.gain=float(gain.getValue());player.gain.store(document.gain);};
@@ -272,7 +277,7 @@ public:
                 g.drawText("CONNECTIONS",right,top+173,300,20,Justification::centredLeft);
             }
         }
-        g.drawText("OUTPUT",24,getHeight()-158,75,26,Justification::centredLeft);
+
         const float peak=player.peak.load(std::memory_order_relaxed);
         g.setColour(Colour(0xff34464c));g.fillRoundedRectangle(340.f,float(getHeight()-150),160,8,4);
         g.setColour(peak>.9f?orange:teal);g.fillRoundedRectangle(340.f,float(getHeight()-150),160*std::min(1.f,peak),8,4);
@@ -338,7 +343,7 @@ public:
         flow.setVisible(tracing);flow.setBounds(24,top,w-48,bottom-top);
         synthPanel.setVisible(!modular&&!tracing);synthPanel.setBounds(24,top,w-48,bottom-top);
         browser.setBounds(24,rowThree,w-48,bottom-rowThree);
-        gain.setBounds(98,getHeight()-158,220,27);keyboardHelp.setBounds(525,getHeight()-163,getWidth()-549,38);
+        outputMixButton.setBounds(24,getHeight()-158,100,26);gain.setBounds(128,getHeight()-158,190,27);keyboardHelp.setBounds(525,getHeight()-163,getWidth()-549,38);
         keyboard.setBounds(24,getHeight()-113,getWidth()-48,89);keyboard.setKeyWidth(float(getWidth()-48)/43.f);
     }
     void mouseMagnify(const MouseEvent&,float scale) override {pinch(scale);}
@@ -757,6 +762,47 @@ public:
     void layerChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Layers: "+why);};
         auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        {
+            require(loadFactory(15),"open an analog two-oscillator patch");drain();
+            const auto chorusOut=type("fx.chorus").outputs.front();
+            applySocketChoice("chorus",chorusOut,true,2,{});drain();
+            require(document.graph.outputs.size()==2 && document.graph.outputs.back().trim==0,"extra output joins silently");
+            applySocketChoice("chorus",chorusOut,true,3,{});drain();
+            require(document.graph.outputs.size()==1 && document.graph.outputs.front().node=="reverb","removing a tap keeps the final return");
+            auto roundtrip=document;
+            for(auto& n:roundtrip.graph.nodes)if(isAudioMixer(n.type))n.inputTrims={.3f,.7f};
+            roundtrip.graph.outputs.front().trim=.65f;
+            auto decoded=readRack(rackJSON(roundtrip));
+            require(decoded.graph.outputs.front().trim==.65f && std::any_of(decoded.graph.nodes.begin(),decoded.graph.nodes.end(),
+                [](const NodeSpec& n){return isAudioMixer(n.type) && n.inputTrims[0]==.3f && n.inputTrims[1]==.7f;}),"output mixer trim recall");
+            outputMixButton.onClick();
+            auto* box=outputMixBox.getComponent();
+            auto* mixer=box?dynamic_cast<optiui::OutputMixer*>(box->getChildComponent(0)):nullptr;
+            require(mixer!=nullptr,"output mixer opens in single-patch mode");
+            std::function<Component*(Component&,const String&)> find=[&](Component& parent,const String& name)->Component*{
+                for(auto* child:parent.getChildren()){
+                    if(child->getComponentID()==name)return child;
+                    if(auto* nested=find(*child,name))return nested;
+                }
+                return nullptr;
+            };
+            auto* feed=dynamic_cast<Slider*>(find(*mixer,"input/osc_mix/0/level"));
+            auto* solo=dynamic_cast<TextButton*>(find(*mixer,"input/osc_mix/1/solo"));
+            auto* tap=dynamic_cast<ComboBox*>(find(*mixer,"listen"));
+            require(feed,"physical source A fader");
+            require(solo,"physical source B solo");
+            require(tap && tap->getNumItems()>2,"connected stages available to listen after");
+            feed->setValue(-6,sendNotificationSync);const float trim=handles.at("osc_mix")->inputTrims[0].load();
+            require(std::abs(trim-.5012f)<.001f,"live source trim in dB");
+            solo->onClick();require(handles.at("osc_mix")->inputTrims[0]==0,"solo isolates the other input");
+            require(nodeParameter(document.graph,"osc_mix","gain_a",0)>.6f,"creative mix gain preserved");
+            tap->setSelectedId(2,sendNotificationSync);require(routeHandles->listenPoint==0,"listen to a running stage");
+            solo->onClick();tap->setSelectedId(1,sendNotificationSync);mixer->stopListening();
+            require(handles.at("osc_mix")->inputTrims[0]==trim && routeHandles->listenPoint==-1,"ending audition restores the balance");
+            FileOutputStream stream(directory.getChildFile("output-mixer.png"));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(mixer->createComponentSnapshot(mixer->getLocalBounds()),stream),"output mixer capture");
+            box->setVisible(false);box->dismiss();
+        }
         setMultiMode(true);   // request 241: layers live in Multi mode
         require(loadFactory(1),"A: modal percussion");drain();
         const auto aName=document.info.name;const double startTempo=tempo.getValue();
@@ -3262,7 +3308,8 @@ private:
     struct StoredLayer { bool used=false; RackDocument document; std::map<std::string,std::shared_ptr<Controls>> handles;
         std::shared_ptr<RouteControls> routes; std::string presetKey,selected; bool presetDirty=false; int activeCount=0; };
     std::array<StoredLayer,Player::layerCount> layers;int layer=0;bool switchingLayer=false;
-    std::array<TextButton,Player::layerCount> layerButtons;TextButton mixButton{"Mix"};
+    std::array<TextButton,Player::layerCount> layerButtons;TextButton mixButton{"Mix"},outputMixButton{"Output mix"};
+    Component::SafePointer<CallOutBox> outputMixBox;
     PresetInfo multiInfo;std::string multiKey;   // request 240: the multi last opened or saved
     bool multiMode=false;TextButton multiButton{"Multi"};Component::SafePointer<DialogWindow> multiDialog;   // request 241
     Component::SafePointer<CallOutBox> mixerBox;std::unique_ptr<FileChooser> setChooser;
@@ -4015,6 +4062,7 @@ private:
     bool layerUsed(int i) const {return i==layer?!document.graph.nodes.empty():layers[size_t(i)].used;}
     bool layerEmpty() const {return document.graph.nodes.empty();}
     void showEmptyLayer(){
+        closeOutputMixer();
         document=RackDocument{};document.tempo=float(tempo.getValue());
         handles.clear();routeHandles=nullptr;activeCount=0;presetKey.clear();presetDirty=false;selected.clear();
         player.gain.store(document.gain);gain.setValue(document.gain,dontSendNotification);
@@ -4032,6 +4080,7 @@ private:
     }
     // Switch the layer being edited. Every layer keeps playing; only the editor changes.
     void selectLayer(int next){
+        closeOutputMixer();
         next=std::clamp(next,0,Player::layerCount-1);
         if(next==layer){updateLayerButtons();return;}
         cancelLoading();closeMovement();
@@ -4077,6 +4126,66 @@ private:
             b.setTooltip(used?"Layer "+letter+": "+layerName(i)+(i==layer?" (editing)":". Click to edit; it keeps playing."):"Layer "+letter+": empty. Select it, then load a preset to play it here.");
         }
         if(mixerBox)if(auto* m=dynamic_cast<optiui::LayerMixer*>(mixerBox->getChildComponent(0)))m->refresh();
+    }
+    void closeOutputMixer(){
+        if(auto* box=outputMixBox.getComponent()){
+            if(auto* panel=dynamic_cast<optiui::OutputMixer*>(box->getChildComponent(0)))panel->stopListening();
+            box->setVisible(false);box->dismiss();outputMixBox=nullptr;
+        }
+    }
+    void showOutputMixer(){
+        if(outputMixBox){closeOutputMixer();return;}
+        auto safe=SafePointer<RackSynth>(this);
+        auto popup=std::make_unique<optiui::OutputMixer>([safe]{return safe?safe->player.peak.load():0.f;});
+        popup->heading("MASTER OUTPUT");
+        popup->channel("All layers (after master dynamics)","master",player.masterOutput.load(),1,false,
+            [safe](float level,bool save){if(safe){safe->player.masterOutput=level;if(save)safe->prefs.set("masterOutput",level);}});
+        const auto binding=routeHandles;
+        const auto& graph=document.graph;
+        if(binding && !binding->listenPoints.empty())popup->listenAfter(binding);
+        if(binding && !graph.outputs.empty())popup->heading("PATCH OUTPUTS  /  "+String::charToString(juce_wchar('A'+layer)));
+        for(size_t i=0;binding && i<graph.outputs.size();++i){
+            const auto& e=graph.outputs[i];
+            popup->channel(e.node+" / "+e.port,"outputs",e.trim,2,graph.outputs.size()>1,
+                [safe,binding,i](float level,bool save){
+                    binding->outputTrims[i]=level;
+                    if(save && safe && safe->routeHandles==binding){
+                        safe->document.graph.outputs[i].trim=level;safe->presetDirty=true;safe->updatePresetDisplay();
+                    }
+                });
+        }
+        const auto audioPath=optiui::outputAudioNodes(graph,registry);
+        for(const auto& n:graph.nodes){
+            if(!isAudioMixer(n.type) || !audioPath.count(n.id))continue;
+            auto it=handles.find(n.id);if(it==handles.end() || !it->second)continue;
+            const auto h=it->second;
+            std::array<const Connection*,2> feeds{};
+            for(const auto& c:graph.connections)if(c.destination.node==n.id)
+                for(int k=0;k<2;++k)if(c.destination.port==(k==0?"a":"b"))feeds[size_t(k)]=&c;
+            if(!feeds[0]&&!feeds[1])continue;
+            popup->heading("RACK MIXER INPUTS  /  "+String(n.id));
+            for(size_t k=0;k<2;++k)if(feeds[k]){
+                const auto& e=feeds[k]->source;
+                String label=String(k==0?"A":"B")+"  ←  "+String(e.node)+" / "+String(e.port);
+                if(k && feeds[0] && feeds[0]->source.node==e.node && feeds[0]->source.port==e.port)label+="  (same feed as A)";
+                const auto key=k==0?"gain_a":"gain_b";
+                const float rackGain=nodeParameter(graph,n.id,key,1.f);
+                label+="  /  rack "+(rackGain<=0?String("muted"):String(Decibels::gainToDecibels(rackGain),1)+" dB");
+                if(std::any_of(graph.modulations.begin(),graph.modulations.end(),[&](const Modulation& m){
+                    return m.destination.node==n.id && m.destination.port==key && m.effectiveAmount()!=0;
+                }))label+=" (modulated)";
+                popup->channel(label,"input/"+String(n.id),n.inputTrims[k],2,feeds[0]&&feeds[1],
+                    [safe,binding,h,id=n.id,k](float level,bool save){
+                        h->inputTrims[k]=level;
+                        if(save && safe && safe->routeHandles==binding){
+                            for(auto& node:safe->document.graph.nodes)if(node.id==id)node.inputTrims[k]=level;
+                            safe->presetDirty=true;safe->updatePresetDisplay();
+                        }
+                    });
+            }
+        }
+        popup->finish();
+        outputMixBox=&CallOutBox::launchAsynchronously(std::move(popup),outputMixButton.getScreenBounds(),nullptr);
     }
     void showMixer(){
         auto mixer=std::make_unique<optiui::LayerMixer>(player);
@@ -4227,6 +4336,16 @@ private:
     }
     void applySocketChoice(const std::string& node,const Port& port,bool isOutput,int result,const std::vector<Endpoint>& endpoints) {
         if(result==0)return;auto next=document;
+        if(isOutput && port.type==SignalType::Audio && (result==2 || result==3)){
+            auto& feeds=next.graph.outputs;
+            auto found=std::find_if(feeds.begin(),feeds.end(),[&](const auto& e){return e.node==node && e.port==port.id;});
+            if(result==2 && found==feeds.end())feeds.emplace_back(node,port.id,0.f);
+            else if(result==3 && found!=feeds.end() && feeds.size()>1)feeds.erase(found);
+            else return;
+            if(commit(std::move(next),node,{},true))
+                message(result==2?"Output added at mute. Set its level in Output mix.":"Output removed from the mix.");
+            return;
+        }
         if(result==1){if(isOutput)next.graph.outputs={{node,port.id}};else setRackConnection(next.graph,{node,port.id},{});}
         else {const int i=result-10;if(i<0||i>=int(endpoints.size()))return;
             if(isOutput)setRackConnection(next.graph,endpoints[size_t(i)],{node,port.id});else setRackConnection(next.graph,{node,port.id},endpoints[size_t(i)]);}
@@ -4236,7 +4355,13 @@ private:
         PopupMenu menu;std::vector<Endpoint> endpoints;
         menu.addSectionHeader(String(node)+" / "+String(port.id)+(isOutput?" output":" input"));
         if(!isOutput)menu.addItem(1,"Disconnect input");
-        else if(port.type==SignalType::Audio)menu.addItem(1,"Use as instrument output");
+        else if(port.type==SignalType::Audio){
+            menu.addItem(1,"Use as instrument output");
+            const auto& feeds=document.graph.outputs;
+            const bool present=std::any_of(feeds.begin(),feeds.end(),[&](const auto& e){return e.node==node && e.port==port.id;});
+            if(!present)menu.addItem(2,"Add to output mix (start muted)",feeds.size()<kMaximumPorts);
+            else if(feeds.size()>1)menu.addItem(3,"Remove from output mix");
+        }
         menu.addSeparator();
         for(const auto& n:document.graph.nodes)if(n.id!=node){const auto& ports=isOutput?type(n.type).inputs:type(n.type).outputs;
             for(const auto& p:ports)if(p.type==port.type&&p.channels==port.channels){endpoints.push_back({n.id,p.id});menu.addItem(int(endpoints.size())+9,String(n.id)+" / "+String(p.id)+"  ("+String(panel(n.type).name)+")");}}
@@ -4254,6 +4379,7 @@ private:
         } catch(const std::exception& e){refresh(selected);message(String("Route unchanged: ")+e.what(),true);return false;}
     }
     void install(RackDocument next,std::unique_ptr<Runtime> runtime,const std::string& target,const std::string& presetLoad={},bool movementEdit=false) {
+        closeOutputMixer();
         // Request 234: one tempo for all layers; a preset brings its tempo only when it plays alone.
         if(otherLayersInUse())next.tempo=float(tempo.getValue());
         rollUndo.reset();

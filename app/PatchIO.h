@@ -1092,6 +1092,10 @@ inline juce::var rackJSON(const RackDocument& document) {
             range->setProperty("countMin",r.countMin);range->setProperty("countMax",r.countMax);
             node->setProperty("diceRange",juce::var(range));
         }
+        if(isAudioMixer(n.type) && n.inputTrims!=std::array<float,2>{1,1}){
+            juce::Array<juce::var> trims;for(float trim:n.inputTrims)trims.add(trim);
+            node->setProperty("inputTrims",trims);
+        }
         if(n.bypassed)node->setProperty("bypassed",true);
         node->setProperty("parameters",juce::var(params));
         if(n.type=="seq.performance")node->setProperty("performance",performanceJSON(n.performance?*n.performance:defaultPerformance()));
@@ -1099,7 +1103,11 @@ inline juce::var rackJSON(const RackDocument& document) {
         nodes.add(node);
     }
     for(const auto& c:document.graph.connections){auto* link=new juce::DynamicObject;link->setProperty("from",endpointJSON(c.source));link->setProperty("to",endpointJSON(c.destination));links.add(link);}
-    for(const auto& e:document.graph.outputs)outputs.add(endpointJSON(e));
+    for(const auto& e:document.graph.outputs){
+        auto endpoint=endpointJSON(e);
+        if(e.trim!=1.f)endpoint.getDynamicObject()->setProperty("trim",e.trim);
+        outputs.add(endpoint);
+    }
     root->setProperty("nodes",nodes);root->setProperty("connections",links);root->setProperty("outputs",outputs);
     auto* info=new juce::DynamicObject;info->setProperty("name",juce::String(document.info.name));info->setProperty("category",juce::String(document.info.category));
     info->setProperty("description",juce::String(document.info.description));
@@ -1194,6 +1202,11 @@ inline RackDocument readRack(const juce::var& value) {
                 if(!range.valid())throw std::invalid_argument("Invalid module dice limits");
                 d.diceRanges.emplace(n.id,range);
             }
+            if(v.hasProperty("inputTrims")){
+                const auto* trims=v["inputTrims"].getArray();
+                if(!isAudioMixer(n.type)||!trims||trims->size()!=2)throw std::invalid_argument("Invalid mixer trims");
+                for(int k=0;k<2;++k)n.inputTrims[size_t(k)]=number(trims->getReference(k));
+            }
             if(v.hasProperty("bypassed")){if(!v["bypassed"].isBool())throw std::invalid_argument("Invalid module bypass");n.bypassed=bool(v["bypassed"]);}
             auto* params=v["parameters"].getDynamicObject();if(!params)throw std::invalid_argument("Missing node parameters");
             for(const auto& p:params->getProperties())n.parameters.push_back({p.name.toString().toStdString(),number(p.value)});
@@ -1206,7 +1219,11 @@ inline RackDocument readRack(const juce::var& value) {
             d.graph.nodes.push_back(std::move(n));
         }
         for(const auto& v:*links)d.graph.connections.push_back({readEndpoint(v["from"]),readEndpoint(v["to"])});
-        for(const auto& v:*outputs)d.graph.outputs.push_back(readEndpoint(v));
+        for(const auto& v:*outputs){
+            OutputEndpoint output(readEndpoint(v));
+            if(v.hasProperty("trim"))output.trim=number(v["trim"]);
+            d.graph.outputs.push_back(output);
+        }
         if(int(value["version"])>=2){
             auto* assets=value["samples"].getDynamicObject();if(!assets||assets->getProperties().size()>kMaximumNodes)throw std::invalid_argument("Invalid sample references");
             for(const auto& s:assets->getProperties()){

@@ -212,6 +212,14 @@ Runtime::Runtime(const GraphSpec& spec,const SampleBank& samples,const SpectralB
             if (cable.source.node == i) outputs[size_t(cable.source.port)] = true;
         for (const auto& root : graph_.plan.outputs)
             if (root.node == i) outputs[size_t(root.port)] = true;
+        if(!voiceNode_[size_t(i)]){
+            const auto& ports=findType(registry,typeOf(i)).outputs;
+            for(size_t k=0;k<ports.size();++k)if(outputs[k] && ports[k].type==SignalType::Audio){
+                const auto& node=spec.nodes[size_t(graph_.plan.nodes[size_t(i)])];
+                routes_->listenPoints.push_back({node.id,ports[k].id});
+                listenBuffers_.push_back({nodes_[size_t(i)].out[k],nodes_[size_t(i)].outRight[k]});
+            }
+        }
         for (int v = 0; v < voicesOf(i); ++v) {
             auto* module = instance(i,v).module;
             prepareBypass(instance(i,v),findType(registry,typeOf(i)),patched,spec.nodes[size_t(graph_.plan.nodes[size_t(i)])].bypassed);
@@ -228,6 +236,8 @@ Runtime::Runtime(const GraphSpec& spec,const SampleBank& samples,const SpectralB
         const auto& r=findType(registry,typeOf(o.node));
         if (r.outputs[size_t(o.port)].type != SignalType::Audio)
             throw std::invalid_argument("Instrument output must be audio");
+        const auto index=roots_.size();
+        routes_->outputTrims[index]=rootLevel_[index]=spec.outputs[index].trim;
         roots_.push_back(nodes_[size_t(o.node)].out[size_t(o.port)]);
         rightRoots_.push_back(nodes_[size_t(o.node)].outRight[size_t(o.port)]);
     }
@@ -260,6 +270,8 @@ void Runtime::prepareMovementEdit(const std::map<std::string,std::shared_ptr<Con
                 live->values[k].store(node.module->controls->values[k].load());
             live->editRevision.fetch_add(1);
         }
+        if(old->inputTrims!=next.inputTrims)
+            for(size_t k=0;k<2;++k)live->inputTrims[k]=next.inputTrims[k];
         if(old->bypassed!=next.bypassed)live->bypassed.store(next.bypassed);
         node.module->controls=live;
         if(voiceNode_[i])for(auto& copy:voiceCopies_[i])copy.module->controls=live;
@@ -538,8 +550,39 @@ void Runtime::render(float* out,float* right,int frames,Note note,const ClockFra
         }
         std::fill_n(out, n, 0.f);
         std::fill_n(right,n,0.f);
-        for (const auto* root : roots_) for (int i = 0; i < n; ++i) out[i] += root[i];
-        for (const auto* root : rightRoots_) for (int i=0;i<n;++i)right[i]+=root[i];
+        for(size_t k=0;k<roots_.size();++k){
+            const float target=routes_->outputTrims[k].load(std::memory_order_relaxed);
+            const auto* l=roots_[k];const auto* r=rightRoots_[k];
+            if(target==rootLevel_[k]){
+                if(target==0)continue;
+                for(int i=0;i<n;++i){out[i]+=l[i]*target;right[i]+=r[i]*target;}
+                continue;
+            }
+            float level=rootLevel_[k],delta=(target-level)/float(n);
+            for(int i=0;i<n;++i){
+                level+=delta;
+                out[i]+=l[i]*level;
+                right[i]+=r[i]*level;
+            }
+            rootLevel_[k]=target;
+        }
+        const int requested=routes_->listenPoint.load(std::memory_order_relaxed);
+        const int point=requested>=0 && size_t(requested)<listenBuffers_.size()?requested:-1;
+        if(point!=lastListen_){
+            for(int i=0;i<n;++i){
+                const float mix=float(i+1)/float(n);
+                for(int ch=0;ch<2;++ch){
+                    float& sample=ch?right[i]:out[i];
+                    const float a=lastListen_<0?sample:listenBuffers_[size_t(lastListen_)][ch][i];
+                    const float b=point<0?sample:listenBuffers_[size_t(point)][ch][i];
+                    sample=a+mix*(b-a);
+                }
+            }
+        }else if(point>=0){
+            std::copy_n(listenBuffers_[size_t(point)][0],n,out);
+            std::copy_n(listenBuffers_[size_t(point)][1],n,right);
+        }
+        lastListen_=point;
         note.trigger = false;first=false;
         out += n;right+=n; frames -= n;
         if(clockFrames)clockFrames+=n;

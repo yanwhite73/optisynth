@@ -118,7 +118,7 @@ public:
     void mouseUp(const juce::MouseEvent& e) override {click(e.getPosition());}
 private:
     struct Socket { std::string node,port; SignalType type; int channels,family; };
-    std::vector<Socket> rows,cols;std::set<std::string> cables;std::vector<Endpoint> outputs;std::pair<int,int> hover{-1,-1};
+    std::vector<Socket> rows,cols;std::set<std::string> cables;std::vector<OutputEndpoint> outputs;std::pair<int,int> hover{-1,-1};
     static std::string key(const Endpoint& s,const Endpoint& d){return s.node+"\t"+s.port+"\t"+d.node+"\t"+d.port;}
     static juce::Colour signalColour(SignalType t){return t==SignalType::Audio?juce::Colour(0xff86b9c7):t==SignalType::Control?juce::Colour(0xffe6b450):juce::Colour(0xffe86fa5);}
     static bool compatible(const Socket& out,const Socket& in){

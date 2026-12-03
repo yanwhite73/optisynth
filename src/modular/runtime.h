@@ -37,6 +37,7 @@ struct Panel {
 const std::vector<Panel>& panels();
 const Panel& panel(const std::string& type);
 struct Controls {
+    std::array<std::atomic<float>,2> inputTrims{{1.f,1.f}};
     std::atomic<bool> bypassed{false};
     std::array<std::atomic<float>, maxParameters> values{};
     std::atomic<int> playhead{-1};
@@ -54,7 +55,11 @@ struct Controls {
     std::shared_ptr<ReferenceSequenceState> referenceSequence;
     std::shared_ptr<drum::Exchange> drum; // Optidrummer patterns, playheads and pads (request 231)
 };
-struct RouteControls { std::array<std::atomic<float>,kMaximumModulations> amounts{}; };
+struct RouteControls {
+    std::array<std::atomic<float>,kMaximumPorts> outputTrims{};
+    std::vector<Endpoint> listenPoints; // Immutable after preparation, in processing order.
+    std::atomic<int> listenPoint{-1};
+    std::array<std::atomic<float>,kMaximumModulations> amounts{}; };
 // bend is in semitones and wheel in 0..1; both are shared performance controls.
 struct Note { int midi = 48; float velocity = .8f; bool gate = false, trigger = false; float bend = 0, wheel = 0; };
 struct AudioBlock {
@@ -176,6 +181,9 @@ private:
     int tuningScale_=0,tuningRoot_=0;
     uint64_t voiceClock_=0;
     std::array<float, quantum> zero_{};
+    std::array<float,kMaximumPorts> rootLevel_{};
+    std::vector<std::array<const float*,2>> listenBuffers_;
+    int lastListen_=-1;
     std::vector<const float*> roots_;
     std::vector<const float*> rightRoots_;
     std::shared_ptr<RouteControls> routes_=std::make_shared<RouteControls>();

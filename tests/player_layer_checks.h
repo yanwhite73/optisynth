@@ -15,6 +15,37 @@ static void playerLayerChecks() {
         for (size_t i = 0; i < l.size(); ++i) { el += double(l[i]) * l[i]; er += double(r[i]) * r[i]; }
         return std::array<double, 4>{el, er, peakA, peakB};
     };
+    {
+        GraphSpec g;
+        g.nodes={{"one","osc.sine",{}},{"two","osc.sine",{}},{"mix","utility.mix",{}}};
+        g.connections={{{"one","out"},{"mix","a"}},{{"two","out"},{"mix","b"}}};
+        g.outputs={{"mix","out",.5f},{"one","out",.25f}};
+        g.nodes.back().inputTrims={0,1};
+        Runtime a(g);
+        auto reference=g;reference.outputs={{"one","out"}};
+        Runtime b(reference);
+        std::array<float,quantum> l{},r{},dry{},other{};
+        const Note note{57,.8f,true,true};
+        auto measure=[&](float ratio){
+            a.render(l.data(),r.data(),quantum,note);b.render(dry.data(),other.data(),quantum,note);
+            double error=0,energy=0;
+            for(int i=0;i<quantum;++i){error+=std::abs(l[i]-ratio*dry[i])+std::abs(r[i]-ratio*other[i]);energy+=std::abs(dry[i]);}
+            return energy>.001 && error<.0001;
+        };
+        check(measure(.75f),"Independent branch and endpoint trims sum with their saved levels");
+        a.controls("mix")->inputTrims[1]=0;measure(0);
+        check(measure(.25f),"Muting a mixer feed leaves the parallel output audible");
+        auto h=a.routeControls();int point=-1;
+        for(size_t i=0;i<h->listenPoints.size();++i)if(h->listenPoints[i].node=="one")point=int(i);
+        check(point>=0,"Oscillator is available as a signal-flow listening point");
+        h->listenPoint=point;measure(0);
+        check(measure(1),"Listening before the mixer taps the processing stage");
+        h->listenPoint=-1;measure(0);
+        check(measure(.25f),"Returning to finished patch restores the original mix");
+        Player p;p.publish(std::make_unique<Runtime>(reference));p.note(57,true);
+        run(p,.3);p.masterOutput=0;run(p,.05);
+        check(run(p,.15)[0]==0 && p.peak==0,"Master fader silences final output while the patch keeps rendering");
+    }
     {   // A synth in A and Optidrummer in B sound together on one transport.
         Player p; p.gain = .5f; p.setLayerGain(1, .7f);
         p.publish(0, std::make_unique<Runtime>(rackPreset(0)));

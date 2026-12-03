@@ -413,30 +413,59 @@ void meterMix(Controls& c,const float* left,const float* right,int frames) noexc
         while(peak>prev&&!value.compare_exchange_weak(prev,peak,std::memory_order_relaxed)){}
     }
 }
+// Independent mixer trims ride the existing (possibly modulated) gains.
+class MixerTrim {
+public:
+    MixerTrim(const NodeSpec& n,Controls& c):current(n.inputTrims){
+        for(size_t i=0;i<2;++i)c.inputTrims[i]=current[i];
+    }
+    void process(const AudioBlock& block,Controls& c,float a,float b,bool stereo) noexcept {
+        const float targetA=c.inputTrims[0].load(std::memory_order_relaxed),targetB=c.inputTrims[1].load(std::memory_order_relaxed);
+        if(targetA==current[0] && targetB==current[1]){
+            const float x=a*targetA,y=b*targetB;
+            auto sum=[&](float* out,const float* left,const float* right){
+                for(int i=0;i<block.frames;++i)out[i]=left[i]*x+right[i]*y;
+            };
+            sum(block.outputs[0],block.inputs[0],block.inputs[1]);
+            if(stereo)sum(block.outputsRight[0],block.inputsRight[0],block.inputsRight[1]);
+            meterMix(c,block.outputs[0],stereo?block.outputsRight[0]:nullptr,block.frames);
+            return;
+        }
+        const float da=(targetA-current[0])/block.frames,db=(targetB-current[1])/block.frames;
+        for(int i=0;i<block.frames;++i){
+            current[0]+=da;current[1]+=db;
+            float x=current[0]*a,y=current[1]*b;
+            block.outputs[0][i]=block.inputs[0][i]*x+block.inputs[1][i]*y;
+            if(stereo)block.outputsRight[0][i]=block.inputsRight[0][i]*x+block.inputsRight[1][i]*y;
+        }
+        current={targetA,targetB};
+        meterMix(c,block.outputs[0],stereo?block.outputsRight[0]:nullptr,block.frames);
+    }
+private:
+    std::array<float,2> current;
+};
 class Utility final : public Module {
 public:
-    Utility(const NodeSpec& n,int kind):Module(n),kind_(kind){}
+    Utility(const NodeSpec& n,int kind):Module(n),kind_(kind),trim(n,*controls){}
     void process(const AudioBlock& b) noexcept override {
         update(b);
-        for (int i=0;i<b.frames;++i) b.outputs[0][i]=kind_==0?b.inputs[0][i]:
-            kind_==1?b.inputs[0][i]*b.inputs[1][i]:b.inputs[0][i]*values[0]+b.inputs[1][i]*values[1];
-        if(kind_==2)meterMix(*controls,b.outputs[0],nullptr,b.frames);
+        if(kind_==2){trim.process(b,*controls,values[0],values[1],false);return;}
+        for(int i=0;i<b.frames;++i)b.outputs[0][i]=kind_==0?b.inputs[0][i]:b.inputs[0][i]*b.inputs[1][i];
     }
-private: int kind_;
+private: int kind_; MixerTrim trim;
 };
 class StereoUtility final:public Module {
 public:
-    StereoUtility(const NodeSpec& n,int kind):Module(n),kind_(kind){}
+    StereoUtility(const NodeSpec& n,int kind):Module(n),kind_(kind),trim(n,*controls){}
     void process(const AudioBlock& b) noexcept override {
         update(b);
+        if(kind_==2){trim.process(b,*controls,values[0],values[1],true);return;}
         for(int i=0;i<b.frames;++i){
             if(kind_==0)b.outputs[0][i]=.5f*(b.inputs[0][i]+b.inputsRight[0][i]);
-            else if(kind_==1){b.outputs[0][i]=b.inputs[0][i];b.outputsRight[0][i]=b.inputs[1][i];}
-            else{b.outputs[0][i]=values[0]*b.inputs[0][i]+values[1]*b.inputs[1][i];b.outputsRight[0][i]=values[0]*b.inputsRight[0][i]+values[1]*b.inputsRight[1][i];}
+            else{b.outputs[0][i]=b.inputs[0][i];b.outputsRight[0][i]=b.inputs[1][i];}
         }
-        if(kind_==2)meterMix(*controls,b.outputs[0],b.outputsRight[0],b.frames);
     }
-private:int kind_;
+private:int kind_; MixerTrim trim;
 };
 class Lfo final:public Module {
 public:

@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.79 — Master output mixer
+
+Open **Output mix** beside the patch volume. It controls final level across layers, trims the selected patch's output paths, and exposes connected inputs on its rack mixers. Use **Listen after** to hear where a tone enters an effect chain. [Routing and recall](../architecture/LAYERS.md#master-output-mixer-in-0079)
+
 ## 0.0.78 — Optidrummer rolls
 
 Generate can draw a clocked drum kit under Sources. Vary and the module die change sounding lane controls and can vary a part when Sequencers is enabled. The [roll guide](../architecture/ROLL_RANGES.md#optidrummer-in-randomise-0078) covers the part selection, rhythm anchors and Undo.
