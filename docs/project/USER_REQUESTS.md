@@ -2411,3 +2411,11 @@ do sequences start on the 1?
 ```
 
 Reproduced on two Probability layers. The tempo matches, but late loading and Restart can leave different downbeats. [Measured result](../architecture/LAYERS.md#sequence-downbeats-in-0076)
+
+## 247 — Randomise coverage for Carillon and Optidrummer
+
+```text
+does randomize already include carillon and drummer?
+```
+
+Checked against the installed 0.0.76 source. **Vary patch** can vary Carillon under **Effects** and Optidrummer under **Sources**. A module die targets its own instance. **Generate new patch** and **Insert chain** can choose Carillon as a compatible processor. Neither adds Optidrummer. Its ordinary die changes lane sound parameters. For rhythm, **Drums → Lane controls → Roll role hits** regenerates one supported lane in the edited part. **Carillon / Struck chords** has both modules ready to try. [Roll selection and generation](../../app/PatchVariation.h) · [Drum editor](../../app/OptidrummerEditor.h)
