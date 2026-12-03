@@ -2552,3 +2552,11 @@ can optidrummer route different hits to diofferent modules?
 ```
 
 The rack module exports the whole kit on one stereo audio port. Lane audio and per-hit triggers are internal.
+
+## 263 — Halo and Aether as starting voices
+
+```text
+why are halo and aether nearly always the first module in a random patch?
+```
+
+Generate chooses Sources or Resonators by family weight. The resonator starter pool contains two models. The earlier personal-settings audit accepted 21 Halo and 17 Aether starts in 64 patches. The question was about the distribution; no weighting change was requested.
