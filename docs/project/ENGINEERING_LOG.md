@@ -2287,3 +2287,13 @@ An initial independent audition at the personal settings caught seed 6: the note
 The fixed-seed checks include 7,000 voice draws with Sources at 1 and Resonators at 100, 4,000 chain draws, and 2,000 paired Vary rolls with a manual LFO. Vary selected the LFO on the identical 676 rolls, with identical parameters. The two eligible sound devices moved from 14 and 1,310 selections under family weights to 646 and 678 in even mode. At default and extreme settings 212 factory and user patches rendered finite samples in both profiles (421 applied variations across 424 cases). Detailed receipts are in [the release review](../../build/reviews/even-devices-0.0.82).
 
 Installed 0.0.82 at the standard Release path and verified executable SHA-256 `64ae2d553bb88521d5c95c4c6d092ad1e96315aec1a1305fc022629755e692d1` against the checked candidate. The native suite and 128 independent master-output auditions passed (64 default, 64 personal settings). The personal batch opened with Halo 8 times and Aether 15 times.
+
+## 4 December 2026 — Shared request log while another session edits it
+
+Two sessions append to `USER_REQUESTS.md` at once.
+- **Before 0.0.80:** a slice "from my entry to the end" also committed another session's later request.
+- **On 4 December:** I took the next number from my last view of the file, which collided with the other session's uncommitted 266, and I staged the whole file. The entry was renumbered to 267 in 9791ff4.
+
+**Prevention.**
+- Right before appending, read the file's current last request number, including uncommitted lines.
+- Stage only your own lines: build the staged copy from `HEAD` plus your own entry, and check `git diff --cached` before committing.
