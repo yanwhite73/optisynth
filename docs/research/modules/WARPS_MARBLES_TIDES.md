@@ -88,7 +88,13 @@ The `BIND` macro low-passes pots by 0.33 × 0.08 per block and CVs by 0.08.
 
 ## Marbles (random sampler)
 
-To read: `marbles.cc`, `cv_reader*`, `random/*` (t_generator for gates, x_y_generator for voltages, the quantizer, the lag processor), `ramp/*` (clock following), `ui.cc`, `settings.cc`, `test/marbles_test.cc`.
+Agate runs the pinned Marbles gate and voltage generators at their original 32 kHz, five frames at a time, from the 48 kHz rack. The host supplies clock edges, virtual ADC readings and random words. Every instance has its own clock, generator and random state. The rack represents 5 V as 1.0. [Host and port definitions](../../../src/modular/marbles_module.h) · [Vendored firmware](../../../third_party/mutable/marbles)
+
+The two clock sockets can be driven independently. The three **t** outputs provide gates. The three **X** outputs can produce smooth movement, stepped voltages or scale pitches. The slower **Y** output has independent rate and distribution settings. Déjà vu can repeat gate choices and voltages independently. **X External → Spread CV** samples the signal patched to Spread. The six t modes match the two banks of three selectable in the pinned hardware UI. Hardware scale recording and calibration procedures are outside this port. No hardware recording comparison has been made.
+
+To hear it, load **Agate / Generative bells**. X1 and X3 set the pitches of two Weft voices while t1 and t3 choose which voice strikes. Set t and X Déjà vu to Locked to repeat both rhythm and pitch. **Agate / Wandering chord** uses X1 to move Carillon’s Position and Y to move its Spread. Steps takes that movement from glides to jumps.
+
+The offline checks exercise internal and external clocks, scale pitches, voltage bounds, repeat length, variable callback sizes, callback allocations and a patched voice. The native checks open the card, exercise its control layout and render both factory examples. [DSP checks](../../../tests/marbles_checks.h)
 
 ## Tides 2 (tidal modulator)
 

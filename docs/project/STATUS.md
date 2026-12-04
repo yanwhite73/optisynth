@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.86 — Agate random sampler
+
+In Browse, search **Agate**. **Generative bells** (Sequence) uses two sets of gates and pentatonic pitches to play a bell and a string. **Wandering chord** (Drone) moves a Carillon chord with two slow control signals. Agate is also available in Add module. [Port, controls and checks](../research/modules/WARPS_MARBLES_TIDES.md#marbles-random-sampler)
+
 ## 0.0.85 — Optidrummer preset loading
 
 Optidrummer builds the song parts for all six factory kits in their final storage. The preset-browser regression opens **Hide and grain**, switches to **Wood into wire**, and returns to **Hide and grain** through the background sample loader. [Crash investigation](ENGINEERING_LOG.md#4-december-2026--optidrummer-worker-stack-overflow-request-269)

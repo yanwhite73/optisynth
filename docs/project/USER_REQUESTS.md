@@ -2606,3 +2606,45 @@ From the open-source list in request 267, the first three Mutable modules: **War
 ```text
 the first optidrummer preset crashed
 ```
+
+## 270 — Finish the Agate release
+
+```text
+can you complete this work?
+
+Background command "Run the sanitizer test build in the background" completed (exit code 0)
+
+  Ran 1 shell command
+
+The sanitizer is clean for Twill and Agate; the only two reports are the known, documented easiglib conversions in Murmur. Finding the native failure:
+
+  Ran 1 shell command
+
+Agate's own check passed (its receipt is written), so something later in the suite failed. Reading the end of the log:
+
+  Ran 3 shell commands
+
+The run stopped at Agate's faceplate capture (mod.random_sampler-faceplate.png). Reading that check:
+
+  Ran 2 shell commands
+
+No error text and no crash record. I'll look at the faceplate capture, then rerun with stderr captured separately:
+
+  Read 1 file
+
+The faceplate draws, with two flaws: the "T CLOCK" and "X CLOCK" labels run together, and "Sample the Spread input" is a long value. Rerunning with stderr captured separately:
+
+  Ran 2 shell commands
+
+No message is printed, and every faceplate before Agate's was written. So the failure is between the end of that loop and the mixer capture. Reading that stretch:
+
+  Ran 4 shell commands
+
+Presets 70 and 71 share a timestamp, which likely breaks the "Newest factory revision comes first" check that assumes a single newest preset. I'm checking how require reports, since no message appeared. · summary
+```
+
+## 271 — Randomise latency
+
+```text
+the app is becoming a bit slow on randomize
+```
