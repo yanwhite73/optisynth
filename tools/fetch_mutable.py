@@ -58,6 +58,33 @@ queue += [('eurorack', 'plaits/' + p) for p in [
     'dsp/speech/sam_speech_synth.cc', 'drivers/cv_adc.cc', 'drivers/cv_adc.h',
     'drivers/normalization_probe.h', 'drivers/pots_adc.cc', 'drivers/leds.cc', 'drivers/switches.cc',
     'drivers/audio_dac.cc', 'test/plaits_test.cc', 'test/makefile', 'makefile']]
+# Request 268: Warps, Marbles and Tides 2, read in full before the ports (DSP, main loop, CV reading,
+# UI, settings, resources, desktop tests, and the drivers that define normalling, clock and gate inputs).
+queue += [('eurorack', 'warps/' + p) for p in [
+    'warps.cc', 'cv_scaler.cc', 'cv_scaler.h', 'ui.cc', 'ui.h', 'settings.cc', 'settings.h', 'meter.h',
+    'resources.cc', 'resources.h', 'dsp/modulator.cc', 'dsp/modulator.h', 'dsp/oscillator.cc', 'dsp/oscillator.h',
+    'dsp/vocoder.cc', 'dsp/vocoder.h', 'dsp/filter_bank.cc', 'dsp/filter_bank.h', 'dsp/limiter.h', 'dsp/parameters.h',
+    'dsp/quadrature_oscillator.h', 'dsp/quadrature_transform.h', 'dsp/sample_rate_converter.h',
+    'dsp/sample_rate_conversion_filters.h', 'drivers/normalization_probe.h', 'drivers/adc.h', 'drivers/codec.h',
+    'test/warps_test.cc', 'test/makefile', 'makefile']]
+queue += [('eurorack', 'marbles/' + p) for p in [
+    'marbles.cc', 'cv_reader.cc', 'cv_reader.h', 'cv_reader_channel.h', 'clock_self_patching_detector.h',
+    'io_buffer.h', 'note_filter.h', 'scale_recorder.h', 'ui.cc', 'ui.h', 'settings.cc', 'settings.h',
+    'resources.cc', 'resources.h', 'ramp/ramp.h', 'ramp/ramp_divider.h', 'ramp/ramp_extractor.cc',
+    'ramp/ramp_extractor.h', 'ramp/ramp_generator.h', 'ramp/slave_ramp.h',
+    'random/discrete_distribution_quantizer.cc', 'random/discrete_distribution_quantizer.h',
+    'random/distributions.h', 'random/lag_processor.cc', 'random/lag_processor.h', 'random/output_channel.cc',
+    'random/output_channel.h', 'random/quantizer.cc', 'random/quantizer.h', 'random/random_generator.h',
+    'random/random_sequence.h', 'random/random_stream.h', 'random/t_generator.cc', 'random/t_generator.h',
+    'random/x_y_generator.cc', 'random/x_y_generator.h', 'drivers/clock_inputs.h', 'drivers/gate_outputs.h',
+    'drivers/dac.h', 'drivers/adc.h', 'test/marbles_test.cc', 'test/fixtures.h', 'test/ramp_checker.h',
+    'test/makefile', 'makefile']]
+queue += [('eurorack', 'tides2/' + p) for p in [
+    'tides.cc', 'cv_reader.cc', 'cv_reader.h', 'cv_reader_channel.h', 'io_buffer.h', 'ui.cc', 'ui.h',
+    'settings.cc', 'settings.h', 'resources.cc', 'resources.h', 'poly_slope_generator.cc', 'poly_slope_generator.h',
+    'ramp_generator.h', 'ramp_shaper.h', 'ramp/ramp_extractor.cc', 'ramp/ramp_extractor.h', 'ramp/ratio.h',
+    'drivers/gate_inputs.h', 'drivers/dac.h', 'drivers/cv_adc.h', 'drivers/pots_adc.h',
+    'test/tides_test.cc', 'test/fixtures.h', 'test/makefile', 'makefile']]
 queue += [('stmlib', 'dsp/atan.cc')]   # Clouds' phase vocoder (clouds/test/makefile)
 queue += [('stmlib', 'README.md'), ('stmlib', 'LICENSE'), ('stmlib', 'utils/random.cc'),
           ('stmlib', 'dsp/units.cc')]
