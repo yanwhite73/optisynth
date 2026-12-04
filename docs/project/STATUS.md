@@ -8,11 +8,15 @@ and the current status. It is not cancelled by later requests (request 136).
 
 Requests 282–283 discuss a paid release. Yan values the patch already playing and is considering keeping arrangement-ready patches for his own music. Pricing, trial terms, the public patch selection and an Audio Unit for Logic remain open. The module programme retains its existing order.
 
-**Modular VST3 preview (4 December, requests 285 and 287).** The Apple silicon plug-in opens one saved standalone rack per instance. The offline host verified MIDI, transport, bundled drums and fresh-instance audio recall at 44.1, 48 and 96 kHz. The [port notes](../architecture/MODULAR_VST3.md) cover the new identity, local bundle and outstanding editor, multi, automation and Live work. Optispectral has separate plug-in IDs.
+**Modular VST3 preview (4 December, requests 285 and 287).** The Apple silicon plug-in opens one saved standalone rack per instance. The offline host verified MIDI, transport, bundled drums and fresh-instance audio recall at 44.1, 48 and 96 kHz. The [port notes](../architecture/MODULAR_VST3.md) cover the new identity, local bundle and outstanding editor, multi, automation and Live work. Optispectral has separate plug-in IDs. Request 290 installed the verified bundle at `~/Library/Audio/Plug-Ins/VST3/Optisynth.vst3`. The offline host detected Optisynth and passed playback and recall at all three sample rates from that location. Live verification is pending.
 
 **Halo delay cascade sympathetic (request 286).** Yan confirmed that Hold on a Dual looping delay caused the live drone. Channel A of delay two was held in the saved patch. A fresh recall has an empty loop, while engaging Hold during playback sustained a captured slice after Stop. [Offline comparison](../../build/studies/playing-tone-286/comparison.txt)
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
+
+## 0.0.94 — Editing Spans
+
+In **Held and released**, the four faders under **Gate 3** control Attack, Decay, Sustain and Release. Click the mode name beside a segment number to choose Ramp, Step or Hold. Turn on Loop in idle column 2 to start a second free LFO. [Rack panel](../../build/reviews/spans-0.0.94/spans-held-card.png)
 
 ## 0.0.93 — Spans in the rack
 

@@ -2783,3 +2783,9 @@ it was the hold on a dual looping delay, carry on with vst
 ```text
 ok continue, and make presets
 ```
+
+## 290 — Install the modular VST3 for Ableton
+
+```text
+copy it in the right folder please so ableton can detect it
+```
