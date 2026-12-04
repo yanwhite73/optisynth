@@ -85,6 +85,10 @@ queue += [('eurorack', 'tides2/' + p) for p in [
     'ramp_generator.h', 'ramp_shaper.h', 'ramp/ramp_extractor.cc', 'ramp/ramp_extractor.h', 'ramp/ratio.h',
     'drivers/gate_inputs.h', 'drivers/dac.h', 'drivers/cv_adc.h', 'drivers/pots_adc.h',
     'test/tides_test.cc', 'test/fixtures.h', 'test/makefile', 'makefile']]
+queue += [('eurorack', 'stages/' + p) for p in [
+    'stages.cc', 'chain_state.cc', 'cv_reader.cc', 'io_buffer.h', 'ui.cc',
+    'segment_generator.cc', 'resources.cc', 'test/stages_test.cc', 'test/fixtures.h',
+    'test/makefile', 'makefile']]
 queue += [('stmlib', 'dsp/atan.cc')]   # Clouds' phase vocoder (clouds/test/makefile)
 queue += [('stmlib', 'README.md'), ('stmlib', 'LICENSE'), ('stmlib', 'utils/random.cc'),
           ('stmlib', 'dsp/units.cc')]

@@ -1234,6 +1234,30 @@
     {
       "path": "tides2/ramp/ratio.h",
       "sha256": "c0432a65de17f2ae5ec65e3ffa0bff3110f4d2d5a4e4c58dc65f2692c2325f93"
+    },
+    {
+      "path": "stages/segment_generator.cc",
+      "sha256": "d797186d20bc69f0d757ed36d5b2dd8c9ee43843bccc214ef96db82cb9e3f558"
+    },
+    {
+      "path": "stages/resources.cc",
+      "sha256": "c652edf70526983ddb36e7d626682b18199df0062748627333840b5e7bc31515"
+    },
+    {
+      "path": "stages/segment_generator.h",
+      "sha256": "bc54f7d503e13eda7cd984046df3cfa69cf64ab71583c1196a9c12b8c3f19b3c"
+    },
+    {
+      "path": "stages/resources.h",
+      "sha256": "a8a133c13ee8ab8fbfefc14f1e37f1fbe994852fe191b2cd4d80b45a9c027c0b"
+    },
+    {
+      "path": "stages/delay_line_16_bits.h",
+      "sha256": "0f7158e3c82a64ae783544c0eba303e7b0b1e025ec04d1c7311a32063a57ec85"
+    },
+    {
+      "path": "stages/variable_shape_oscillator.h",
+      "sha256": "3b8454c6649def7cb970163a5fd11c35ef492045a07584fa1ee3a0b80ff23d19"
     }
   ]
 }

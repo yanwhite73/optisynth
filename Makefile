@@ -24,7 +24,7 @@ build/partials-render: $(CORE) src/cli/render.cpp $(HEADERS) | build
 build/test_core: $(CORE) tests/test_core.cpp $(HEADERS) | build
 	$(CXX) $(CXXFLAGS) -o $@ $(CORE) tests/test_core.cpp
 
-test: build/test_core build/partials-render build/test_graph build/test_modular build/test_timing build/test_drum
+test: test-spans build/test_core build/partials-render build/test_graph build/test_modular build/test_timing build/test_drum
 	./build/test_core
 	./build/test_graph
 	./build/test_modular
@@ -103,14 +103,30 @@ drum-auditions: build/drum-render
 	mkdir -p build/reviews/optidrummer
 	./build/drum-render --samples $(DRUM_SAMPLES) --out build/auditions/optidrummer --tour --audit build/reviews/optidrummer/macro-audit.csv
 
-CORE_TESTS := $(addprefix build/test_,core graph modular timing drum)
+# Native-rate Stages engine, independently testable before rack integration.
+SPANS_DSP := src/modular/spans_engine.cpp third_party/mutable/stages/segment_generator.cc third_party/mutable/stages/resources.cc third_party/mutable/tides2/ramp/ramp_extractor.cc third_party/mutable/stmlib/dsp/units.cc third_party/mutable/stmlib/utils/random.cc
+SPANS_HEADERS := $(wildcard third_party/mutable/stages/*.h third_party/mutable/tides2/ramp/*.h third_party/mutable/stmlib/dsp/*.h third_party/mutable/stmlib/utils/*.h) src/modular/spans_engine.h src/modular/firmware_host.h
+
+build/test_spans: $(SPANS_DSP) $(SPANS_HEADERS) tests/test_spans.cpp | build
+	$(CXX) $(CXXFLAGS) $(MODFLAGS) -o $@ $(SPANS_DSP) tests/test_spans.cpp
+
+build/test_spans_asan: $(SPANS_DSP) $(SPANS_HEADERS) tests/test_spans.cpp | build
+	$(CXX) -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(MODFLAGS) -o $@ $(SPANS_DSP) tests/test_spans.cpp
+
+test-spans: build/test_spans
+	./build/test_spans
+
+asan-spans: build/test_spans_asan
+	./build/test_spans_asan
+
+CORE_TESTS := $(addprefix build/test_,core graph modular timing drum spans)
 SANITIZED_TESTS := $(addsuffix _asan,$(CORE_TESTS))
 
 clean:
 	$(RM) build/partials-render build/drum-render $(CORE_TESTS) $(SANITIZED_TESTS)
 	$(RM) -r $(addsuffix .dSYM,$(SANITIZED_TESTS))
 
-.PHONY: all test test-renderer test-graph test-modular test-timing test-drum asan-timing asan-modular asan-graph asan-drum asan drum-auditions clean
+.PHONY: all test test-spans asan-spans test-renderer test-graph test-modular test-timing test-drum asan-timing asan-modular asan-graph asan-drum asan drum-auditions clean
 
 lint:
 	tools/lint.sh

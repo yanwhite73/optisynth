@@ -1,0 +1,19 @@
+# Spans · Mutable Instruments Stages
+
+## Source and host boundary
+
+Stages uses the gate jacks to decide how many independent instruments occupy its six columns. A patched gate starts a group extending right to the next patched gate. Each column to the left of the first patched gate runs independently. The first output of a group carries its contour or sequence. The other outputs expose the activity of individual segments, which lets one contour also trigger or articulate another voice. A looping Hold between two ramps provides key-held sustain. A Hold followed by stepped segments can advance through a set of unquantized values under clock control. [Original illustrated manual](https://pichenettes.github.io/mutable-instruments-documentation/modules/stages/manual/) · [Firmware history](https://pichenettes.github.io/mutable-instruments-documentation/modules/stages/firmware/)
+
+The offline port uses the MIT-licensed segment generator and lookup tables from eurorack revision `f4cfa7697095a28d292bff758beb51deb49b5a86`. Its upstream desktop test links these with the Tides ramp extractor and stmlib units and random sources. The embedded main processes eight samples at 31,250 Hz, in column order. Follower outputs read the leading generator's segment index and phase from its shared block. Group membership depends on cable presence even while that gate is low. A separate note quantizer belongs to each column. [Firmware and test sources](https://github.com/pichenettes/eurorack/tree/f4cfa7697095a28d292bff758beb51deb49b5a86/stages)
+
+Only the numerical DSP and table dependencies enter the offline executable. The host supplies gate flags and normalized controls in memory and gets six CV buffers back. The firmware's ADC, DAC, flash settings, UI, calibration and inter-module serial drivers stay outside the executable. It opens no audio, MIDI or network ports. No install is required. The audition option writes to the directory specified by the caller. Removing the test executable disables it. A wrong grouping, gate-edge or sample-clock assumption changes articulation and timing, so the checks exercise actual output transitions.
+
+## First working slice
+
+The host reproduces one board at its native rate. It binds each slider plus CV and secondary knob to the corresponding segment, detects rising and falling gates, and preserves the state of unrelated groups when a cable moves. The primary input follows the calibrated firmware clamp. At the top of the secondary knob the host uses the highest representable float below one, keeping the original 512-entry slew table in bounds. Six Stages source files, including the original tables, are retained byte-for-byte with their hashes in the Mutable provenance manifest.
+
+Run `make test-spans asan-spans` for the optimized and sanitized checks. `python3 -I tools/render_spans.py` then plays the verified CV traces through a simple oscillator and writes two WAVs. In **Held and released**, successive gates hold the same envelope for different lengths. In **Three-step lantern**, three clocked pitches repeat at 79 BPM in eighth notes. Columns five and six supply each note's attack and decay. The render also tests narrowing the loop to two steps. The audio files illustrate the control signals and use an external test tone.
+
+## Next rack milestone
+
+Bridge the 48 kHz rack to the 31,250 Hz processor, preserve short gate edges across the rate conversion, and isolate the upstream random state for concurrently rendered racks. Add the six-column editor with gate, CV, output, type and loop per column. The editor should make group starts, loop spans and the active segment visible. Save and reopen both example routings as rack presets and compare their outputs with these native-rate traces. Multi-board chaining, alternative oscillator firmware functions and hardware comparison are outside this initial single-board milestone.
