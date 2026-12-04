@@ -83,7 +83,7 @@ The space-device programme defines a flagship as one patch that can do three thi
 
 ## Open source that remains (4 December)
 
-Request 266. Yan has no access to any of the closed devices, so manual-based models could not be checked and might drift. The programme turns to open-source code, where the code is the specification and a faithful port can be compared word for word.
+Request 267. Yan has no access to any of the closed devices, so manual-based models could not be checked and might drift. The programme turns to open-source code, where the code is the specification and a faithful port can be compared word for word.
 
 Licences below were read from each repository's licence file or README on 4 December.
 

@@ -2582,7 +2582,7 @@ ok now optidrummer needs more work, at the moment it only loads presets
 more samples, patterns, logic - look at my other projects and the notes Ive described about musical goals
 ```
 
-## 266 — Stay with open source; what remains?
+## 267 — Stay with open source; what remains?
 
 ```text
 hm this could veer off course without enough data. I dont have access to any of those.
