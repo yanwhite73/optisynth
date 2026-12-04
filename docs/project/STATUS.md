@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.88 — Preset ratings
+
+Click the first, second or third star in Browse to rate a patch or multi. Click its current star to clear the rating. The star beside the loaded preset cycles through one, two, three and unrated. Favourites opens highest-rated first; clicking another column changes the sort for that collection. The main library keeps its own order. Existing favourites open with one star.
+
 ## 0.0.87 — Randomise responsiveness
 
 Generate, Vary and module dice now audition their candidates on a background worker. The patch keeps playing and controls stay editable. Editing the patch while its roll is being checked takes precedence. The checked result and Undo appear when the new sound is installed. [Native latency check](../../build/reviews/randomise-0.0.87/randomise-latency.txt)

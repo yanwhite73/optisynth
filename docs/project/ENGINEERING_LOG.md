@@ -2363,3 +2363,9 @@ Yan’s saved profile at the time of the report had Amount 58%, 8–9 modules, 1
 Yan clarified in request 275 that Even devices is usually enabled. That is the relevant listening context. With both voice families included, the initial pool then has seven entries. Halo and Aether each have a one-in-seven chance, before playability checks. One preference reading alone cannot establish which mode was used for earlier rolls.
 
 Verified installed 0.0.87, executable 2ba3ecfb1987668fb52b977b70c3549cfc6ee11e95299efa563a4f92fddb7f46. The final native run measured 161.21 ms for a synchronous audition, 0.03 ms to dispatch the roll, and 166.21 ms until the stale result was discarded. Full native suite passed.
+
+## 4 December 2026 — Three-star favourites (request 274)
+
+The library stores per-key ratings in the same preferences as favourites. Old binary favourites migrate to one star when the new ratings array is absent. A row click sets a rating directly; clicking its current star clears it. The header and details buttons cycle through all four states. Patches and multis retain their existing catalogue keys. Rating changes never write preset files. Favourites defaults to descending rating and remembers its own later sort separately from the full library. The native regression covers the three tiers, clearing, persistence and migration from an old settings file.
+
+Verified installed 0.0.88 and matching candidate, executable SHA-256 3d8872a4a415258870bfbea8b3fb2a95822d10f31d64b116b9254ac01b20cc91. The complete native suite passed. Inspected the [three-tier Favourites capture](../../build/reviews/ratings-0.0.88/favourite-ratings.png).

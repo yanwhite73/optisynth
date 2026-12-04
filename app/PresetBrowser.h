@@ -47,7 +47,7 @@ public:
         table.setModel(this);table.setRowHeight(26);table.setColour(ListBox::backgroundColourId,Colour(0xff1b1f22));
         table.setColour(ListBox::outlineColourId,Colours::transparentBlack);table.setOutlineThickness(0);table.getViewport()->setScrollBarsShown(true,false);
         auto& h=table.getHeader();
-        h.addColumn(starOn,1,30,30,30,TableHeaderComponent::notResizableOrSortable);
+        h.addColumn("Rating",1,68,68,68,TableHeaderComponent::visible|TableHeaderComponent::sortable);
         h.addColumn("Name",2,230,120,400,TableHeaderComponent::defaultFlags);
         h.addColumn("Updated",6,105,85,160,TableHeaderComponent::defaultFlags);
         h.addColumn("Category",3,100,70,160,TableHeaderComponent::defaultFlags);
@@ -79,7 +79,8 @@ public:
         patchesTab.setToggleState(true,dontSendNotification);
         panelToggle.setButtonText("Open in synth panel view");panelToggle.setColour(ToggleButton::textColourId,paper);panelToggle.setColour(ToggleButton::tickColourId,paper);
         loadButton.onClick=[this]{if(const auto* e=selectedEntry())if(load)load(*e);};
-        favouriteButton.onClick=[this]{if(const auto* e=selectedEntry())toggleFavourite(e->key);};
+        favouriteButton.setTooltip("Click to cycle through one, two, three and no stars");
+        favouriteButton.onClick=[this]{if(const auto* e=selectedEntry())cycleRating(e->key);};
         apply.onClick=[this]{applyEdits(false);};cancel.onClick=[this]{saving=false;showDetails();};
         saveNew.onClick=[this]{if(requestSaveForm)requestSaveForm();};
         folderLabel.setFont(font(11));folderLabel.setColour(Label::textColourId,paper.withAlpha(.55f));
@@ -91,7 +92,15 @@ public:
         keepSequence.setTooltip("Presets with a sequencer load their own pattern and tempo. Other instruments can keep the current sequence.");
         keepSequence.onClick=[this]{prefs.set("keepSequence",keepSequence.getToggleState());};
         closeButton.onClick=[this]{if(close)close();};
-        for(const auto& f:prefs.list("favourites"))favourites.insert(f.toStdString());
+        const auto stored=JSON::parse(prefs.text("presetRatings"));
+        if(const auto* rows=stored.getArray()){
+            for(const auto& row:*rows){
+                if(!row.isArray()||row.size()!=2||!row[0].isString())continue;
+                const auto key=row[0].toString().toStdString();
+                const int stars=int(row[1]);
+                if(!key.empty()&&stars>=1&&stars<=3)favourites[key]=stars;
+            }
+        }else for(const auto& key:prefs.list("favourites"))favourites[key.toStdString()]=1;
         setSortOrder(std::clamp(int(prefs.number("presetSortColumn",6)),0,6),prefs.flag("presetSortAscending",false));
         rescan();
     }
@@ -102,7 +111,7 @@ public:
     juce::File userFolder() const {return library.getChildFile("User");}   // request 73: user presets live in Presets/User
     void focusList(){
         table.grabKeyboardFocus();
-        if(sortColumn==6 && !visibleRows.empty())table.scrollToEnsureRowIsOnscreen(0);
+        if((sortColumn==1 || sortColumn==6) && !visibleRows.empty())table.scrollToEnsureRowIsOnscreen(0);
     }
     bool keepCurrentSequence() const {return keepSequence.getToggleState();}
     void setKeepSequence(bool keep){keepSequence.setToggleState(keep,dontSendNotification);prefs.set("keepSequence",keep);}
@@ -118,6 +127,13 @@ public:
     }
     void addFolderPath(const juce::File& folder){auto list=prefs.list("libraryFolders");list.addIfNotAlreadyThere(folder.getFullPathName());prefs.setList("libraryFolders",list);rescan();}
     void applyFilter(){
+        const bool favouritesView=filter.collection=="favourites";
+        if(favouritesView!=sortingFavourites){
+            sortingFavourites=favouritesView;
+            setSortOrder(std::clamp(int(prefs.number(favouritesView?"favouriteSortColumn":"presetSortColumn",favouritesView?1:6)),0,6),
+                         prefs.flag(favouritesView?"favouriteSortAscending":"presetSortAscending",false));
+            return;
+        }
         // Sidebar counts: collections over everything, categories within the collection.
         auto count=[&](const PresetFilter& f){int n=0;for(const auto& e:entries)n+=presetMatches(e,f,favourites)?1:0;return n;};
         collectionRows.refreshing=categoryRows.refreshing=true;
@@ -160,10 +176,21 @@ public:
         const auto index=rows[size_t(next)];if(sameKind)selectKey(entries[index].key);return &entries[index];
     }
     void setCurrent(const std::string& key){current=key;if(!saving)selectKey(key);table.repaint();}
-    bool isFavourite(const std::string& key) const {return favourites.count(key)>0;}
-    void toggleFavourite(const std::string& key){
-        if(key.empty())return;if(!favourites.erase(key))favourites.insert(key);
-        StringArray list;for(const auto& f:favourites)list.add(f);prefs.setList("favourites",list);
+    int rating(const std::string& key) const {
+        const auto it=favourites.find(key);return it==favourites.end()?0:it->second;
+    }
+    bool isFavourite(const std::string& key) const {return rating(key)>0;}
+    void cycleRating(const std::string& key){setRating(key,(rating(key)+1)%4);}
+    void setRating(const std::string& key,int stars){
+        if(key.empty()||stars<0||stars>3||stars==rating(key))return;
+        if(stars==0)favourites.erase(key);else favourites[key]=stars;
+        Array<var> rows;StringArray list;
+        for(const auto& item:favourites){
+            const String id(item.first);list.add(id);
+            rows.add(var(Array<var>{id,item.second}));
+        }
+        prefs.set("presetRatings",JSON::toString(var(rows),true));
+        prefs.setList("favourites",list);
         applyFilter();if(favouritesChanged)favouritesChanged();
     }
     // layered: more than one layer is in use, so the form offers to save a multi (request 240).
@@ -278,7 +305,7 @@ private:
     int detailWidth=320,chipTop=48;
     Preferences& prefs;juce::File library;
     std::vector<PresetEntry> entries;std::vector<size_t> visibleRows;std::vector<std::string> problems;
-    std::set<std::string> favourites;std::string selectedKey,current;bool saving=false;int sortColumn=0;bool sortForwards=true;
+    std::map<std::string,int> favourites;bool sortingFavourites=false;std::string selectedKey,current;bool saving=false;int sortColumn=0;bool sortForwards=true;
     SideList collectionRows,categoryRows;ListBox collections{"Collections"},categories{"Categories"};
     TextEditor search;TextButton clearFilters{"Clear filters"};TableListBox table{"Presets"};
     std::vector<std::unique_ptr<TextButton>> tagChips;
@@ -331,6 +358,13 @@ private:
     const PresetEntry* selectedEntry() const {return entry(selectedKey);}
     void setCategory(const std::string& c){categoryBox.setText(String(c),dontSendNotification);}
     void sortRows(std::vector<size_t>& rows) const {
+        if(sortColumn==1){
+            std::stable_sort(rows.begin(),rows.end(),[&](size_t a,size_t b){
+                const int x=rating(entries[a].key),y=rating(entries[b].key);
+                return sortForwards?x<y:x>y;
+            });
+            return;
+        }
         if(sortColumn==0)return;   // catalogue order: factory list, then user presets by name
         if(sortColumn==6){
             std::stable_sort(rows.begin(),rows.end(),[&](size_t a,size_t b){
@@ -378,7 +412,7 @@ private:
         description.setText(e?String(e->info.description)+(e->layers.empty()?String():"\n\nLayers: "+String(e->layers))+(e->modules.empty()?String():"\n\nModules: "+String(e->modules))+(e->factory()?"":"\n\n"+e->file.getFileName()):(filter.multis?String("Choose a multi from the list. Double-click or press Return to load it with all its layers.")
            :patchTarget.isNotEmpty()?"Choose a patch from the list to load into layer "+patchTarget+". Double-click or press Return to load it."
            :String("Choose a patch from the list. Double-click or press Return to load it.")),dontSendNotification);
-        favouriteButton.setButtonText(e&&isFavourite(e->key)?starOn+" Favourite":starOff+" Favourite");
+        favouriteButton.setButtonText(e?String::repeatedString(starOn,rating(e->key))+String::repeatedString(starOff,3-rating(e->key)):String());
         if(e){nameEdit.setText(e->info.name,false);setCategory(e->info.category);tagsEdit.setText(joinTags(e->info.tags),false);notesEdit.setText(e->info.description,false);}
         note.setText({},dontSendNotification);
         layoutDetails();
@@ -452,25 +486,37 @@ private:
     void paintCell(Graphics& g,int row,int column,int width,int height,bool) override {
         if(row<0||row>=int(visibleRows.size()))return;const auto& e=entries[visibleRows[size_t(row)]];
         g.setFont(font(13));
-        if(column==1){const bool on=isFavourite(e.key);g.setColour(on?orange:paper.withAlpha(.3f));g.drawText(on?starOn:starOff,0,0,width,height,Justification::centred);return;}
+        if(column==1){
+            const int stars=rating(e.key);
+            for(int i=0;i<3;++i){
+                g.setColour(i<stars?orange:paper.withAlpha(.5f));
+                g.drawText(i<stars?starOn:starOff,i*width/3,0,(i+1)*width/3-i*width/3,height,Justification::centred);
+            }
+            return;
+        }
         g.setColour(column==2?paper:paper.withAlpha(.65f));if(column!=2)g.setFont(font(12));
         const String text=column==6?e.updated.formatted("%Y-%m-%d"):column==2?String(e.info.name):column==3?String(e.category()):column==4?String(joinTags(e.info.tags)):(e.factory()?String("Factory"):e.file.getParentDirectory().getFileName());
         g.drawText(text,6,0,width-10,height,Justification::centredLeft,true);
     }
-    void cellClicked(int row,int column,const MouseEvent&) override {
-        if(row>=0&&row<int(visibleRows.size())&&column==1){const auto key=entries[visibleRows[size_t(row)]].key;
-            MessageManager::callAsync([safe=SafePointer<PresetBrowser>(this),key]{if(safe)safe->toggleFavourite(key);});}
+    void cellClicked(int row,int column,const MouseEvent& event) override {
+        if(column!=1||row<0||row>=int(visibleRows.size())||event.getNumberOfClicks()>1)return;
+        const auto key=entries[visibleRows[size_t(row)]].key;
+        const auto& header=table.getHeader();
+        const auto bounds=header.getColumnPosition(header.getIndexOfColumnId(1,true));
+        const int chosen=std::clamp(1+(event.x-bounds.getX())*3/std::max(1,bounds.getWidth()),1,3);
+        const int value=chosen==rating(key)?0:chosen;
+        MessageManager::callAsync([safe=SafePointer<PresetBrowser>(this),key,value]{if(safe)safe->setRating(key,value);});
     }
-    void cellDoubleClicked(int row,int,const MouseEvent&) override {returnKeyPressed(row);}
+    void cellDoubleClicked(int row,int column,const MouseEvent&) override {if(column!=1)returnKeyPressed(row);}
     void returnKeyPressed(int row) override {if(row>=0&&row<int(visibleRows.size())&&load){const auto e=entries[visibleRows[size_t(row)]];load(e);}}
     void selectedRowsChanged(int row) override {
         if(row>=0&&row<int(visibleRows.size())){selectedKey=entries[visibleRows[size_t(row)]].key;if(saving)return;showDetails();}
     }
     void sortOrderChanged(int column,bool forwards) override {
         sortColumn=column;sortForwards=forwards;
-        prefs.set("presetSortColumn",column);prefs.set("presetSortAscending",forwards);
+        prefs.set(sortingFavourites?"favouriteSortColumn":"presetSortColumn",column);prefs.set(sortingFavourites?"favouriteSortAscending":"presetSortAscending",forwards);
         applyFilter();
-        if(sortColumn==6 && !visibleRows.empty())table.scrollToEnsureRowIsOnscreen(0);
+        if((sortColumn==1 || sortColumn==6) && !visibleRows.empty())table.scrollToEnsureRowIsOnscreen(0);
     }
 };
 }

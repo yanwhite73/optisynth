@@ -104,7 +104,7 @@ public:
         zoomLabel.setTooltip("Back to Normal (Cmd 0)");zoomFit.setTooltip("Fit controls to the available space");
         prevPreset.onClick=[this]{stepPreset(-1);};nextPreset.onClick=[this]{stepPreset(1);};
         prevPreset.setTooltip("Previous preset in the browser's current list");nextPreset.setTooltip("Next preset in the browser's current list");
-        favouriteButton.onClick=[this]{browser.toggleFavourite(multiMode?multiKey:presetKey);updatePresetDisplay();};favouriteButton.setTooltip("Favourite this preset");
+        favouriteButton.onClick=[this]{browser.cycleRating(multiMode?multiKey:presetKey);updatePresetDisplay();};favouriteButton.setTooltip("Rate this preset: each click cycles through one, two, three and no stars.");
         presetDisplay.onClick=[this]{showBrowser(!browser.isVisible());};
         savePreset.onClick=[this]{showSaveForm();};savePreset.setTooltip("Save the current sound to the preset library (Cmd S)");
         for(auto* b:{&panelViewButton,&modularViewButton}){b->setRadioGroupId(71);b->setClickingTogglesState(true);
@@ -307,7 +307,7 @@ public:
             FlexBox box;box.flexWrap=FlexBox::Wrap::noWrap;box.alignItems=FlexBox::AlignItems::center;
             for(const auto& i:items)box.items.add(i);
             box.performLayout(Rectangle<float>(24.f,float(y),float(w-48),float(rowHeight)));};
-        lay(rowOne,{gap(narrow?132.f:168.f),fixed(prevPreset,30),fixed(nextPreset,30),fixed(favouriteButton,34,8),
+        lay(rowOne,{gap(narrow?132.f:168.f),fixed(prevPreset,30),fixed(nextPreset,30),fixed(favouriteButton,42,8),
             FlexItem(presetDisplay).withHeight(38).withMinWidth(240).withMaxWidth(560).withFlex(1,1).withMargin(FlexItem::Margin(0,0,0,6)),
             fixed(browseButton,narrow?36.f:100.f,6),fixed(savePreset,narrow?36.f:84.f,6),fixed(variationButton,132,16),space(),
             fixed(panelViewButton,narrow?66.f:74.f),fixed(modularViewButton,narrow?86.f:94.f),fixed(flowButton,narrow?62.f:74.f),fixed(viewMenu,36,14)});
@@ -3025,9 +3025,32 @@ public:
         {PresetFilter f;f.tags={"analog","ambient"};require(filterCount(f)==2,"Tags combine with AND");}
         {PresetFilter f;f.search="prophet";require(filterCount(f)==1&&browser.visibleEntry(0).starter==16,"Search by name");}
         {PresetFilter f;f.search="EUCLIDEAN sequence";require(filterCount(f)==2,"Search words across tags and category");}
-        browser.toggleFavourite("factory:16");browser.toggleFavourite("factory:20");
+        browser.cycleRating("factory:16");browser.cycleRating("factory:20");
         {PresetFilter f;f.collection="favourites";require(filterCount(f)==2,"Favourites collection");}
         {Preferences reread(prefs.file());require(reread.list("favourites").size()==2,"Favourites persist in the settings file");}
+        {
+            browser.setRating("factory:20",3);browser.setRating("factory:18",2);
+            require(browser.visibleEntry(0).starter==20&&browser.visibleEntry(1).starter==18&&browser.visibleEntry(2).starter==16,
+                    "Favourites default to three, two, then one star");
+            TableListBox* table=nullptr;
+            for(auto* child:browser.getChildren())if(auto* t=dynamic_cast<TableListBox*>(child))table=t;
+            require(table&&table->getHeader().isColumnVisible(1),"The rating column is visible");
+            showBrowser(true);
+            {FileOutputStream stream(directory.getChildFile("favourite-ratings.png"));stream.setPosition(0);stream.truncate();
+             require(PNGImageFormat().writeImageToStream(browser.createComponentSnapshot(browser.getLocalBounds()),stream),"Rating capture");}
+            showBrowser(false);
+            PresetBrowser reopened(prefs,browser.libraryFolder());
+            require(reopened.rating("factory:20")==3&&reopened.rating("factory:18")==2,"Exact star counts survive reopening");
+            Preferences legacy(directory.getChildFile("settings/legacy-stars.settings"));
+            legacy.setList("favourites",StringArray{"factory:16"});
+            PresetBrowser migrated(legacy,browser.libraryFolder());
+            require(migrated.rating("factory:16")==1,"Existing favourites start as one star");
+            migrated.cycleRating("factory:16");migrated.cycleRating("factory:16");
+            require(migrated.rating("factory:16")==3,"Header action reaches three stars");
+            migrated.cycleRating("factory:16");
+            require(!migrated.isFavourite("factory:16"),"Cycling past three removes the favourite");
+            browser.setRating("factory:20",1);browser.setRating("factory:18",0);
+        }
         {const auto* e=browser.step("factory:16",1);require(e&&e->key=="factory:20","Next follows the filtered list");
          e=browser.step("factory:20",1);require(e&&e->key=="factory:16","Next wraps");e=browser.step("factory:16",-1);require(e&&e->key=="factory:20","Previous wraps");}
         presetKey.clear();stepPreset(1);
@@ -3252,7 +3275,7 @@ public:
             const auto userCopy=presetFileFor(browser.userFolder(),seed.info.name);
             writePresetFile(userCopy,rackJSON(seed));const auto originalCopy=userCopy.loadFileAsString();
             browser.rescan();
-            if(!browser.isFavourite(key))browser.toggleFavourite(key);
+            if(!browser.isFavourite(key))browser.cycleRating(key);
             setParameter("filter","cutoff_hz",160.f);
             const auto expectedAudio=padAudio(document);
             require(expectedAudio!=originalAudio,"Factory overwrite fixture changes the sound");
@@ -3875,7 +3898,7 @@ private:
         presetDisplay.detail=detail;presetDisplay.repaint();
         updatePatchTarget();   // request 242: the browser names the layer a patch loads into
         const auto& shownKey=multiMode?multiKey:presetKey;   // request 241: the star follows the multi in Multi mode
-        const bool favourite=browser.isFavourite(shownKey);favouriteButton.setButtonText(favourite?starOn:starOff);
+        const bool favourite=browser.isFavourite(shownKey);favouriteButton.setButtonText(favourite?starOn+String(browser.rating(shownKey)):starOff);
         favouriteButton.setColour(TextButton::textColourOffId,favourite?orange:paper);favouriteButton.setEnabled(!shownKey.empty());
         browser.setCurrent(browser.showingMultis()?multiKey:presetKey);
     }

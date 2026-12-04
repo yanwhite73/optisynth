@@ -155,7 +155,7 @@ struct PresetFilter {
     std::set<std::string> tags;     // all must match
     std::string search;             // every word must appear
 };
-inline bool presetMatches(const PresetEntry& e,const PresetFilter& f,const std::set<std::string>& favourites) {
+inline bool presetMatches(const PresetEntry& e,const PresetFilter& f,const std::map<std::string,int>& favourites) {
     if(f.collection=="favourites"&&!favourites.count(e.key))return false;
     if(f.collection=="factory"&&!e.factory())return false;
     if(f.collection=="user"&&e.factory())return false;
