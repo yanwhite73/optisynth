@@ -18,8 +18,12 @@ struct SampleBuffer {
     std::vector<float> left, right; // right is empty for mono files
     size_t onset = 0;               // first sample of the strike
     float peak = 1;                 // absolute peak after the onset
-    bool stereo() const { return !right.empty(); }
-    size_t frames() const { return left.size(); }
+    // Imported rack strokes share the immutable decoded channels with the sample bank.
+    std::shared_ptr<const std::vector<float>> sharedLeft, sharedRight;
+    const std::vector<float>& leftChannel() const { return sharedLeft ? *sharedLeft : left; }
+    const std::vector<float>& rightChannel() const { return sharedRight ? *sharedRight : right; }
+    bool stereo() const { return !rightChannel().empty(); }
+    size_t frames() const { return leftChannel().size(); }
 };
 using SamplePtr = std::shared_ptr<const SampleBuffer>;
 

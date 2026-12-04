@@ -535,6 +535,21 @@ public:
         require(card->drum->isEditorOpen(),"the Drums shortcut opens the editor");
         auto* view=card->drum->openEditor();   // already open: returns the editor and keeps it visible
         require(view!=nullptr,"editor instance");
+        {
+            const auto original=view->data();
+            require(view->createVariation(drum::Variation::GhostAnswers),"write ghost answers to a new part");
+            require(view->data().parts.back().lanes[0]==original.parts.front().lanes[0],"variation preserves doum");
+            require(view->data().parts.back().name=="Ghost answers" && view->data().parts.size()==original.parts.size()+1,"new part selected");
+            view->undo();require(view->data()==original && view->editingPart()==0,"undo restores original arrangement and editing position");
+            for(int index:{66,67}){
+                auto example=readRack(rackJSON(factoryDocument(index,.7f)));
+                prepareSamples(example);
+                require(example.samples.size()==2 && example.samples.begin()->second.data && example.samples.rbegin()->second.data,"two portable velocity recordings reload");
+                require(example.graph.nodes.front().drum->parts[0].lanes[0]==example.graph.nodes.front().drum->parts[1].lanes[0],"example keeps its bass anchor");
+                auto heard=rollListen(example,2.);
+                require(heard.finite && heard.peak>.01 && heard.peak<1,"sampled example renders with headroom");
+            }
+        }
         int sampled=0;
         if(auto bank=drumSample("HDrumL_Hit_v2_rr1_Sum.wav"))sampled=int(bank->frames());
         snap(*view,"optidrummer-editor.png");
@@ -2927,7 +2942,14 @@ public:
         require(parseTags(" Warm, Berlin School ,poly_mod,warm,, ")==std::vector<std::string>{"warm","berlin-school","poly-mod"},"Tag normalisation and de-duplication");
         auto filterCount=[&](PresetFilter f){browser.filter=std::move(f);browser.applyFilter();return browser.visibleCount();};
         {PresetFilter f;f.category="Pad";require(filterCount(f)==6,"Pad category");}
-        {PresetFilter f;f.category="Drums";f.collection="factory";require(filterCount(f)==11,"Drums category: the six Optidrummer kits, rim study and four hand-drum patches (request 238)");}   // five analog and wavetable pads, and Frozen vowels (request 216)
+        {PresetFilter f;f.category="Drums";f.collection="factory";
+            const int count=filterCount(f);
+            std::set<int> visible;
+            for(int row=0;row<count;++row)visible.insert(browser.visibleEntry(row).starter);
+            for(const auto& entry:factoryPresets())
+                require((visible.count(entry.starter)!=0)==(entry.info.category=="Drums"),"Drums filter lists every factory drum patch");
+            require(visible.count(66)&&visible.count(67),"Both new drum arrangements are in Browse");
+        }
         {PresetFilter f;f.tags={"granular","sample"};require(filterCount(f)==3,"The granular and sample tags find the grain sampler patches");}
         {PresetFilter f;f.category="Ostinato";require(filterCount(f)==2&&((browser.visibleEntry(0).starter==24&&browser.visibleEntry(1).starter==49)||(browser.visibleEntry(0).starter==49&&browser.visibleEntry(1).starter==24)),"Ostinato category");}
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
@@ -4135,6 +4157,38 @@ private:
                 if(!presetDirty){presetDirty=true;updatePresetDisplay();}
                 publishDrumPattern(id,data);
             };
+            view->strokePath=[this,id](int lane,int stroke,int strength)->String{
+                auto it=document.samples.find(drumStrokeKey(id,lane,stroke,strength));
+                return it==document.samples.end()?String{}:String(it->second.path);
+            };
+            view->assignStroke=[this,id](int lane,int stroke,int strength,String choice){
+                const auto key=drumStrokeKey(id,lane,stroke,strength);
+                const auto previous=handles.find(id);
+                const auto handle=previous==handles.end()?std::shared_ptr<Controls>{}:previous->second;
+                const auto preset=presetKey;
+                const int sourceLayer=layer;
+                auto safe=SafePointer<RackSynth>(this);
+                auto apply=[safe,id,key,handle,preset,sourceLayer](String path){
+                    if(!safe||safe->loading||safe->layer!=sourceLayer||safe->presetKey!=preset||safe->modelOf(id)!="drum.machine")return;
+                    const auto at=safe->handles.find(id);
+                    if((at==safe->handles.end()?nullptr:at->second)!=handle)return;
+                    auto next=safe->document;
+                    if(path.isEmpty())next.samples.erase(key);else next.samples[key]={path.toStdString(),{},{}};
+                    safe->commit(std::move(next),id,{},true);
+                };
+                if(choice!="@personal"&&choice!="@bundled"){
+                    MessageManager::callAsync([apply,choice]{apply(choice);});return;
+                }
+                const File bundled(drumSampleFolder());
+                const auto personal=lastDrumFolder.isDirectory()?lastDrumFolder:File::getSpecialLocation(File::userMusicDirectory);
+                chooser=std::make_unique<FileChooser>("Choose a stroke recording",choice=="@bundled"?bundled:personal,"*.wav");
+                chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,
+                    [safe,apply,bundled](const FileChooser& c){
+                        auto file=c.getResult();if(!safe||file==File())return;
+                        if(file.getParentDirectory()==bundled)apply("builtin:drum/"+file.getFileName());
+                        else {safe->lastDrumFolder=file.getParentDirectory();apply(file.getFullPathName());}
+                    });
+            };
             // A kit brings its own sounds and patterns: rebuild the node off the audio thread.
             view->kitChanged=[this,id](int kit){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),id,kit]{if(safe)safe->changeDrumKit(id,kit);});};
         }
@@ -4145,12 +4199,16 @@ private:
         if(auto* card=hardware.find(id);card&&card->drum)card->drum->setData(data);
         if(editor.instance==id&&editor.drum)editor.drum->setData(data);
     }
+    File lastDrumFolder;
     bool changeDrumKit(const std::string& id,int kit){
         auto next=document;
         for(auto& n:next.graph.nodes)if(n.id==id&&n.type=="drum.machine"){
             // Lane offsets belong to the old kit's lanes; what plays, fill, level and run carry over.
             n.parameters.erase(std::remove_if(n.parameters.begin(),n.parameters.end(),[](const auto& p){return p.first=="kit"||p.first.rfind("lane",0)==0;}),n.parameters.end());
             n.parameters.push_back({"kit",float(kit)});
+            for(auto it=next.samples.begin();it!=next.samples.end();){
+                if(sampleOwner(next.graph,it->first)==&n)it=next.samples.erase(it);else ++it;
+            }
             n.drum=drumFactoryArrangement(kit);
         }
         return commit(std::move(next),id);
@@ -4646,7 +4704,9 @@ private:
         String text;for(const auto& c:document.graph.connections)text+=String(c.source.node)+"."+String(c.source.port)+"  >  "+String(c.destination.node)+"."+String(c.destination.port)+"\n";
         routes.setText(text,false);rack.updateContent();refreshing=false;
         std::map<std::string,std::string> openEditors;
+        std::map<std::string,std::pair<int,int>> drumSelection;
         auto remember=[&](const ModulePanel& p){
+            if(!switchingLayer&&p.drum&&p.drum->isEditorOpen())drumSelection[p.instance]=p.drum->selection();
             if(!switchingLayer&&p.sequencerWindowOpen())openEditors[p.instance]=p.current;   // a layer switch closes the old layer's windows
         };
         remember(editor);
@@ -4654,7 +4714,11 @@ private:
         rebuildHardware();synthPanel.build(document);
         selectNode(preferred);
         for(const auto& [id,model]:openEditors)
-            if(auto* card=hardware.find(id);card && card->current==model)card->openSequencerWindow();
+            if(auto* card=hardware.find(id);card && card->current==model){
+                if(card->drum && drumSelection.count(id)){
+                    auto* view=card->drum->openEditor();view->selectPart(drumSelection[id].first);view->selectLane(drumSelection[id].second);
+                }else card->openSequencerWindow();
+            }
         updateWindowShortcuts();
         repaint();
     }

@@ -54,6 +54,12 @@ void sampleChecks(){
     auto good=fixture();bool allRejected=true;
     for(size_t i=0;i<good.size();++i)allRejected&=rejects(Bytes(good.begin(),good.begin()+i));
     check(allRejected,"Every truncated WAV prefix rejected");
+    auto tagged=good;chunk(tagged,"ID3 ",{1,2,3});
+    const auto declared=uint32_t(tagged.size()-9);
+    for(int i=0;i<4;++i)tagged[4+i]=uint8_t(declared>>(8*i));
+    check(decodeWave(tagged)->mono==decodeWave(good)->mono,"Complete trailing metadata can have its alignment byte outside the RIFF size");
+    tagged.resize(tagged.size()-2);
+    check(rejects(tagged),"A missing metadata payload byte is still rejected");
     auto bad=good;bad[32]=0xff;check(rejects(bad),"Unsupported WAV tag rejected");
     bad=good;bad[44]=1;check(rejects(bad),"Invalid frame alignment rejected");
     bad=good;bad[16]=0xff;bad[17]=0xff;bad[18]=0xff;bad[19]=0xff;check(rejects(bad),"Oversized chunk rejected before allocation");

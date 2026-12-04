@@ -70,6 +70,24 @@ static void drumModuleChecks() {
         try { Runtime bad(graph({{"lane1_tone", 3.f}})); } catch (const std::invalid_argument&) { threw = true; }
         check(threw, "Out-of-range Optidrummer parameters are refused");
     }
+    {
+        auto soft=demoSample();
+        auto strong=std::make_shared<SampleData>(*soft);
+        for(size_t i=0;i<strong->mono.size();++i)
+            strong->mono[i]=.7f*std::sin(float(i)*.086f)*std::exp(-float(i)/3000);
+        auto key=drumStrokeKey("drums",0,0,0);
+        auto second=drumStrokeKey("drums",0,0,1);
+        auto audition=[&](SampleBank samples,float velocity,int pitch){
+            Runtime r(graph(),samples);
+            NoteEventBlock keys;keys.begin(480);keys.push({0,1,1,NoteEventKind::On,pitch,velocity});
+            return play(r,.3,false,&keys).l;
+        };
+        const SampleBank both={{key,soft},{second,strong}};
+        const auto quiet=audition(both,.24f,36),loud=audition(both,.89f,36);
+        check(quiet==audition({{key,soft}},.24f,36) && loud==audition({{second,strong}},.89f,36),"Soft and strong recordings select by velocity");
+        check(rms(loud)>.001 && loud!=audition({{key,soft}},.89f,36),"The strong recording changes the sounding pad");
+        check(audition(both,.89f,37)==audition({},.89f,37),"Stroke assignment leaves the neighbouring pad identical");
+    }
     // The pattern text survives a round trip for every factory kit; damaged text is refused.
     for (int kit = 0; kit < int(drum::factoryKitNames().size()); ++kit) {
         const auto a = drumFactoryArrangement(kit);

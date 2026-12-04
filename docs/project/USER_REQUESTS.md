@@ -2582,6 +2582,8 @@ ok now optidrummer needs more work, at the moment it only loads presets
 more samples, patterns, logic - look at my other projects and the notes Ive described about musical goals
 ```
 
+The editor, stroke assignments and listening examples are documented in [the drum-machine design](../architecture/DRUM_MACHINE.md#writing-a-drum-part).
+
 ## 267 — Stay with open source; what remains?
 
 ```text

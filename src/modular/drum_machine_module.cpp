@@ -53,7 +53,7 @@ const char* laneFields[DrumLaneControlCount] = {"mute", "level", "tune", "decay"
 
 class DrumMachine final : public AudioModule {
 public:
-    explicit DrumMachine(const NodeSpec& node) : spec_(panel(node.type)) {
+    DrumMachine(const NodeSpec& node, const SampleBank& assets) : spec_(panel(node.type)) {
         for (size_t i = 0; i < spec_.parameters.size(); ++i) controls->values[i] = spec_.parameters[i].initial;
         for (const auto& saved : node.parameters) {
             const auto p = std::find_if(spec_.parameters.begin(), spec_.parameters.end(), [&](const Parameter& x) { return x.id == saved.first; });
@@ -63,6 +63,49 @@ public:
         }
         kitIndex_ = std::clamp(int(std::lround(controls->values[DrumKit].load())), 0, int(drum::factoryKitNames().size()) - 1);
         drum::Kit kit = drumKit(kitIndex_);
+        std::map<SamplePtr, drum::SamplePtr> converted;
+        for (size_t lane = 0; lane < kit.lanes.size(); ++lane) {
+            for (int stroke = 0; stroke < 4; ++stroke) {
+                drum::SampleSet set;
+                for (int strength = 0; strength < 2; ++strength) {
+                    auto found = assets.find(drumStrokeKey(node.id, int(lane), stroke, strength));
+                    if (found == assets.end() || !found->second) continue;
+                    const auto& source = found->second;
+                    auto& buffer = converted[source];
+                    if (!buffer) {
+                        auto sample = std::make_shared<drum::SampleBuffer>();
+                        sample->rate = source->rate;
+                        sample->sharedLeft = {source, source->left.empty() ? &source->mono : &source->left};
+                        if (!source->right.empty()) sample->sharedRight = {source, &source->right};
+                        sample->onset = source->strikeStart;
+                        sample->peak = source->strikePeak;
+                        if (sample->stereo()) {
+                            // Out-of-phase stereo hits can disappear in the mono analysis.
+                            const auto& left = sample->leftChannel();
+                            const auto& right = sample->rightChannel();
+                            sample->peak = .001f;
+                            for (size_t i=0;i<left.size();++i)
+                                sample->peak=std::max({sample->peak,std::abs(left[i]),std::abs(right[i])});
+                            sample->onset=0;
+                            while(sample->onset+1<left.size() &&
+                                  std::max(std::abs(left[sample->onset]),std::abs(right[sample->onset]))<sample->peak*.012f)
+                                ++sample->onset;
+                        }
+                        buffer = std::move(sample);
+                    }
+                    set.files.push_back(buffer);
+                }
+                if (set.empty()) continue;
+                set.velocityLayers = int(set.files.size());
+                auto& voice = kit.lanes[lane].voices[size_t(stroke)];
+                const auto gain = voice.level;
+                voice = drum::VoiceSpec{};
+                voice.level = gain;
+                auto& body = voice.layers[drum::kBody];
+                body.source = drum::Source::Sample;
+                body.sample.set = std::move(set);
+            }
+        }
         lanes_ = std::min<int>(int(kit.lanes.size()), drumLanes);
         for (int l = 0; l < lanes_; ++l) { baseLevel_[size_t(l)] = kit.lanes[size_t(l)].level; baseMacros_[size_t(l)] = kit.lanes[size_t(l)].macros; }
         baseMaster_ = kit.master;
@@ -160,7 +203,10 @@ Panel drumMachinePanel() {
     return p;
 }
 
-std::unique_ptr<AudioModule> makeDrumMachine(const NodeSpec& n) { return std::make_unique<DrumMachine>(n); }
+std::unique_ptr<AudioModule> makeDrumMachine(const NodeSpec& n, const SampleBank& assets) { return std::make_unique<DrumMachine>(n, assets); }
+std::string drumStrokeKey(const std::string& node, int lane, int stroke, int strength) {
+    return node + "__drum_" + std::to_string(lane * 8 + stroke * 2 + strength);
+}
 
 void setDrumSampleFolder(const std::string& folder) {
     std::lock_guard<std::mutex> lock(libraryMutex);
@@ -169,16 +215,28 @@ void setDrumSampleFolder(const std::string& folder) {
 }
 std::string drumSampleFolder() { std::lock_guard<std::mutex> lock(libraryMutex); return currentFolder(); }
 
-drum::SamplePtr drumSample(const std::string& name) {
-    std::lock_guard<std::mutex> lock(libraryMutex);
+namespace {
+std::string indexedPath(const std::string& name) {
     if (!indexed) {
         indexed = true;
         const auto folder = currentFolder();
         if (!folder.empty()) scanFolder(folder, fileIndex);
     }
+    const auto found=fileIndex.find(name);
+    return found==fileIndex.end()?std::string{}:found->second;
+}
+} // namespace
+
+std::string drumRecordingPath(const std::string& name) {
+    std::lock_guard<std::mutex> lock(libraryMutex);
+    return indexedPath(name);
+}
+drum::SamplePtr drumSample(const std::string& name) {
+    std::lock_guard<std::mutex> lock(libraryMutex);
     if (auto c = sampleCache.find(name); c != sampleCache.end()) return c->second;
     drum::SamplePtr s;
-    if (auto f = fileIndex.find(name); f != fileIndex.end()) s = drum::loadWav(f->second);
+    const auto path=indexedPath(name);
+    if (!path.empty()) s = drum::loadWav(path);
     sampleCache[name] = s;
     return s;
 }

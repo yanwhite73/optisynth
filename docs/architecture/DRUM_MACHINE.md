@@ -391,3 +391,25 @@ Velocity and probability use percentages. Timing moves a strike up to half a ste
 **Delay throw** uses the kit delay. The normal throw briefly opens the lane send. **Last repeat only** sends the final strike and its own tail, keeping other voices out of the extra send. The ordinary lane delay and reverb still sound. **Roll role hits** regenerates only the selected lane's steps and retains its timing and evolution. Undo restores the exact previous pattern.
 
 In **Optidrummer / Fourth-cycle rim**, Organic drift’s doum and neighbouring lanes keep their original parts. Tak step 15 has two strikes on pass four, a shorter decay and an 85% final-repeat throw. At 96 BPM the rim strikes fall at 9.6875 and 9.765625 seconds from the start. The first added delay return appears at 10.2345 seconds. The dry audition turns only that extra send down to zero.
+
+
+## Writing a drum part
+
+Open **Drums**, choose a part and click **New variation…**. The editor copies the part, writes the response and loops the copy immediately. The original part and the song chain are preserved. **Undo** returns to the previous part and playback selection. Choose **Song** to hear the chain again. To include the new part in the song, add an entry and select its part letter. Muted and zero-level lanes are skipped when choosing the response. A dimmed variation has no suitable lane, free placement or compatible paired grid in this part.
+
+| Variation | What you hear |
+| --- | --- |
+| Ghost answers | A few quiet, slightly late strokes on the ghost hand or a rim, tak or clap. The generator uses empty weaker positions, leaves programmed strokes intact and gives new strokes individual probabilities. |
+| Interlocking tops | A shaker, hat or ride fills gaps between written hat accents, or between bass strokes when there is no separate hat lane. Accents and quieter strokes share one line. Different lane lengths can move that relationship on later cycles. |
+| Dub throws | A sparse tom, blip, bell or percussion line leaves the first two repeat positions free at the kit's delay time. Only the last hit of each double gets the extra send. The kit's underlying send remains audible. |
+| Tihai to sam | On a matching full-cycle dayan/bayan grid the two hands play a three-bol phrase three times. The last Dha strikes with both hands on step one when the part loops. This operation belongs to the tabla kit. |
+
+Tops and dub write a new response on one lane and turn off that lane's automatic evolution so the written rests can be heard. Other lanes keep their evolution, velocities, locks and timing. Ghosts add strokes without removing the lane's existing motion.
+
+**Stroke sounds…** opens the selected lane's articulations. Choose a stroke, then its **Soft** or **Strong** slot. Choose a cabasa rub, guiro scrape, clave, snare tap or other sound from the grouped list, browse the full bundled library, or open a personal WAV. A single recording covers all velocities. With both assigned, velocities below half select Soft and those at or above half select Strong. Clearing both restores the kit voice for that stroke. Choosing another kit replaces the sounds and patterns. The folder for personal WAVs is remembered during the session.
+
+Bundled references travel by filename. Personal WAVs remain at their original paths, with their fingerprints stored on save. Optisynth prepares the samples before swapping the playing rack. Each edited stereo stroke shares its decoded audio with the rack's sample bank. The 16 added VCSL recordings were available in the Tap Drum archive and are included in the existing CC0 manifest. No recordings from the personal Audiopool libraries are redistributed. [VCSL manifest](../../tools/drum_samples/vcsl_manifest.txt)
+
+**Hide and grain** plays two bars of doum and cabasa, then two bars with a ghost-hand answer. **Wood into wire** plays two bars of claves over a kick, then gives the echo tom a last-repeat throw. Both are editable factory patches in the Drums category.
+
+The distinction between an anchor and an answer comes from Optiseq's genre cards. Opticompose's linear-drumming and dub studies informed the placement of upper strokes and the space for repeats. Tap Drum's separation of a strike recording from a performance informed the sound assignment. The ghost timing and probability ranges are compositional choices. [Optiseq genre cards](../../../ableton/sequencer/docs/research/drum_genre_rule_cards.md) · [Opticompose rhythm studies](../../../optimystery-compose/research/drum_patterns_reference.md) · [Tap Drum guide](../../../drumIdea/docs/USER_GUIDE.md)

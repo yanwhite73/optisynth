@@ -12,6 +12,95 @@ const char* partLetter(int part) {
     return letters[std::clamp(part, 0, kMaxParts - 1)];
 }
 
+bool varyPart(Part& part, Variation mode, const std::vector<Role>& roles,
+              const Cycle& cycle, float delayBeats, uint32_t seed, const std::vector<bool>& audible) {
+    Rng rng(seed);
+    auto first = [&](std::initializer_list<Role> choices) -> int {
+        for (Role role : choices) {
+            for (size_t lane=0;lane<roles.size();++lane)
+                if (roles[lane]==role && (audible.empty() || (lane<audible.size() && audible[lane]))) return int(lane);
+        }
+        return -1;
+    };
+    if (mode == Variation::Tihai) {
+        int right = first({Role::Dayan}), left = first({Role::Bayan});
+        if (right < 0 || left < 0) return false;
+        auto& a = part.lanes[size_t(right)];
+        auto& b = part.lanes[size_t(left)];
+        if (a.length != b.length || a.stepBeats != b.stepBeats ||
+            a.length != cycle.stepsAt(a.stepBeats) || a.length < 16) return false;
+        auto phrase = buildTihai({Bol::Ti, rng.uni()<.5f?Bol::Na:Bol::Tin, Bol::Dha},
+                                       1 + int(rng.next()%3), a.length);
+        for (int s=phrase.start; s<a.length; ++s) a.steps[size_t(s)] = b.steps[size_t(s)] = {};
+        a.steps[0] = b.steps[0] = {};
+        phrase.positions.back() = 0; // the last Dha lands on the next sam when the part loops
+        writeBols(phrase.positions,phrase.bols,a,b,.88f);
+        part.name = "Tihai to sam";
+        return true;
+    }
+    const int target = mode==Variation::GhostAnswers ? first({Role::Ghost,Role::Rim,Role::Tak,Role::Clap}) :
+                       mode==Variation::DubThrows ? first({Role::Tom,Role::Blip,Role::Bell,Role::Perc}) :
+                       first({Role::Shaker,Role::Hats,Role::Ride});
+    if (target<0) return false;
+    auto& lane=part.lanes[size_t(target)];
+    if (!lane.length) lane.length=std::clamp(cycle.stepsAt(lane.stepBeats),1,kMaxSteps);
+    const int anchor= mode==Variation::InterlockingTops && first({Role::Hats})!=target && first({Role::Hats})>=0 ?
+                      first({Role::Hats}) : first({Role::Doum,Role::Kick,Role::Bayan});
+    auto occupied = [&](int s) {
+        if(anchor<0) return false;
+        const auto& other=part.lanes[size_t(anchor)];
+        const float index=s*lane.stepBeats/other.stepBeats;
+        return other.length && std::abs(index-std::round(index))<.01f &&
+               other.steps[size_t(int(std::lround(index))%other.length)].on();
+    };
+    std::vector<int> candidates;
+    for(int s=0;s<lane.length;++s)
+        if(!occupied(s) && (mode!=Variation::GhostAnswers ||
+           cycle.strength(s*lane.stepBeats/cycle.pulseBeats)<.7f)) candidates.push_back(s);
+    for(size_t n=candidates.size();n>1;--n) std::swap(candidates[n-1],candidates[rng.next()%n]);
+    if(mode==Variation::GhostAnswers) {
+        int added=0;
+        for(int s:candidates){
+            auto& hit=lane.steps[size_t(s)];
+            if(hit.velocity>0 || hit.muted)continue;
+            hit.velocity=.23f+.18f*rng.uni(); hit.micro=.045f+.08f*rng.uni();
+            hit.probability=.65f+.25f*rng.uni();
+            if(++added>=std::max(2,lane.length/8))break;
+        }
+        if(!added)return false;
+        part.name="Ghost answers";
+    } else {
+        if(candidates.empty())return false;
+        auto written=lane;
+        written.clear(); written.evolve={};
+        if(mode==Variation::DubThrows){
+            EchoSpec echo; echo.delaySteps=delayBeats/lane.stepBeats;
+            std::array<bool,kMaxSteps> reserved{};
+            for(int s:candidates){
+                if(reserved[size_t(s)])continue;
+                placeWithDelay(written,{s},1,.72f,echo,DelayMode::EchoCompletes,rng.next());
+                if(!written.steps[size_t(s)].on())continue;
+                for(int repeat=1;repeat<=2;++repeat)
+                    reserved[size_t(int(std::lround(s+repeat*echo.delaySteps))%written.length)]=true;
+                if(written.hits()>=std::max(1,lane.length/12))break;
+            }
+            if(!written.hits())return false;
+            for(auto& hit:written.steps)if(hit.on()){hit.ratchet=2;hit.send=.82f;hit.lastRepeatSend=true;}
+            part.name="Dub throws";
+        } else {
+            const auto count=std::min<int>(int(candidates.size()),std::max(2,lane.length/3));
+            for(int i=0;i<count;++i){
+                auto& hit=written.steps[size_t(candidates[size_t(i)])];
+                hit.velocity=(i%3==0?.68f:.36f)+.14f*rng.uni();
+                hit.micro=.09f*rng.bi();
+            }
+            part.name="Interlocking tops";
+        }
+        lane=std::move(written);
+    }
+    return true;
+}
+
 Arrangement factoryArrangement(const Kit& kit) {
     Arrangement a;
     a.parts = kit.parts;

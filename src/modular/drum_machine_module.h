@@ -14,11 +14,13 @@ constexpr int drumIndex(int lane, int field) { return DrumGlobalCount + lane * D
 std::string drumLaneKey(int lane, const char* field); // "lane3_tone"
 
 Panel drumMachinePanel();
-std::unique_ptr<AudioModule> makeDrumMachine(const NodeSpec&);
+std::unique_ptr<AudioModule> makeDrumMachine(const NodeSpec&, const SampleBank& = {});
+std::string drumStrokeKey(const std::string& node, int lane, int stroke, int strength);
 // Folder searched by file name (recursively) for the factory kits' samples. The app's
 // default is Contents/Resources/Optidrummer inside its bundle.
 void setDrumSampleFolder(const std::string&);
 std::string drumSampleFolder();
+std::string drumRecordingPath(const std::string& name);
 // Loads (once) and returns a factory sample; preparation threads only.
 drum::SamplePtr drumSample(const std::string& name);
 // A factory kit by index, with samples, and its patterns without loading samples.

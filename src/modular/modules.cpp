@@ -522,10 +522,10 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
         if(isReferenceSequencer(id))referenceSequencerPorts(id,type);
         if(id=="sample.grain")grainSamplerPorts(type);
         if(id=="drum.machine")type.outputs={{"out",SignalType::Audio,false,2}};
-        type.create=[id,assets=(id=="sample.player"||id=="sample.grain"||handdrum::isHandDrum(id))?samples:SampleBank{},engines=id=="spectral.engine"?spectral:SpectralBank{}](const NodeSpec& n,const PrepareContext& c)->std::unique_ptr<PreparedModule> {
+        type.create=[id,assets=(id=="drum.machine"||id=="sample.player"||id=="sample.grain"||handdrum::isHandDrum(id))?samples:SampleBank{},engines=id=="spectral.engine"?spectral:SpectralBank{}](const NodeSpec& n,const PrepareContext& c)->std::unique_ptr<PreparedModule> {
             if(c.sampleRate!=48000 || c.maximumBlock>quantum) throw std::invalid_argument("Module requires 48 kHz / <=24 frame blocks");
             if(id=="seq.memory")return std::make_unique<MemorySequence>(n);
-            if(id=="drum.machine")return makeDrumMachine(n);
+            if(id=="drum.machine")return makeDrumMachine(n,assets);
             if(isAnalog(id))return makeAnalog(n,c);
             if(id=="seq.chord_arp")return std::make_unique<ChordArp>(n);
             if(isSequencer(id))return makeSequencer(n);

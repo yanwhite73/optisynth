@@ -2297,3 +2297,18 @@ Two sessions append to `USER_REQUESTS.md` at once.
 **Prevention.**
 - Right before appending, read the file's current last request number, including uncommitted lines.
 - Stage only your own lines: build the staged copy from `HEAD` plus your own entry, and check `git diff --cached` before committing.
+
+
+## 4 December 2026 — Optidrummer stroke recordings and part variations (request 266)
+
+The drum review pointed to Optiseq's anchor/answer roles, Opticompose's interlocking percussion and Tap Drum's separation of a rhythm from its strike sounds. The editor now writes independently editable sections over a shared bass part and assigns recorded strokes by articulation and strength. The two demonstration patches save the actual arrangements and portable recording references. [Playing instructions and research links](../architecture/DRUM_MACHINE.md#writing-a-drum-part)
+
+The first native pass exposed a musical editing regression. Undo after making a variation reinstated the notes but selected the last pre-existing part. The history now retains the selected part and playback choice for structural edits. The corrected test follows Undo with another grid edit and verifies the actual part that changed.
+
+A personal-library recall test exposed a separate compatibility issue. The Organic Loops riq files end with an odd-sized ID3 chunk. The payload is complete and its pad byte sits immediately outside the RIFF's declared length. The common WAV decoder now accepts that final alignment while still rejecting a missing payload byte. The regression fixtures exercise both cases. The sample-bank test triggers soft and hard MIDI notes and compares neighbouring pad audio sample for sample.
+
+All 138 bundled WAVs decoded. One personal riq recording survived save, recall and a render comparison. Two seeds for each available operation on the saved parts produced 212 four-cycle renders across 11 drum patches. All sounded and 196 differed from their source above 0.00001 stereo RMS. There were 176 such differences in the shorter first-cycle comparison. All 16 unchanged four-cycle comparisons came from the saved “Optidrummer variation 1”, where the preferred shaker and bell were muted. The editor now skips muted and zero-level lanes, follows the next eligible role and dims operations that have no available target. [Before the correction](../../build/reviews/optidrummer-0.0.83/before-muted-lane-fix.csv) · [Stereo auditions](../../build/auditions/optidrummer-0.0.83)
+
+The native suite and 356 drum checks completed on the final revision, including the muted-shaker regression. The drum checks passed in optimized and sanitizer builds. The modular qualification completed 794 optimized and 779 sanitized checks. The modular sanitizer again emitted two numeric-conversion diagnostics in the vendored 4ms Ensemble Oscillator at numtypes.hh line 247. A first sanitizer run was terminated under host paging pressure. A second run completed with a smaller allocation quarantine. [Native review](../../build/reviews/optidrummer-0.0.83/release)
+
+After correcting lane eligibility, all 212 four-cycle renders differed from their source above the same threshold. The installed 0.0.83 binary matches the signed candidate (SHA-256 10e84f41b584c59065d3fa9d0a30d2e7bc43f6df25ea2014baf6f7f253893fa5). [Final four-cycle comparisons](../../build/reviews/optidrummer-0.0.83/four-cycle-variations.csv)

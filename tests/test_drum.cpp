@@ -466,6 +466,38 @@ void evolving() {
 }
 
 void kits() {
+    for(const auto& name:factoryKitNames()){
+        auto kit=factoryKit(name,stubLoader());
+        std::vector<Role> roles;
+        for(const auto& l:kit.lanes)roles.push_back(l.role);
+        for(auto mode:{Variation::GhostAnswers,Variation::InterlockingTops,Variation::DubThrows,Variation::Tihai}){
+            for(uint32_t seed:{1u,266u,0xffffffffu}){
+                auto part=kit.parts.front();
+                auto repeat=part;
+                const bool made=varyPart(part,mode,roles,kit.cycle,kit.delay.beats,seed);
+                check(made==varyPart(repeat,mode,roles,kit.cycle,kit.delay.beats,seed) && part.lanes==repeat.lanes,"Seed reproduces the same written steps");
+                if(!made)continue;
+                int changed=0;
+                for(size_t l=0;l<roles.size();++l)changed+=!(part.lanes[l]==kit.parts.front().lanes[l]);
+                check(changed==(mode==Variation::Tihai?2:1),"Only response lanes are rewritten");
+                if(mode==Variation::Tihai)check(part.lanes[0].steps[0].on()&&part.lanes[1].steps[0].on(),"Both hands land on sam");
+                else for(size_t l=0;l<roles.size();++l)if(roles[l]==Role::Kick||roles[l]==Role::Doum)
+                    check(part.lanes[l]==kit.parts.front().lanes[l],"Bass anchor survives variation exactly");
+                auto arr=factoryArrangement(kit);arr.parts[0]=part;validate(arr);
+                check(parseArrangement(arrangementText(arr))==arr,"Written variation survives save and load");
+            }
+        }
+    }
+    {
+        auto kit=factoryKit("Organic drift",stubLoader());
+        auto part=kit.parts.front();const auto before=part;
+        std::vector<Role> roles;for(const auto& lane:kit.lanes)roles.push_back(lane.role);
+        std::vector<bool> audible(roles.size(),true);audible[5]=false; // muted Seeds, Shaker still plays
+        check(varyPart(part,Variation::InterlockingTops,roles,kit.cycle,kit.delay.beats,266,audible)
+              && part.lanes[5]==before.lanes[5] && !(part.lanes[7]==before.lanes[7]),"Tops choose an audible shaker and preserve the muted lane");
+        audible.assign(roles.size(),false);
+        check(!varyPart(part,Variation::DubThrows,roles,kit.cycle,kit.delay.beats,266,audible),"Unavailable responses stay disabled when all targets are muted");
+    }
     check(factoryKitNames().size() == 6 && factoryKitNames()[0] == "Organic drift", "Six factory kits, organic first");
     for (const auto& name : factoryKitNames()) {
         Kit k = factoryKit(name, stubLoader());

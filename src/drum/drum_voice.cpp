@@ -224,7 +224,7 @@ const SampleBuffer* SampleSet::choose(float velocity, uint32_t roundRobin) const
 }
 
 float Voice::SampleState::readL(double pos) const {
-    const auto& d = buffer->left;
+    const auto& d = buffer->leftChannel();
     const size_t i = size_t(pos);
     const float f = float(pos - double(i));
     const float xm1 = d[i - 1], x0 = d[i], x1 = d[i + 1], x2 = d[i + 2];
@@ -233,7 +233,7 @@ float Voice::SampleState::readL(double pos) const {
     return ((c3 * f + c2) * f + c1) * f + x0;
 }
 float Voice::SampleState::readR(double pos) const {
-    const auto& d = buffer->right;
+    const auto& d = buffer->rightChannel();
     const size_t i = size_t(pos);
     const float f = float(pos - double(i));
     const float xm1 = d[i - 1], x0 = d[i], x1 = d[i + 1], x2 = d[i + 2];
