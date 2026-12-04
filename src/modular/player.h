@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
+#include <optional>
 
 namespace optisynth {
 // Master insert at the engine's fixed 48 kHz, after patch gain and crossfades.
@@ -149,6 +150,15 @@ public:
     std::atomic<float> tempo{120};
     std::atomic<bool> playing{false};
     std::atomic<double> beat{0};
+    // Plug-in audio thread only, before rendering the next host block.
+    void hostTransport(bool running, double bpm, int beats, int unit, std::optional<double> seek) noexcept {
+        hostClock_ = true;
+        clock_.tempo(bpm);
+        clock_.meter(beats, unit);
+        if (seek) clock_.seek(*seek);
+        clock_.play(running);
+        playing.store(running, std::memory_order_relaxed);
+    }
     void restart() noexcept {restart_.fetch_add(1,std::memory_order_release);}
     void render(float* output,int n) noexcept {
         std::array<float,quantum> right;
@@ -161,7 +171,7 @@ public:
             if(reset!=seenRestart_){clock_.seek(0);seenRestart_=reset;}
             float bpm=tempo.load(std::memory_order_relaxed);
             if(!std::isfinite(bpm))bpm=120;bpm=std::clamp(bpm,20.f,300.f);
-            if(bpm!=lastTempo_){clock_.tempo(bpm);lastTempo_=bpm;}
+            if(!hostClock_ && bpm!=lastTempo_){clock_.tempo(bpm);lastTempo_=bpm;}
             clock_.play(playing.load(std::memory_order_relaxed));
             std::array<ClockFrame,quantum> time;
             for(int i=0;i<count;++i)time[i]=clock_.next();
@@ -356,6 +366,7 @@ private:
     NoteEventBlock keys_,fresh_,resetKeys_;
     std::array<Slot,layerCount> layers_;
     SampleClock clock_;
+    bool hostClock_ = false;
     std::atomic<uint64_t> restart_{0};
     uint64_t seenRestart_=0;float lastTempo_=120;
     std::atomic<uint64_t> packed_{48<<1};
@@ -372,7 +383,7 @@ public:
     void prepare(double deviceRate) {
         if(!std::isfinite(deviceRate)||deviceRate<8000||deviceRate>384000)
             throw std::invalid_argument("Unsupported device sample rate");
-        ratio_=48000/deviceRate;position_=0;write_=0;index_=quantum;history_.fill(0);historyRight_.fill(0);
+        ratio_=48000/deviceRate;position_=0;write_=0;index_=available_=0;history_.fill(0);historyRight_.fill(0);
         const double cutoff=.46*std::min(1.,deviceRate/48000);
         for(int phase=0;phase<256;++phase) {
             double sum=0;
@@ -390,11 +401,17 @@ public:
         std::array<float,quantum> right;
         while(frames>0){const int n=std::min(frames,quantum);render(player,out,right.data(),n);out+=n;frames-=n;}
     }
-    void render(Player& player,float* out,float* right,int frames) noexcept {
+    void render(Player& player,float* out,float* right,int frames, bool stopAtBoundary=false) noexcept {
         const bool dynamicsOn=player.masterDynamicsEnabled.load(std::memory_order_relaxed);
         for(int i=0;i<frames;++i) {
             while(position_>=0) {
-                if(index_==quantum) { player.render(block_.data(),blockRight_.data(),quantum);index_=0; }
+                if(index_==available_) {
+                    // A host MIDI or transport event may follow the last output frame.
+                    available_=stopAtBoundary ? std::clamp(int(std::min(double(quantum),
+                        std::floor(position_ + (frames-1-i)*ratio_) + 1)),1,quantum) : quantum;
+                    player.render(block_.data(),blockRight_.data(),available_);
+                    index_=0;
+                }
                 write_=(write_+1)&31;history_[write_]=block_[index_];historyRight_[write_]=blockRight_[index_++];position_-=1;
             }
             const int phase=std::clamp(int((position_+1)*256),0,255);
@@ -415,6 +432,6 @@ private:
     std::array<float,quantum> block_{};
     std::array<float,quantum> blockRight_{};
     double ratio_=1,position_=0;
-    int write_=0,index_=quantum;
+    int write_=0,index_=0,available_=0;
 };
 } // namespace optisynth
