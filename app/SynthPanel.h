@@ -22,9 +22,19 @@ class SynthPanelView final : public juce::Component {
         static constexpr int titleHeight=26,pad=8,gap=4;
         Control* controlAt(size_t i) const {return dynamic_cast<Control*>(items[i]);}
         bool isLauncher() const {return items.size()==1&&dynamic_cast<TextButton*>(items[0]);}
+        std::vector<int> itemTextWidths;
+        int titleWidth=0;
+        void measureText(){
+            itemTextWidths.clear();
+            for(size_t i=0;i<items.size();++i){
+                const auto* control=controlAt(i);
+                itemTextWidths.push_back(control?control->textWidth()+6:0);
+            }
+            titleWidth=int(GlyphArrangement::getStringWidth(font(11).boldened(),String(title)));
+        }
         std::vector<int> columnWidths() const {
             std::vector<int> w(size_t(columns),std::max(knob+12,64));
-            for(size_t i=0;i<items.size();++i)if(auto* c=controlAt(i))w[i%size_t(columns)]=std::max(w[i%size_t(columns)],c->textWidth()+6);
+            for(size_t i=0;i<itemTextWidths.size();++i)w[i%size_t(columns)]=std::max(w[i%size_t(columns)],itemTextWidths[i]);
             return w;
         }
         int rowCount() const {return (int(items.size())+columns-1)/columns;}
@@ -32,7 +42,7 @@ class SynthPanelView final : public juce::Component {
         Rectangle<int> naturalSize() const {
             if(isLauncher())return {0,0,2*pad+236,titleHeight+2*pad+34};
             int w=0;for(int x:columnWidths())w+=x;
-            return {0,0,std::max(2*pad+w+(columns-1)*gap,82+int(juce::GlyphArrangement::getStringWidth(font(11).boldened(),String(title)))+2*pad),titleHeight+2*pad+rowCount()*cellHeight()+(rowCount()-1)*gap};
+            return {0,0,std::max(2*pad+w+(columns-1)*gap,82+titleWidth+2*pad),titleHeight+2*pad+rowCount()*cellHeight()+(rowCount()-1)*gap};
         }
         void paint(Graphics& g) override {
             auto r=getLocalBounds().toFloat().reduced(.5f);
@@ -196,6 +206,7 @@ private:
     // the window; text sizes never change; spare space is not spread between controls.
     void layoutFace(int width,int height) {
         const int usable=std::max(200,width-2*margin-10);int bottom=header;
+        for(auto& section:sections)section->measureText();
         for(knob=preferred ? preferred : 72;;knob-=4){
             FlexBox box;box.flexWrap=FlexBox::Wrap::wrap;box.justifyContent=FlexBox::JustifyContent::flexStart;box.alignContent=FlexBox::AlignContent::flexStart;
             for(auto& s:sections){s->knob=knob;

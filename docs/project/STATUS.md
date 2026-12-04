@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.89 — Rack display after a roll
+
+Generate and Vary reuse text measurements while fitting the knobs to the panel. The presentation check accepts each roll, observes when the new runtime is published and paints the rack with Randomise open. [Before](../../build/reviews/roll-presentation-276/before/roll-presentation.csv) · [After](../../build/reviews/roll-presentation-276/after/roll-presentation.csv)
+
 ## 0.0.88 — Preset ratings
 
 Click the first, second or third star in Browse to rate a patch or multi. Click its current star to clear the rating. The star beside the loaded preset cycles through one, two, three and unrated. Favourites opens highest-rated first; clicking another column changes the sort for that collection. The main library keeps its own order. Existing favourites open with one star.

@@ -1302,6 +1302,38 @@ public:
         require(directory.getChildFile("cv-cable-check.txt").replaceWithText(
             "PASS: idle amount knobs excluded and re-enabled by a cable, CV cables into free control sockets with amount turned up, checked cable heard, silent-movement repair, 0% dice minimum, bypassed die.\n"),"Write CV cable receipt");
     }
+    void rollPresentationCheck(const File& directory){
+        ScopedValueSetter<bool> offline(offlineChecks,true),active(running,true);
+        const auto now=[] {return Time::getMillisecondCounterHiRes();};
+        if(!loadFactory(70))throw std::runtime_error("Could not open Agate for presentation timing");
+        RollSettings s;s.amount=58;s.modulesMin=8;s.modulesMax=9;s.share=true;s.shareMin=10;s.shareMax=100;
+        s.modelChance=38;s.routesMin=12;s.routesMax=16;s.varyRoutes=true;s.evenDevices=true;
+        s.rateMin=.03f;s.rateMax=.5f;s.depthMin=5;s.depthMax=13;
+        setView("modular",false);showVariations("");
+        String rows="action,nodes,routes,click_to_audio_publish_ms,publish_to_ui_ready_ms,offscreen_paint_ms,total_ms\n";
+        for(auto mode:{Roll::newPatch,Roll::patch,Roll::newPatch}){
+            rollUndo.reset();
+            variation=PatchVariation(mode==Roll::patch?277:276+int(document.graph.nodes.size()));
+            const double start=now();double published=0;
+            ScopedValueSetter<double*> trace(timedPublication,&published);
+            rollPatch(mode,"",s);
+            while((pendingRoll.valid()||loading)&&now()-start<30000){
+                collectRoll();collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            if(!rollUndo||!published)throw std::runtime_error("Timing needs an accepted structural roll: "+status.getText().toStdString());
+            const double ready=now();
+            // Consume the running graph and paint the complete rack and open drawer.
+            std::array<float,480> left{},right{};player.render(left.data(),right.data(),480);
+            const double paintStart=now();
+            const auto frame=createComponentSnapshot(getLocalBounds());
+            if(!frame.isValid()||!variations||!variations->isShowing())throw std::runtime_error("Missing roll presentation");
+            const double painted=now();
+            rows+=(mode==Roll::patch?String("Vary"):String("Generate"))+","+String(int(document.graph.nodes.size()))+
+                ","+String(int(document.graph.modulations.size()))+","+String(published-start,1)+","+String(ready-published,1)+
+                ","+String(painted-paintStart,1)+","+String(painted-start,1)+"\n";
+            if(!directory.getChildFile("roll-presentation.csv").replaceWithText(rows))throw std::runtime_error("Could not save roll presentation timings");
+        }
+    }
     bool generatedPatchReady() const {return !loading&&!pendingRoll.valid()&&rollUndo&&rollUndo->generated;}
     void rollResponsivenessCheck(const File& directory){
         if(!loadFactory(70))throw std::runtime_error("Could not open Agate for the roll latency check");
@@ -3310,6 +3342,7 @@ private:
     struct InputRow { Label label;ComboBox choice;std::vector<Endpoint> ports; };
     Preferences prefs;PresetBrowser browser;
     Player player;OutputConverter converter;RackDocument document{rackPreset(0),.25f};
+    double* timedPublication=nullptr;
     SampleLoader sampleLoader;bool loading=false;
     std::shared_ptr<RouteControls> routeHandles;
     std::unique_ptr<MatrixWindow> matrixWindow;
@@ -4745,6 +4778,7 @@ private:
         std::map<std::string,std::shared_ptr<Controls>> controls;for(const auto& n:next.graph.nodes)controls[n.id]=runtime->controls(n.id);
         routeHandles=runtime->routeControls();document=std::move(next);handles=std::move(controls);activeCount=int(runtime->activeModules());
         player.gain.store(document.gain);gain.setValue(document.gain,dontSendNotification);player.publish(std::move(runtime),movementEdit);
+        if(timedPublication)*timedPublication=Time::getMillisecondCounterHiRes();
         player.tempo.store(document.tempo);tempo.setValue(document.tempo,dontSendNotification);
         if(!presetLoad.empty()){presetKey=presetLoad;presetDirty=false;}else presetDirty=true;
         refresh(target);if(!presetLoad.empty())applyViewPolicy();

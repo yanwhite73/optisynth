@@ -33,7 +33,7 @@ public:
 class App final : public JUCEApplication {
 public:
     const String getApplicationName() override {return "Optisynth";}
-    const String getApplicationVersion() override {return "0.0.88";}
+    const String getApplicationVersion() override {return "0.0.89";}
     void awaitGeneratedOutput(GenerationOutputCheck* check,double deadline){
         if(!check->generatedPatchReady()){
             if(Time::getMillisecondCounterHiRes()>=deadline){
@@ -88,14 +88,23 @@ public:
             });
             return;
         }
-        const bool snapshot=args.startsWith("--snapshot ");
-        const File snapshotFolder=snapshot?File(args.fromFirstOccurrenceOf("--snapshot ",false,false).unquoted()):File();
-        if(snapshot){snapshotFolder.getChildFile("settings").deleteRecursively();snapshotFolder.getChildFile("library").deleteRecursively();}
-        const File settings=snapshot?snapshotFolder.getChildFile("settings/Optisynth.settings")
+        const bool timing=args.startsWith("--roll-presentation ");
+        const bool snapshot=timing||args.startsWith("--snapshot ");
+        const File snapshotFolder=snapshot?File(args.fromFirstOccurrenceOf(" ",false,false).unquoted()):File();
+        const File privateState=timing?snapshotFolder.getChildFile("roll-presentation-state"):snapshotFolder;
+        if(snapshot&&!timing){privateState.getChildFile("settings").deleteRecursively();privateState.getChildFile("library").deleteRecursively();}
+        const File settings=snapshot?privateState.getChildFile("settings/Optisynth.settings")
             :File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Application Support/Optisynth/Optisynth.settings");
         // Presets root, scanned recursively; user presets are saved into Presets/User (request 73).
-        const File library=snapshot?snapshotFolder.getChildFile("library"):File::getSpecialLocation(File::userMusicDirectory).getChildFile("Optisynth/Presets");
+        const File library=snapshot?privateState.getChildFile("library"):File::getSpecialLocation(File::userMusicDirectory).getChildFile("Optisynth/Presets");
         window=std::make_unique<Window>(getApplicationName()+" "+getApplicationVersion(),settings,library);
+        if(timing){
+            MessageManager::callAsync([this,snapshotFolder]{
+                try{window->synth->rollPresentationCheck(snapshotFolder);}
+                catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());setApplicationReturnValue(1);}
+                quit();
+            });
+        }
         if(args=="--spectral-demo")window->synth->showSpectralDemo();
         if(args=="--sample-demo")window->synth->showSampleDemo();
         if(args.isEmpty()||args=="--sequencer-demo")window->synth->showReferenceDemo();

@@ -374,11 +374,26 @@ struct Control : juce::Component {
     ~Control() override {slider.setLookAndFeel(nullptr);}
     // Widest text this control must show: its label and its current value.
     // Covers the range ends, every stepped value (choices) and the current value, so text never clips.
+    // Rack and synth panels use two fixed text styles at every knob density.
+    // Key by the displayed text so renamed controls and changing units are measured immediately.
+    struct TextWidths {
+        Font style;
+        std::map<String,float> measured;
+        explicit TextWidths(float size):style(font(size)){}
+        float width(const String& text){
+            if(auto it=measured.find(text);it!=measured.end())return it->second;
+            if(measured.size()>=2048)measured.clear();
+            const float w=GlyphArrangement::getStringWidth(style,text);
+            measured.emplace(text,w);
+            return w;
+        }
+    };
     int textWidth() const {
-        if(isSwitch)return int(std::ceil(GlyphArrangement::getStringWidth(font(text::label),toggle.getButtonText())))+28;
-        float w=GlyphArrangement::getStringWidth(font(text::label),label.getText())+float(badgeWidth);
+        static thread_local TextWidths labels(text::label),values(text::value);
+        if(isSwitch)return int(std::ceil(labels.width(toggle.getButtonText())))+28;
+        float w=labels.width(label.getText())+float(badgeWidth);
         auto& s=const_cast<Slider&>(slider);   // getTextFromValue is not const in JUCE; it does not modify the slider
-        auto measure=[&](double v){w=std::max(w,GlyphArrangement::getStringWidth(font(text::value),s.getTextFromValue(v)));};
+        auto measure=[&](double v){w=std::max(w,values.width(s.getTextFromValue(v)));};
         const auto range=slider.getRange();measure(range.getStart());measure(range.getEnd());measure(slider.getValue());
         if(slider.getInterval()>=1&&range.getLength()<=16)for(double v=range.getStart();v<=range.getEnd();v+=slider.getInterval())measure(v);
         return int(std::ceil(w))+4;   // a little air either side so text never touches the next column
