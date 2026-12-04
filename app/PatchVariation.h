@@ -1,5 +1,6 @@
 #pragma once
 #include "PatchIO.h"
+#include "../src/modular/player.h"
 #include "SequenceRoll.h"
 #include <array>
 #include <cctype>
@@ -33,6 +34,7 @@ inline int rollFamily(const std::string& type) {
 struct RollSettings {
     struct Family { int chance=100, warp=35; bool included=true; };
     int amount=35;                       // % of each control's range around its saved value
+    bool evenDevices=false;              // Draw eligible devices evenly within a role.
     bool perFamily=false;                // use each family's Warp instead of Amount
     int controlsMin=2, controlsMax=6;    // controls changed per rolled module, 1..16, when share is off
     // Request 205: the panel sets a share of each module's rollable controls instead of a count, so a large
@@ -65,6 +67,7 @@ struct RollSettings {
     }
     juce::var toVar() const {
         auto* o=new juce::DynamicObject;
+        o->setProperty("evenDevices",evenDevices);
         o->setProperty("amount",amount);o->setProperty("perFamily",perFamily);
         o->setProperty("controlsMin",controlsMin);o->setProperty("controlsMax",controlsMax);
         o->setProperty("share",share);o->setProperty("shareMin",shareMin);o->setProperty("shareMax",shareMax);
@@ -83,6 +86,7 @@ struct RollSettings {
         auto num=[&](const char* k,int fallback){return v.hasProperty(k)?int(v[k]):fallback;};
         try{
             RollSettings r;
+            r.evenDevices=bool(v.getProperty("evenDevices",false));
             r.amount=num("amount",s.amount);r.perFamily=bool(v["perFamily"]);
             r.controlsMin=num("controlsMin",s.controlsMin);r.controlsMax=num("controlsMax",s.controlsMax);
             // Settings saved before the share existed take it as on (request 205).
@@ -312,6 +316,11 @@ public:
             if(mode==Roll::module&&it!=d.graph.nodes.end()&&it->bypassed)throw std::invalid_argument("This module is bypassed");
             throw std::invalid_argument(mode==Roll::module&&locked(d,focus)?"This module is locked":"No variable controls in this selection");
         }
+        // Keep the existing count and LFO draws. In even mode the remaining slots
+        // can be occupied by any eligible non-LFO instance with the same probability.
+        std::vector<int> evenPool;
+        if(s.evenDevices && (mode==Roll::patch || mode==Roll::subset))
+            for(int i:modules)if(d.graph.nodes[size_t(i)].type!="mod.lfo")evenPool.push_back(i);
         if(mode==Roll::patch&&s.modulesMax<RollSettings::kAllModules){
             // Request 205: Vary patch rolls Modules min-max of the eligible modules, chosen by family Chance.
             const int count=std::min(int(modules.size()),integer(s.modulesMin,s.modulesMax));
@@ -330,6 +339,14 @@ public:
             std::vector<int> chosen;
             while(int(chosen.size())<count){const int i=weighted(d,modules,s);chosen.push_back(i);modules.erase(std::find(modules.begin(),modules.end(),i));}
             modules=std::move(chosen);
+        }
+        if(!evenPool.empty()){
+            auto count=std::count_if(modules.begin(),modules.end(),[&](int i){return d.graph.nodes[size_t(i)].type!="mod.lfo";});
+            if(count>0 && size_t(count)<evenPool.size()){
+                std::shuffle(evenPool.begin(),evenPool.end(),rng);
+                auto next=evenPool.begin();
+                for(int& i:modules)if(d.graph.nodes[size_t(i)].type!="mod.lfo")i=*next++;
+            }
         }
         int edits=0,models=0,sequences=0;
         for(int i:modules){
@@ -377,20 +394,30 @@ public:
         return out;
     }
 
+    std::string drawStarter(const RollSettings& s){
+        static const std::vector<std::string> sources={"osc.macro","modal.voice","drum.analog","drum.machine"};
+        static const std::vector<std::string> resonators={"resonator.modal_synth","resonator.physical"};
+        const int sw=s.weight(kSources),rw=s.weight(kResonators);
+        if(sw+rw==0)throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
+        if(s.evenDevices){
+            std::vector<std::string> pool;
+            if(sw){pool=sources;pool.emplace_back("analog.pad");}
+            if(rw)pool.insert(pool.end(),resonators.begin(),resonators.end());
+            return pick(pool);
+        }
+        if(integer(1,sw+rw)>sw)return pick(resonators);
+        if(chance(50))return "analog.pad";
+        return pick(sources);
+    }
+
     // Request 186: a complete new patch from the included families. A voice that plays from notes
     // alone, a sequencer if Sequencers are included, processors and effects as a chain, and movements
     // if Modulation is included; every module rolled inside the ranges. The caller listens to it.
-    RackDocument generate(const RollSettings& s,const Registry& registry,std::string& summary){
+    RackDocument generate(const RollSettings& s,const Registry& registry,std::string& summary,const std::string& starter={}){
         s.validate();
-        const int sourceWeight=s.weight(kSources), resonatorWeight=s.weight(kResonators);
-        if(sourceWeight+resonatorWeight==0)
-            throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
         const int budget=integer(s.modulesMin,std::min(s.modulesMax,8));
-        const bool useSource=integer(1,sourceWeight+resonatorWeight)<=sourceWeight;
-        // Request 206: half the source choices are the analog polyphonic pad voice.
-        if(useSource&&chance(50))return generatePad(s,registry,summary);
-        const auto voiceType=useSource?pick(std::vector<std::string>{"osc.macro","modal.voice","drum.analog","drum.machine"})
-                                      :pick(std::vector<std::string>{"resonator.modal_synth","resonator.physical"});
+        const auto voiceType=starter.empty()?drawStarter(s):starter;
+        if(voiceType=="analog.pad")return generatePad(s,registry,summary);
         RackDocument d;
         d.tempo=float(integer(64,116));d.view="modular";
         NodeSpec voice{"voice",voiceType,{}};
@@ -1045,7 +1072,7 @@ private:
             const Port* in=nullptr;const Port* out=nullptr;
             for(const auto& p:t.inputs)if(p.type==SignalType::Audio&&p.channels==link.channels){in=&p;break;}
             for(const auto& p:t.outputs)if(p.type==SignalType::Audio&&p.channels==link.channels){out=&p;break;}
-            if(in&&out)candidates.push_back({t.id,in->id,out->id,weight});
+            if(in&&out)candidates.push_back({t.id,in->id,out->id,s.evenDevices?1:weight});
         }
         if(candidates.empty())throw std::invalid_argument("No module family is enabled for chains");
         const int length=integer(s.modulesMin,std::min(s.modulesMax,8));
@@ -1191,23 +1218,61 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
 }
 // New patch: up to twelve candidates until one sounds (above -45 dBFS, finite, not clipping); then the
 // output gain brings it to about -22 dBFS RMS so new patches arrive at a consistent level.
+inline RollLoudness measurePlayerOutput(const RackDocument& doc,bool audition){
+    Player playback;OutputConverter converter;
+    converter.prepare(44100);playback.tempo.store(doc.tempo);playback.gain.store(doc.gain);
+    playback.publish(std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral));
+    const bool sequenced=hasClockedPattern(doc);
+    if(audition)playback.auditionGenerated(sequenced);else playback.playing.store(sequenced);
+    std::array<float,441> left{},right{};RollLoudness l;double sum=0;
+    for(int block=0;block<300;++block){
+        if(!audition && !sequenced && (block%100==0 || block%100==80)){
+            const int pitch=block<100?57:block<200?60:64;
+            const bool on=block%100==0;
+            playback.note(pitch,on);playback.noteEvent(pitch,.8f,on);
+        }
+        converter.render(playback,left.data(),right.data(),441);
+        for(size_t i=0;i<left.size();++i){
+            sum+=double(left[i])*left[i]+double(right[i])*right[i];
+            l.peak=std::max({l.peak,std::abs(left[i]),std::abs(right[i])});
+        }
+    }
+    l.rms=std::sqrt(sum/(2*441*300));l.finite=std::isfinite(l.rms);
+    return l;
+}
 struct NewPatch { std::optional<RackDocument> doc; std::string summary,lastReason; int attempts=0; double level=0; };
 inline NewPatch generateChecked(PatchVariation& generator,const RollSettings& s,const Registry& registry){
     NewPatch out;
     s.validate();
     if(!s.weight(kSources)&&!s.weight(kResonators))throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
+    std::string starter;
     for(int attempt=0;attempt<12;++attempt){
+        // Give the chosen instrument several different arrangements before trying another.
+        if(s.evenDevices && (attempt==0 || attempt>=3))starter=generator.drawStarter(s);
         ++out.attempts;std::string summary;
         RackDocument d;
-        try{d=generator.generate(s,registry,summary);}
+        try{d=generator.generate(s,registry,summary,starter);}
         catch(const std::exception& e){out.lastReason=e.what();continue;}
         RollLoudness l;
-        try{prepareSamples(d);l=rollListen(d);}catch(const std::exception& e){out.lastReason=e.what();continue;}
-        if(!l.finite||l.rms<std::pow(10.0,-45/20.0)){out.lastReason="too quiet";continue;}
+        try{
+            prepareSamples(d);
+            // Judge an even draw using the note/clock gesture heard by the player.
+            l=s.evenDevices?measurePlayerOutput(d,true):rollListen(d);
+        }catch(const std::exception& e){out.lastReason=e.what();continue;}
+        const double floor=std::pow(10.0,-45/20.0);
+        // Even mode measures the actual preview at the current patch gain. A quiet
+        // draw can still pass at unity; the final output check below judges it.
+        if(!l.finite || l.rms<floor*(s.evenDevices?d.gain:1.f)){out.lastReason="too quiet";continue;}
         float gain=float(std::clamp(d.gain*std::pow(10.0,-22/20.0)/l.rms,.03,1.0));
         if(l.peak*gain/d.gain>=.95f)gain=std::min(gain,.95f*d.gain/l.peak);
         out.level=20*std::log10(l.rms*gain/d.gain+1e-12);d.gain=gain;
         if(out.level<-45){out.lastReason="too quiet after peak protection";continue;}
+        if(s.evenDevices && l.rms<floor){
+            const auto preview=measurePlayerOutput(d,true);
+            if(!preview.finite || preview.rms<floor || preview.peak>MasterDynamics::ceiling+1e-6f){
+                out.lastReason="too quiet or over the ceiling at the final output";continue;
+            }
+        }
         out.summary=summary;out.doc=std::move(d);return out;
     }
     return out;

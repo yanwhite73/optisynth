@@ -31,28 +31,6 @@ inline bool legacyAccepts(const RollLoudness& before,const RollLoudness& after){
     const double change=20*std::log10((after.rms+1e-12)/before.rms);
     return !(change<-60||change>12||(after.peak>=.99f&&before.peak<.99f));
 }
-inline RollLoudness auditOutput(const RackDocument& doc,bool audition){
-    Player playback;OutputConverter converter;
-    converter.prepare(44100);playback.tempo.store(doc.tempo);playback.gain.store(doc.gain);
-    playback.publish(std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral));
-    const bool sequenced=hasClockedPattern(doc);
-    if(audition)playback.auditionGenerated(sequenced);else playback.playing.store(sequenced);
-    std::array<float,441> left{},right{};RollLoudness l;double sum=0;
-    for(int block=0;block<300;++block){
-        if(!audition && !sequenced && (block%100==0 || block%100==80)){
-            const int pitch=block<100?57:block<200?60:64;
-            const bool on=block%100==0;
-            playback.note(pitch,on);playback.noteEvent(pitch,.8f,on);
-        }
-        converter.render(playback,left.data(),right.data(),441);
-        for(size_t i=0;i<left.size();++i){
-            sum+=double(left[i])*left[i]+double(right[i])*right[i];
-            l.peak=std::max({l.peak,std::abs(left[i]),std::abs(right[i])});
-        }
-    }
-    l.rms=std::sqrt(sum/(2*441*300));l.finite=std::isfinite(l.rms);
-    return l;
-}
 // Compare the first raw Vary draw with the checked result from the same seed.
 inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings& settings,int rolls,
                                     std::vector<std::pair<std::string,RackDocument>>& patches){
@@ -133,6 +111,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
         if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
         else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
+        else if(key=="evenDevices")s.evenDevices=value.getIntValue()!=0;
         else if(key=="impact")impact=value.getIntValue()!=0;
         else if(key=="reroute")s.varyRoutes=value.getIntValue()!=0;
         else if(key=="profile"){
@@ -170,7 +149,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         RollLoudness before,legacyBefore;
         try{before=rollListen(doc);legacyBefore=legacyProbe(doc);}catch(...){++skipped;continue;}
         if(!before.finite||before.rms<=1e-4){++skipped;continue;}   // silent before any roll: nothing to judge
-        const auto output=auditOutput(doc,false);
+        const auto output=measurePlayerOutput(doc,false);
         if(!output.finite || output.rms<=1e-5 || output.peak>MasterDynamics::ceiling+1e-6f)
             throw std::runtime_error("Master output failed for "+name);
         masterLevels<<juce::String(name).replace(","," ")<<","<<before.rms<<","<<before.peak<<","<<output.rms<<","<<output.peak<<"\n";
@@ -264,7 +243,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         auto result=generateChecked(generator,generationSettings,registry);
         if(!result.doc)throw std::runtime_error("Generation seed "+std::to_string(seed)+": "+result.lastReason);
         const auto& doc=*result.doc;
-        const auto l=auditOutput(doc,true);
+        const auto l=measurePlayerOutput(doc,true);
         const int count=PatchVariation::budgetCount(doc);
         if(!l.finite || l.rms<std::pow(10.,-45/20.) || l.peak>MasterDynamics::ceiling+1e-6f || count<generationSettings.modulesMin || count>std::min(generationSettings.modulesMax,8))
             throw std::runtime_error("Generated rack failed independent playback or module-count check: seed "+std::to_string(seed)+", "+std::to_string(count)+" modules ("

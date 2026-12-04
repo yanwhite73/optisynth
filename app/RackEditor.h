@@ -1470,6 +1470,30 @@ public:
             require(rollSettings().amount==64,"Roll ranges persist in the preferences");
             {FileOutputStream stream(directory.getChildFile("roll-ranges-panel.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Roll ranges capture");}
+            ToggleButton* even=nullptr;
+            for(auto* c:variations->getChildren())if(auto* toggle=dynamic_cast<ToggleButton*>(c);toggle && toggle->getButtonText()=="Even device odds")even=toggle;
+            require(even && even->isVisible(),"Even device odds visible on Randomise");
+            even->setToggleState(true,sendNotificationSync);
+            require(rollSettings().evenDevices,"even weighting persists");
+            {
+                auto settings=rollSettings();settings.families[kSources]={1,35,true};settings.families[kResonators]={100,35,true};
+                PatchVariation generator(264);
+                std::map<std::string,int> tally;
+                for(int i=0;i<7000;++i)++tally[generator.drawStarter(settings)];
+                require(tally.size()==7,"one entry per starter including the analog pad");
+                String report="starter,draws\n";
+                for(const auto& [id,n]:tally){
+                    require(n>=850 && n<=1150,"equal starter odds with unequal family weights");
+                    report<<String(id)<<","<<n<<"\n";
+                }
+                require(directory.getChildFile("even-device-draws.csv").replaceWithText(report),"distribution receipt");
+                settings.families[kSources].included=false;
+                for(int i=0;i<64;++i)require(rollFamily(generator.drawStarter(settings))==kResonators,"disabled family excluded");
+                settings.families[kSources].included=true;settings.families[kResonators].chance=0;
+                for(int i=0;i<64;++i)require(generator.drawStarter(settings).find("resonator.")!=0,"zero chance excluded");
+            }
+            even->setToggleState(false,sendNotificationSync);
+            require(!rollSettings().evenDevices,"family weighting restored");
             auto button=[&](const String& name)->TextButton&{
                 for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(child);b&&b->getButtonText()==name)return *b;
                 throw std::runtime_error("Missing roll button: "+name.toStdString());

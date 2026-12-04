@@ -2277,3 +2277,13 @@ Both Mala instances in the saved *mixer test* have stereo audio connections comp
 Optidrummer currently renders one stereo mix. Lanes have separate sound controls and mute within the drum machine. Separate lane audio and trigger jacks would require new module outputs.
 
 Delivered 0.0.81 at the canonical Release path (executable SHA-256 `35433ab986ee2c653b015897ca5d74f4cf96169cf5dee486550418289bbca0c0`). The native suite passed. Text contrast measured from the native mixer image was 11.34:1 idle and 7.44:1 selected. A separate offline check swapped each Mala independently in a copy of *mixer test*: both rendered and each removed one incompatible movement. [Solo states](../../build/reviews/solo-contrast-0.0.81/output-mixer-solo.png) · [Device replacement](../../build/reviews/solo-contrast-0.0.81/device-replacement-check.txt) · [Both saved-patch swaps](../../build/reviews/solo-contrast-0.0.81/saved-patch-swaps.txt).
+
+## 3 December 2026 — Even device odds (264)
+
+The opt-in setting gives one starting ticket to each eligible generator instrument. Kit and pad variants are chosen within their instrument. Insert chain gives each processor that fits the chosen link one ticket. Vary draws its usual number of modules and LFO places, then fills the non-LFO places uniformly, without replacement. Existing family toggles and zero weights exclude devices.
+
+An initial independent audition at the personal settings caught seed 6: the note probe accepted a Modal percussion patch that played at 0.0027 RMS with the actual preview. Even mode now qualifies its candidates with the player's key or clock audition through the output converter. A failed arrangement can retry the same starter before choosing another.
+
+The fixed-seed checks include 7,000 voice draws with Sources at 1 and Resonators at 100, 4,000 chain draws, and 2,000 paired Vary rolls with a manual LFO. Vary selected the LFO on the identical 676 rolls, with identical parameters. The two eligible sound devices moved from 14 and 1,310 selections under family weights to 646 and 678 in even mode. At default and extreme settings 212 factory and user patches rendered finite samples in both profiles (421 applied variations across 424 cases). Detailed receipts are in [the release review](../../build/reviews/even-devices-0.0.82).
+
+Installed 0.0.82 at the standard Release path and verified executable SHA-256 `64ae2d553bb88521d5c95c4c6d092ad1e96315aec1a1305fc022629755e692d1` against the checked candidate. The native suite and 128 independent master-output auditions passed (64 default, 64 personal settings). The personal batch opened with Halo 8 times and Aether 15 times.

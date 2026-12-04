@@ -144,3 +144,11 @@ An existing LFO can feed another target if its base rate lies inside the interva
 **Vary patch** can select an existing Optidrummer under Sources. The module die selects that particular instance. Sound rolls choose lane macros from populated, unmuted lanes with level. For internal playback the lane must have hits or evolving Euclidean pulses in the selected loop or song. A cable into Notes or disabling internal transport also enables lanes played externally.
 
 The Sequencers switch and Chance govern pattern edits on a selected drum machine. With it enabled, Amount sets the reach of accent changes and the number of eligible hits to vary. Softer hits can also move to an adjacent empty step. The roll edits the looped part or the first part in Song mode. Kick, doum and bayan patterns retain their anchors, and dayan strokes retain their positions. Muted and programmed special hits are preserved. Undo last roll restores both the sound and pattern. In Multi the roll targets the selected layer.
+
+### Even device odds (0.0.82)
+
+**Randomise → Even device odds** is a saved preference. It starts off for existing and new settings. With Sources and Resonators enabled, Generate gives one starting place each to Weft, Modal percussion, Bass drum, Optidrummer, the analog pad, Halo and Aether. The pad variants and drum kits are chosen after selecting their device. Turning a family off or setting its chance to zero removes its devices. Positive family weights resume when the option is turned off.
+
+Chain insertion draws uniformly among compatible processors at the chosen cable. Sequencers and envelopes retain their slot probabilities and already draw uniformly within a slot. In Vary, the existing rules first determine the count and any LFO selections; each remaining place goes to an eligible unlocked non-LFO module instance, without replacement. Movement generation, rate and depth continue to use the LFO controls.
+
+Generate tries up to three arrangements with its first voice. Each remaining attempt can draw a fresh voice, within the existing twelve-attempt budget. The measured distribution of accepted patches can therefore differ from the initial odds.

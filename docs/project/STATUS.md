@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.82 — Even device odds
+
+Randomise has an optional **Even device odds** switch for starting voices, chain processors and non-LFO devices in Vary. [Device selection and exclusions](../architecture/ROLL_RANGES.md#even-device-odds-0082)
+
 ## 0.0.81 — Solo states and device replacement
 
 Solo and Mute share one button style across Output mix, Multi, and the performance and Euclidean ring sequencers. An active button shows an amber fill and a checkmark. Both device dropdowns keep compatible wiring and remove control assignments that the replacement cannot use. The status line reports the number removed.

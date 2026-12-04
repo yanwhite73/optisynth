@@ -37,6 +37,13 @@ public:
                    std::function<void(const std::string&)> toggleModule,std::function<void(const std::string&)> bypassModule):settings(initial),store(std::move(save)),runAction(run),showControls(std::move(locks)),editDice(std::move(diceSettings)),toggleLock(std::move(toggleModule)),toggleBypass(std::move(bypassModule)){
         using optisynth::Roll;
         // Request 214: Vary patch can also reroll the routing.
+        evenDevices.setButtonText("Even device odds");
+        evenDevices.setToggleState(settings.evenDevices,juce::dontSendNotification);
+        evenDevices.setTooltip("Give eligible voices, chain processors and existing non-LFO devices equal odds within their role. Family exclusions, optional slots and LFO settings still apply.");
+        evenDevices.setColour(juce::ToggleButton::textColourId,optiui::theme::text);
+        evenDevices.setColour(juce::ToggleButton::tickColourId,optiui::theme::primary);
+        evenDevices.onClick=[this]{settings.evenDevices=evenDevices.getToggleState();changed();};
+        addAndMakeVisible(evenDevices);
         varyRoutes.setButtonText("Vary patch rerolls routes too");varyRoutes.setToggleState(settings.varyRoutes,juce::dontSendNotification);
         varyRoutes.setTooltip("When on, Vary patch also gives the routes made by rolls new targets, or adds routes from the LFO range if there are none. Off: Vary patch changes controls only.");
         varyRoutes.setColour(juce::ToggleButton::textColourId,optiui::theme::text);varyRoutes.setColour(juce::ToggleButton::tickColourId,optiui::theme::accent);
@@ -213,6 +220,7 @@ public:
         };
         box(generate,x,12,190,38);box(all,x+198,12,158,38);box(restore,x+w-134,12,134,38);
         box(overview,x,62,120,29);box(advanced,x+126,62,146,29);box(toolsTab,x+278,62,172,29);
+        box(evenDevices,x+w-153,62,153,29);
         const int feedbackTop=toolsTab.getToggleState()?573:495;
         box(feedback,x,feedbackTop,w,40);
         box(changesView,x,feedbackTop+42,w,getHeight()-feedbackTop-50);
@@ -275,7 +283,7 @@ private:
         cv{"Patch a CV cable"},repair{"Fix silent movements"};
     juce::ToggleButton perFamily;
     juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint,cvHint,repairHint;
-    RollChanges changes;juce::Viewport changesView;juce::ToggleButton varyRoutes;
+    RollChanges changes;juce::Viewport changesView;juce::ToggleButton varyRoutes,evenDevices;
 
 
 
