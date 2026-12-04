@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.85 — Optidrummer preset loading
+
+Optidrummer builds the song parts for all six factory kits in their final storage. The preset-browser regression opens **Hide and grain**, switches to **Wood into wire**, and returns to **Hide and grain** through the background sample loader. [Crash investigation](ENGINEERING_LOG.md#4-december-2026--optidrummer-worker-stack-overflow-request-269)
+
 ## 0.0.84 — Twill: the open Warps meta-modulator
 
 Request 268. Delivered from main (executable SHA-256 `9f8168d4c84d…`). Offline and native checks only; Yan has not yet tried it in the app.

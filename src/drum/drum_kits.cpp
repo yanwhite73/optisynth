@@ -54,7 +54,15 @@ SynthSpec clapNoise(float cutoff, float tail) {
 ModalSpec body(Body b, float note, float decay, float hardness, float noise = .1f) {
     ModalSpec m; m.body = b; m.note = note; m.decay = decay; m.hardness = hardness; m.noise = noise; return m;
 }
-Part partFrom(const Kit& k, const char* name) { Part p; p.name = name; for (auto& l : p.lanes) l.length = 0; (void)k; return p; }
+// Parts contain all 16 lanes and their steps. Construct variations directly in
+// the kit's storage so sample preparation fits on the background worker stack.
+Part& firstPart(Kit& kit, size_t count, const char* name) {
+    kit.parts.reserve(count);
+    auto& part = kit.parts.emplace_back();
+    part.name = name;
+    for (auto& lane : part.lanes) lane.length = 0;
+    return part;
+}
 LanePattern lengthOf(LanePattern p, int length) { p.length = length; return p; }
 LanePattern euclidLane(int hits, int length, int rotate, float velocity, float accent = .15f) {
     LanePattern p; p.length = length; writeEuclid(p, hits, rotate, velocity, accent); return p;
@@ -194,19 +202,18 @@ Kit organicDrift(const SampleLoader& load) {
 
     const Cycle& c = k.cycle;
     IdiomOptions o; o.seed = 31;
-    Part A; A.name = "A";
-    for (auto& l : A.lanes) l.length = 0;
+    Part& A = firstPart(k, 4, "A");
     { LanePattern d; d.set(0, .95f); d.set(6, .7f); d.set(10, .8f); A.lanes[0] = d; }
     A.lanes[7] = swelling(idiom(Role::Shaker, c, o), .35f, 6);
     A.lanes[5] = euclidLane(4, 11, 0, .7f, .2f); A.lanes[5].evolve.rotateEvery = 2;
     A.lanes[6] = swelling(euclidLane(5, 9, 1, .6f), .6f, 20, .25f);
     for (int i = 0; i < 9; ++i) A.lanes[6].steps[size_t(i)].probability = .75f;
-    Part B = A; B.name = "B";
+    Part& B = k.parts.emplace_back(A); B.name = "B";
     B.lanes[1] = live(7, 2, 4, 12, 3, 2, .25f, .75f);
     { LanePattern t; t.set(4, .7f); t.set(12, .75f); t.set(14, .45f); t.steps[14].probability = .6f; B.lanes[2] = swelling(t, .4f, 8, .5f); }
     { IdiomOptions g = o; g.density = .5f; B.lanes[3] = swelling(idiom(Role::Ghost, c, g), .8f, 16); }
     B.lanes[4] = live(12, 3, 7, 10, 2, 1, 1.f / 3.f, .6f, .5f);
-    Part C = B; C.name = "C";
+    Part& C = k.parts.emplace_back(B); C.name = "C";
     C.lanes[8] = euclidLane(3, 10, 2, .6f);
     C.lanes[9] = swelling(euclidLane(3, 13, 0, .6f), .5f, 12, .5f);
     { LanePattern w; w.set(4, .7f); w.set(12, .65f);
@@ -214,9 +221,8 @@ Kit organicDrift(const SampleLoader& load) {
       C.lanes[10] = w; }
     C.lanes[11] = euclidLane(2, 15, 3, .6f);
     for (int i = 0; i < 15; ++i) C.lanes[11].steps[size_t(i)].probability = .7f;
-    Part D = C; D.name = "D break";
+    Part& D = k.parts.emplace_back(C); D.name = "D break";
     D.lanes[0].length = 0; D.lanes[2].length = 0; D.lanes[3].length = 0; D.lanes[8].length = 0;
-    k.parts = {A, B, C, D};
     k.song = {{0, 4}, {1, 8}, {2, 12}, {3, 4}, {2, 8}};
 
     k.delay = {.75f, .38f, true, 4500, 300, .25f, 1, .2f};
@@ -270,26 +276,24 @@ Kit psychedelic(const SampleLoader& load) {
 
     const Cycle& c = k.cycle;
     IdiomOptions o; o.seed = 41;
-    Part A; A.name = "A";
-    for (auto& l : A.lanes) l.length = 0;
+    Part& A = firstPart(k, 4, "A");
     A.lanes[0] = idiom(Role::Kick, c, o);
     { IdiomOptions h = o; h.density = .7f; A.lanes[1] = swelling(hatGroup(c, HatStyle::Contour, h), .3f, 8); }
     A.lanes[6] = lengthOf(idiom(Role::Shaker, c, o), 12);
     A.lanes[8] = swelling(euclidLane(5, 13, 0, .6f), .5f, 16);
-    Part B = A; B.name = "B";
+    Part& B = k.parts.emplace_back(A); B.name = "B";
     B.lanes[2] = live(16, 3, 6, 12, 4, 3, .25f, .65f);
     B.lanes[3] = live(7, 2, 4, 10, 0, 1, .25f, .55f, .3f);
     B.lanes[7] = euclidLane(4, 11, 2, .6f); B.lanes[7].evolve.rotateEvery = 3;
-    Part C = B; C.name = "C";
+    Part& C = k.parts.emplace_back(B); C.name = "C";
     C.lanes[4] = euclidLane(2, 5, 0, .6f);
     C.lanes[5] = swelling(euclidLane(2, 9, 4, .6f), .7f, 16, .5f);
     C.lanes[9] = live(12, 2, 5, 8, 2, 1, 1.f / 3.f, .6f);
     { LanePattern cl; cl.set(12, .75f); cl.steps[12].probability = .5f; C.lanes[10] = cl; }
     C.lanes[11] = euclidLane(2, 15, 6, .6f);
     for (int i = 0; i < 15; ++i) C.lanes[11].steps[size_t(i)].probability = .65f;
-    Part D = C; D.name = "D break";
+    Part& D = k.parts.emplace_back(C); D.name = "D break";
     D.lanes[0].length = 0; D.lanes[10].length = 0; D.lanes[6].length = 0;
-    k.parts = {A, B, C, D};
     k.song = {{0, 8}, {1, 8}, {2, 16}, {3, 4}, {2, 12}};
 
     k.delay = {.75f, .45f, true, 4000, 350, .3f, 1, .2f};
@@ -355,11 +359,11 @@ Kit hypnotic(const SampleLoader& load) {
 
     const Cycle& c = k.cycle;
     IdiomOptions o; o.seed = 7;
-    Part A = partFrom(k, "A intro");
+    Part& A = firstPart(k, 4, "A intro");
     A.lanes[0] = idiom(Role::Kick, c, o);
     { IdiomOptions h = o; h.density = .2f; A.lanes[5] = hatGroup(c, HatStyle::OffBeat, h); }
     A.lanes[7] = lengthOf(idiom(Role::Shaker, c, o), 12);
-    Part B = A; B.name = "B groove";
+    Part& B = k.parts.emplace_back(A); B.name = "B groove";
     B.lanes[1] = idiom(Role::GhostKick, c, o);
     B.lanes[3] = idiom(Role::Clap, c, o);
     { IdiomOptions r = o; r.density = .2f; B.lanes[4] = idiom(Role::Rim, c, r); }
@@ -367,7 +371,7 @@ Kit hypnotic(const SampleLoader& load) {
     B.lanes[10] = euclidLane(3, 7, 1, .55f, .2f);
     { static constexpr float notes[3] = {0, 7, 12}; int n = 0;
       for (int i = 0; i < 7; ++i) if (B.lanes[10].steps[size_t(i)].on()) B.lanes[10].steps[size_t(i)].tune = notes[n++ % 3]; }
-    Part C = B; C.name = "C full";
+    Part& C = k.parts.emplace_back(B); C.name = "C full";
     { IdiomOptions h = o; h.density = .7f; C.lanes[5] = hatGroup(c, HatStyle::Contour, h); }
     { IdiomOptions g = o; g.density = .5f; C.lanes[2] = idiom(Role::Gallop, c, g); }
     C.lanes[6] = idiom(Role::Ride, c, o);
@@ -376,12 +380,11 @@ Kit hypnotic(const SampleLoader& load) {
     C.lanes[8] = LanePattern{};
     placeWithDelay(C.lanes[8], {14, 6, 10}, 1, .75f, echo, DelayMode::EchoCompletes, 3);
     C.lanes[11] = euclidLane(3, 16, 3, .6f);
-    Part D = C; D.name = "D break";
+    Part& D = k.parts.emplace_back(C); D.name = "D break";
     D.lanes[0].length = 0; D.lanes[1].length = 0; D.lanes[2].length = 0; D.lanes[6].length = 0; D.lanes[11].length = 0;
     D.lanes[3].length = 0;
     D.lanes[8] = LanePattern{};
     placeWithDelay(D.lanes[8], {2, 14, 6, 10}, 2, .7f, echo, DelayMode::EchoCompletes, 5);
-    k.parts = {A, B, C, D};
     k.song = {{0, 4}, {1, 4}, {2, 6}, {3, 2}, {2, 4}};
 
     k.delay.pingPong = true; k.delay.lowpass = 5000; k.delay.highpass = 300; k.delay.wow = .1f; k.delay.toReverb = .12f;
@@ -433,7 +436,7 @@ Kit dub(const SampleLoader& load) {
 
     const Cycle& c = k.cycle;
     IdiomOptions o; o.seed = 11;
-    Part A = partFrom(k, "A");
+    Part& A = firstPart(k, 3, "A");
     A.lanes[0] = idiom(Role::Kick, c, o);
     LanePattern r; r.set(3, .7f); r.set(10, .75f); r.set(14, .5f);
     r.steps[10].send = .8f; r.steps[10].every = 2; r.steps[10].of = 2; // a throw every other bar
@@ -443,7 +446,7 @@ Kit dub(const SampleLoader& load) {
     A.lanes[3] = idiom(Role::Shaker, c, o);
     for (int i = 0; i < 16; ++i) if (i % 3) A.lanes[3].steps[size_t(i)].probability = .8f;
     A.lanes[8] = idiom(Role::GhostKick, c, o);
-    Part B = A; B.name = "B";
+    Part& B = k.parts.emplace_back(A); B.name = "B";
     LanePattern clapP; clapP.set(4, .8f); clapP.set(12, .75f); clapP.steps[12].probability = .75f;
     B.lanes[5] = clapP;
     EchoSpec echo{3, .58f, .65f, 6};
@@ -453,10 +456,9 @@ Kit dub(const SampleLoader& load) {
     { int n = 0; for (int i = 0; i < 16; ++i) if (B.lanes[6].steps[size_t(i)].on()) B.lanes[6].steps[size_t(i)].tune = n++ ? 3.f : 0.f; }
     B.lanes[7] = euclidLane(3, 16, 6, .6f);
     B.lanes[9] = idiom(Role::Ride, c, o);
-    Part C = B; C.name = "C break";
+    Part& C = k.parts.emplace_back(B); C.name = "C break";
     C.lanes[0].length = 0; C.lanes[8].length = 0; C.lanes[5].length = 0; C.lanes[9].length = 0;
     C.lanes[1] = rPlain; C.lanes[1].steps[3].send = .7f; C.lanes[1].steps[14].send = .9f;
-    k.parts = {A, B, C};
     k.song = {{0, 4}, {1, 6}, {2, 2}, {1, 4}};
 
     k.delay = {.75f, .58f, true, 2600, 350, .3f, 1, .3f};
@@ -518,18 +520,18 @@ Kit organic(const SampleLoader& load) {
 
     const Cycle& c = k.cycle; // 14 sixteenths: groups start at 0, 4 and 8
     IdiomOptions o; o.seed = 21;
-    Part A = partFrom(k, "A");
+    Part& A = firstPart(k, 4, "A");
     A.lanes[0] = idiom(Role::Doum, c, o);
     A.lanes[1] = idiom(Role::Tak, c, o);
     A.lanes[5] = idiom(Role::Shaker, c, o);
     for (int i = 0; i < 14; ++i) if (i % 3) A.lanes[5].steps[size_t(i)].probability = .85f;
-    Part B = A; B.name = "B";
+    Part& B = k.parts.emplace_back(A); B.name = "B";
     { LanePattern u; u.length = 14; u.set(3, .7f, 1); u.set(6, .85f, 0); u.set(10, .6f, 1); u.set(11, .5f, 1); u.set(12, .8f, 0); B.lanes[3] = u; }
     { IdiomOptions g = o; g.density = .5f; B.lanes[2] = idiom(Role::Ghost, c, g); }
     B.lanes[6] = euclidLane(5, 14, 1, .6f);
     { int n = 0; for (int i = 0; i < 14; ++i) if (B.lanes[6].steps[size_t(i)].on()) B.lanes[6].steps[size_t(i)].artic = uint8_t(n++ % 2); }
     { LanePattern kk; kk.length = 14; kk.set(0, .9f); kk.set(8, .75f); B.lanes[8] = kk; }
-    Part C = B; C.name = "C";
+    Part& C = k.parts.emplace_back(B); C.name = "C";
     { IdiomOptions s = o; s.density = .7f; C.lanes[4] = idiom(Role::Slap, c, s);
       C.lanes[4].set(13, .45f, 1); C.lanes[4].steps[13].ratchet = 2; }
     C.lanes[7] = euclidLane(3, 9, 0, .6f);
@@ -540,11 +542,10 @@ Kit organic(const SampleLoader& load) {
         if (s.on()) s.artic = (i == 0 || i == 4 || i == 8) ? 0 : 1;
     }
     C.lanes[10].length = 14; C.lanes[10].set(12, .7f); C.lanes[10].steps[12].fill = true;
-    Part D = C; D.name = "D break";
+    Part& D = k.parts.emplace_back(C); D.name = "D break";
     D.lanes[0].length = 0; D.lanes[1].length = 0; D.lanes[2].length = 0; D.lanes[6].length = 0;
     D.lanes[8].length = 0; D.lanes[9].length = 0;
     D.lanes[4] = LanePattern{}; D.lanes[4].length = 14; D.lanes[4].set(13, .5f, 1); D.lanes[4].steps[13].ratchet = 3;
-    k.parts = {A, B, C, D};
     k.song = {{0, 4}, {1, 6}, {2, 4}, {3, 2, true}, {2, 3, true}};
 
     k.delay = {.5f, .32f, true, 6000, 200, .1f, 1, .1f};
@@ -587,8 +588,9 @@ Kit tala(const SampleLoader& load) {
 
     const Theka theka = thekaFor("Teentaal");
     const int steps = 64; // four steps per matra
-    auto base = [&](int laya) {
-        Part p; p.name = "Theka";
+    k.parts.reserve(4);
+    auto base = [&](int laya) -> Part& {
+        auto& p = k.parts.emplace_back(); p.name = "Theka";
         for (auto& l : p.lanes) l.length = 0;
         p.lanes[0].length = steps; p.lanes[1].length = steps;
         writeTheka(theka, laya, 4, p.lanes[0], p.lanes[1]);
@@ -597,21 +599,20 @@ Kit tala(const SampleLoader& load) {
         p.lanes[2] = m;
         return p;
     };
-    Part T1a = base(1); T1a.name = "Theka";
-    Part T1b = T1a; T1b.name = "Theka with sam";
+    Part& T1a = base(1);
+    Part& T1b = k.parts.emplace_back(T1a); T1b.name = "Theka with sam";
     T1b.lanes[3].length = steps; T1b.lanes[3].set(0, .9f);
-    Part T2 = base(2); T2.name = "Dugun (double)";
+    Part& T2 = base(2); T2.name = "Dugun (double)";
     T2.lanes[3] = T1b.lanes[3];
     T2.lanes[4].length = steps;
     for (int i = 2; i < steps; i += 4) { T2.lanes[4].set(i, .5f); T2.lanes[4].steps[size_t(i)].probability = .7f; }
-    Part T3 = T1b; T3.name = "Tihai";
+    Part& T3 = k.parts.emplace_back(T1b); T3.name = "Tihai";
     for (int i = 32; i < steps; ++i) { T3.lanes[0].steps[size_t(i)] = Step{}; T3.lanes[1].steps[size_t(i)] = Step{}; }
     T3.lanes[2].steps[32] = Step{}; T3.lanes[2].steps[48] = Step{};
     using B = Bol;
     const std::vector<Bol> phrase = {B::Ti, B::Rest, B::Ra, B::Rest, B::Ki, B::Rest, B::Ta, B::Rest, B::Dha, B::Rest, B::Rest, B::Rest};
     const Tihai t = buildTihai(phrase, 0, steps);
     writeBols(t.positions, t.bols, T3.lanes[0], T3.lanes[1], .9f);
-    k.parts = {T1a, T1b, T2, T3};
     // The tihai's last Dha is the first stroke of the following theka: sam.
     k.song = {{0, 1}, {1, 1}, {2, 1}, {3, 1}, {1, 1}};
 

@@ -2329,3 +2329,15 @@ After correcting lane eligibility, all 212 four-cycle renders differed from thei
 - **Wiring:** Twill's mono output needs a Stereo pair before the stereo effects. The native suite reported a channel mismatch in the first build.
 
 **Worktree builds.** The worktree's drum sample folder must match its own manifest. Hard-linking every file from the main checkout staged 138 samples against a manifest of 122, and the build stopped. The project file written by `make_app_project.py` contains absolute paths, so it is not committed from a worktree.
+
+## 4 December 2026 — Optidrummer worker stack overflow (request 269)
+
+The macOS report for 0.0.84 at 12:27:56 shows thread 4 hitting its stack guard in organicDrift during Runtime construction by SampleLoader. The kit builder held four complete pattern grids on the stack and constructed an additional array of copies when assigning the finished song to the kit. The report identifies the kit and worker. It does not contain the browser row or preset name.
+
+The 0.0.83 checks decoded both new presets and rendered their sounds on the main thread. That bypassed the thread that actually loads a sampled preset and gave false confidence in opening the patch. The corrected native regression selects the two sampled presets through the browser's load handler, checks that a worker request was queued, waits for installation, checks the selected preset identity and both decoded velocity layers, then renders. It also returns to the first preset after a switch.
+
+All six factory constructors now reserve their final part storage before deriving one pattern from another. Earlier parts remain available when composing later ones, and construction no longer needs a stack copy of the entire song. The independent parity check compares every part and song entry serialized by the prior release against those constructed on a default macOS worker.
+
+For the same arm64 compiler and optimization settings the Organic drift factory function's stack frame fell from 524,080 bytes to 102,688 bytes. The guard in the report belongs to a 544 KiB thread stack shared with its callers. All six fixed kits built on a default worker and their serialized arrangements matched the 0.0.84 originals byte for byte. [Stack measurements](../../build/reviews/drum-crash-269-0.0.85/kit-stack.csv) · [Pattern comparison](../../build/reviews/drum-crash-269-0.0.85/kit-parity.txt)
+
+Installed 0.0.85 at the canonical Release path and verified executable SHA-256 92e5f06d3dfe827dabcbbd78d86af17865df60b17bf3dd831166014bdf94cbb6. The full native suite completed the browser load, switch and reload. All 356 drum checks passed in both optimized and sanitized builds.

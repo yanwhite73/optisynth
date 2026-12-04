@@ -527,6 +527,22 @@ public:
             FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
             require(PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds()),stream),"capture "+name.toStdString());
         };
+        // Start cold. The browser builds sampled drum kits on SampleLoader's
+        // worker, whose macOS stack is much smaller than the main thread's.
+        for(int index:{66,67,66}){
+            const auto key="factory:"+std::to_string(index);
+            const auto* entry=browser.entry(key);
+            require(entry!=nullptr,"sampled drum preset in browser");
+            loadPreset(*entry);
+            require(loading,"browser queues a sampled drum preset on its worker");
+            drain();
+            require(presetKey==key && handles.count("drums") && handles.at("drums")->drum,"worker installed the selected drum kit");
+            require(document.samples.size()==2 && document.samples.begin()->second.data && document.samples.rbegin()->second.data,"both stroke recordings loaded");
+            const auto& parts=document.graph.nodes.front().drum->parts;
+            require(parts[0].lanes[0]==parts[1].lanes[0],"sampled kit preserves bass anchor");
+            auto heard=rollListen(document,2.);
+            require(heard.finite && heard.peak>.01 && heard.peak<1,"loaded drum preset renders with headroom");
+        }
         require(loadFactory(55),"open the Organic drift starter");drain();
         auto* card=hardware.find("drums");
         require(card&&card->drum&&handles.at("drums")&&handles.at("drums")->drum,"the card has a launcher and the node an exchange");
@@ -541,14 +557,6 @@ public:
             require(view->data().parts.back().lanes[0]==original.parts.front().lanes[0],"variation preserves doum");
             require(view->data().parts.back().name=="Ghost answers" && view->data().parts.size()==original.parts.size()+1,"new part selected");
             view->undo();require(view->data()==original && view->editingPart()==0,"undo restores original arrangement and editing position");
-            for(int index:{66,67}){
-                auto example=readRack(rackJSON(factoryDocument(index,.7f)));
-                prepareSamples(example);
-                require(example.samples.size()==2 && example.samples.begin()->second.data && example.samples.rbegin()->second.data,"two portable velocity recordings reload");
-                require(example.graph.nodes.front().drum->parts[0].lanes[0]==example.graph.nodes.front().drum->parts[1].lanes[0],"example keeps its bass anchor");
-                auto heard=rollListen(example,2.);
-                require(heard.finite && heard.peak>.01 && heard.peak<1,"sampled example renders with headroom");
-            }
         }
         int sampled=0;
         if(auto bank=drumSample("HDrumL_Hit_v2_rr1_Sum.wav"))sampled=int(bank->frames());
