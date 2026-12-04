@@ -2574,3 +2574,19 @@ ok, lets have a look at 7 and 8
 ```
 
 Research item 7 (Mimeophon-style repeater) and item 8 (StarLab / Sealegs / Erbe-Verb-class deep delay and reverb): manuals, what makes each deep, open-source ways to build them, cost, and a proposed plan. Findings: [REPEATER_AND_DEEP_SPACE.md](../research/modules/REPEATER_AND_DEEP_SPACE.md).
+
+## 266 — Playable Optidrummer sounds, patterns and musical logic
+
+```text
+ok now optidrummer needs more work, at the moment it only loads presets
+more samples, patterns, logic - look at my other projects and the notes Ive described about musical goals
+```
+
+## 266 — Stay with open source; what remains?
+
+```text
+hm this could veer off course without enough data. I dont have access to any of those.
+What remains in open source world?
+```
+
+Yan has no access to the closed reference devices (Mimeophon, StarLab, Sealegs, Cosmic Debris, Erbe-Verb). Models built from their manuals cannot be checked, so the programme prefers open-source code, where the code is the specification. The verified open-source list is in [REPEATER_AND_DEEP_SPACE.md](../research/modules/REPEATER_AND_DEEP_SPACE.md#open-source-that-remains-4-december).

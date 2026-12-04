@@ -80,3 +80,35 @@ The space-device programme defines a flagship as one patch that can do three thi
 
 - **Character first:** in the flagship, which matters most? Mimeophon's zones, Erbe-Verb's size sweeps, Cosmic Debris' spray into reverb, Sealegs' tape and Fog, or StarLab's shimmer and strings?
 - **Hardware:** do you own, or can you borrow, any of these devices? Reference recordings would let the manual-based models be checked against the real thing.
+
+## Open source that remains (4 December)
+
+Request 266. Yan has no access to any of the closed devices, so manual-based models could not be checked and might drift. The programme turns to open-source code, where the code is the specification and a faithful port can be compared word for word.
+
+Licences below were read from each repository's licence file or README on 4 December.
+
+**Already built from open code:** Beads (Mala), Plaits (Weft), Rings (Halo), Elements (Aether), Clouds (Cumulus, four modes), the Parasites reverb (Prism tank), DLD (Twin loops), SMR (Carillon) and Ensemble Oscillator (Murmur).
+
+**Open and not yet built:**
+
+| Source | What it is | Licence |
+| --- | --- | --- |
+| [4ms Tapographic Delay](https://github.com/4ms/tapographic-delay) | Multi-tap rhythmic delay: tapped rhythms, per-tap velocity, filter and pan, morphing | MIT, per-file headers |
+| [Cloud Seed core](https://github.com/GhostNoteAudio/CloudSeedCore) | A deep algorithmic reverb: early multitap, diffusion, modulated late lines | MIT |
+| [Airwindows](https://github.com/airwindows/airwindows) | Hundreds of single effects: tape saturation and delay, ambient reverbs (Galactic and others) | MIT |
+| [4ms Stereo Triggered Sampler](https://github.com/4ms/STS) | Stereo sampler and recorder for long phrases and capture | MIT |
+| [4ms Spherical Wavetable Navigator](https://github.com/4ms/SWN) | Six-voice wavetable synthesiser navigating a sphere of waves | MIT (software); hardware CC BY-NC-SA |
+| [Mutable STM32 modules](https://github.com/pichenettes/eurorack) | **Warps** (cross-modulation, wavefolding, ring and XOR, vocoder, frequency shifter), **Marbles** (random voltages and gates), **Tides 2** (function generator and oscillator), **Stages** (segment generator), **Braids** (the earlier macro oscillator), **Frames** (keyframer), **Peaks** (drums, envelopes, LFOs), **Streams** (dynamics and envelope following) | MIT (STM32 projects, per the README) |
+| [Parasites](https://github.com/mqtthiqs/parasites) | Alternative firmware for Clouds, Warps and Tides: the remaining Clouds modes and the Warps and Tides extensions | MIT (author's licence; repository has no licence file at its root) |
+
+**Study only, or unclear:**
+- **GPL-3, study only:** Mutable's AVR modules (Grids, Branches, Edges); Valley Plateau, Surge, Vital and the Befaco VCV code.
+- **No licence found:** Ornaments & Crime (`mxmxmx/O_C`).
+
+**Revised plan for items 7 and 8, with no manual-based models:**
+1. **Tapographic Delay:** the repeater, ported faithfully.
+2. **Cloud Seed:** the deep reverb, ported faithfully from its MIT core.
+3. **Airwindows:** selected tape, delay and reverb processors for colour and character.
+4. **Optionally, the STS:** for long capture and replay.
+
+Together with Prism tank, Twin loops, Mala and Cumulus, these cover the flagship's three passages (motif repeats, diffuse tail, capture and play over) with code-backed parts. A later flagship patch or device can combine them without claiming any closed device.
