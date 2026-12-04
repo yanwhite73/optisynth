@@ -6,7 +6,11 @@
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
 
-**Ableton availability (29 November, request 168).** The current modular rack ships as the standalone app. The installed user VST3 is Optispectral. The inherited plug-in processor still constructs `partials::Engine`. Hosting the rack, its editable presets and sequencer on a Live MIDI track requires a modular Optisynth VST3.
+Requests 282–283 discuss a paid release. Yan values the patch already playing and is considering keeping arrangement-ready patches for his own music. Pricing, trial terms, the public patch selection and an Audio Unit for Logic remain open. The module programme retains its existing order.
+
+**Modular VST3 preview (4 December, requests 285 and 287).** The Apple silicon plug-in opens one saved standalone rack per instance. The offline host verified MIDI, transport, bundled drums and fresh-instance audio recall at 44.1, 48 and 96 kHz. The [port notes](../architecture/MODULAR_VST3.md) cover the new identity, local bundle and outstanding editor, multi, automation and Live work. Optispectral has separate plug-in IDs.
+
+**Halo delay cascade sympathetic (request 286).** Yan confirmed that Hold on a Dual looping delay caused the live drone. Channel A of delay two was held in the saved patch. A fresh recall has an empty loop, while engaging Hold during playback sustained a captured slice after Stop. [Offline comparison](../../build/studies/playing-tone-286/comparison.txt)
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 

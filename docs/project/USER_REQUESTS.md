@@ -2717,6 +2717,36 @@ Resume the confirmed shared Restart defect from request 246.
 contoue with the mutable clones, claude had the list of priorities
 ```
 
+## 282 — Polish and features before a paid standalone release
+
+```text
+Another agent has made suggestions for relasing optisynth.
+
+What polish or features would you add before release for sale?
+
+Yes. I’d launch Optisynth at £50 as a one-off purchase, with a fully functional 14-day trial starting on first use. That’s a credible price to test for the instrument you have today. Someone can build a modular patch, generate a drum part, sequence it with Orbit or Probability, mix layers, and save the whole thing. I’d sell that experience and make “standalone for Apple silicon Mac” prominent, so buyers know exactly what they can use today. Current Optisynth project status
+
+| Trial model | What the musician gets | Why you might choose it |
+|---|---|---|
+| 14 calendar days, fully functional | Every module, clean audio, patch saving and recall. Buying unlocks the same app and keeps all their work. | Best fit for v1. People get two weekends to make something of their own and find out whether they want to keep using it. |
+| Five days of actual use | The full instrument on five separate days of their choosing. | Good for musicians who only get occasional studio time. A little more work to implement and explain. |
+| Permanent demo with a session limit | Full sound and editing for, say, 30 minutes at a time. Give a warning and let them save before the session ends. | People can revisit after an update. The drawback is that 30 minutes can disappear quickly when building a modular patch. |
+| Free player, paid rack editor | Anyone can play a selection of your patches and adjust macros. Buying unlocks patching, sequencing and sound design. | Attractive if you want people sharing Optisynth patches with each other. It’s a second product to design and maintain, so I’d leave this for later. |
+
+For context, Kilohearts offers a fully functional 10-day trial, u-he lists its modular synth Bazille at €129 with intermittent crackle in demo mode, and VCV Rack offers a free standalone edition. Those examples make £50 plausible, but they also show why the trial matters. Optisynth’s best sales pitch is letting someone hear a pattern they’ve made through a sound they’ve built. I’d keep the audio clean and let them save that first good patch. Kilohearts trial · u-he Bazille · VCV Rack editions
+
+How I’d handle expiry: use one download, require no card, and unlock it with a licence key after purchase. If the trial expires while someone is playing, let them finish and save. Keep their patch files intact. Since you’re still developing it, I’d make the purchase promise equally clear: £50 buys the current standalone instrument and all 1.x updates. Leave the future plug-in out of the purchase promise until you’ve decided how you want to sell it.
+
+The launch copy could be as simple as: “Try Optisynth free for 14 days. Build, play and save your own patches. £50 to keep creating, including all version 1 updates.”
+```
+
+## 283 — Plug-in formats and keeping personal arrangement patches
+
+```text
+what about vst or audio unit version?
+I would push backl on playable patches, as the currently playing patch is what I think it does best, although Im wondering if I should save those for myself as some are ready for using in my own arrangements
+```
+
 ## 284 — Start the next Mutable port
 
 ```text
@@ -2724,6 +2754,29 @@ make a start on the next one
 ```
 
 Stages follows Estuary in the module programme.
+
+## 285 — Start the modular VST3 port
+
+```text
+ok another agent is working on the next mutable instrument, but make a start on the vst port
+```
+
+## 286 — Identify the persistent background tone in the playing patch
+
+```text
+before you do that can you analyse the currently playing patch and tell me where the persistent tone is coming from?
+its notiveable in the background that theres a kind of drone, probably from one of the delays
+```
+
+```text
+sympathetic
+```
+
+## 287 — Confirm the held delay and resume VST3
+
+```text
+it was the hold on a dual looping delay, carry on with vst
+```
 
 ## 288 — Bring Spans into the rack and make presets
 

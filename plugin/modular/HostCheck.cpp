@@ -1,0 +1,151 @@
+// Standalone JUCE host. Opens only the VST3 passed on the command line.
+#include <JuceHeader.h>
+#include <iostream>
+using namespace juce;
+namespace {
+void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
+class Transport final : public AudioPlayHead {
+public:
+    Optional<PositionInfo> getPosition() const override { return position; }
+    PositionInfo position;
+};
+MemoryBlock patchState(const String& text) {
+    XmlElement xml("VST3PluginState");
+    MemoryBlock bytes(text.toRawUTF8(), text.getNumBytesAsUTF8());
+    xml.createNewChildElement("IComponent")->addTextElement(bytes.toBase64Encoding());
+    MemoryBlock out;
+    AudioProcessor::copyXmlToBinary(xml, out);
+    return out;
+}
+String rackState(AudioPluginInstance& p) {
+    MemoryBlock bytes, inner;
+    p.getStateInformation(bytes);
+    auto xml=AudioProcessor::getXmlFromBinary(bytes.getData(), int(bytes.getSize()));
+    check(xml && xml->getChildByName("IComponent"), "Missing component state");
+    check(inner.fromBase64Encoding(xml->getChildByName("IComponent")->getAllSubText()), "Malformed component state");
+    // JUCE appends its private binary block after the rack JSON and a NUL.
+    auto state=String::fromUTF8(static_cast<const char*>(inner.getData()));
+    check(JSON::parse(state)["format"].toString()=="optisynth.rack", "Missing rack document");
+    return state;
+}
+struct Session {
+    Transport clock;
+    std::unique_ptr<AudioPluginInstance> rack;
+    double rate, bpm=120;
+    int64 sample=0;
+    Session(VST3PluginFormat& format, PluginDescription& type, double hz) : rate(hz) {
+        String error;
+        rack=format.createInstanceFromDescription(type,rate,257,error);
+        if (!rack) throw std::runtime_error(error.toStdString());
+        rack->setPlayConfigDetails(0,2,rate,257);
+        rack->setPlayHead(&clock);
+        rack->prepareToPlay(rate,257);
+    }
+    ~Session() { rack->releaseResources(); }
+    void state(const MemoryBlock& data) { rack->setStateInformation(data.getData(),int(data.getSize())); }
+    std::vector<float> play(int frames,bool playing,bool key=false) {
+        std::vector<float> result;
+        result.reserve(frames*2);
+        AudioBuffer<float> buffer(2,257);
+        MidiBuffer midi;
+        for(int i=0;i<frames;) {
+            const int n=std::min(257,frames-i);
+            buffer.setSize(2,n,false,false,true);
+            buffer.clear();
+            midi.clear();
+            if(key && i==0)midi.addEvent(MidiMessage::noteOn(1,60,.8f),73);
+            if(key && i==257*15)midi.addEvent(MidiMessage::noteOff(1,60),91);
+            clock.position.setIsPlaying(playing);
+            clock.position.setBpm(bpm);
+            clock.position.setTimeInSamples(sample);
+            clock.position.setPpqPosition(sample*bpm/(60.0*rate));
+            rack->processBlock(buffer,midi);
+            for(int j=0;j<n;++j)for(int ch=0;ch<2;++ch){
+                const float x=buffer.getSample(ch,j);
+                check(std::isfinite(x) && std::abs(x)<=1,"Unbounded audio");
+                result.push_back(x);
+            }
+            if(playing)sample+=n;
+            i+=n;
+        }
+        return result;
+    }
+};
+double rms(const std::vector<float>& x) {
+    double sum=0;
+    for(float y:x)sum+=y*y;
+    return std::sqrt(sum/x.size());
+}
+}
+int main(int argc,char** argv) {
+    ScopedJuceInitialiser_GUI gui;
+    try {
+        check(argc==3,"Arguments: VST3 bundle and sequenced .optisynth fixture");
+        const auto bundle=File::getCurrentWorkingDirectory().getChildFile(argv[1]);
+        const auto patch=File::getCurrentWorkingDirectory().getChildFile(argv[2]).loadFileAsString();
+        check(!patch.isEmpty(),"Fixture missing");
+        VST3PluginFormat format;
+        OwnedArray<PluginDescription> types;
+        format.findAllTypesForFile(types,bundle.getFullPathName());
+        check(types.size()==1 && types[0]->name=="Optisynth" && types[0]->isInstrument,"Wrong VST3 identity");
+        for(double rate:{44100.,48000.,96000.}) {
+            Session keys(format,*types[0],rate), track(format,*types[0],rate);
+            auto input=keys.play(12000,false,true);
+            check(std::all_of(input.begin(),input.begin()+2*73,[](float f){return f==0;}),"Early MIDI onset");
+            check(rms(input)>.0001,"Keyboard patch silent");
+            const auto original=rackState(*keys.rack);
+            track.state(patchState(patch));
+            const auto imported=rackState(*track.rack);
+            check(original!=imported && rackState(*keys.rack)==original,"Patch import or instance isolation failed");
+            track.state(patchState("{}"));
+            check(rackState(*track.rack)==imported,"Invalid state damaged prior rack");
+            MemoryBlock saved;
+            track.rack->getStateInformation(saved);
+            Session recalled(format,*types[0],rate);
+            recalled.state(saved);
+            check(rackState(*recalled.rack)==imported,"Full state recall failed");
+            check(rms(track.play(257,false))<1.e-7 && rms(recalled.play(257,false))<1.e-7,"Sequencer ran while stopped");
+            track.sample=recalled.sample=int64(rate*2);  // mid-song start
+            auto first=track.play(int(rate),true), again=recalled.play(int(rate),true);
+            check(rms(first)>.0001 && first==again,"Host playback or deterministic state recall failed");
+            std::cout<<rate<<" Hz, MIDI RMS "<<rms(input)<<", sequencer RMS "<<rms(first)
+                     <<", fresh instance PCM recall exact\n";
+        }
+        // Only step 3 sounds, one quarter per step. Seek to beat 2 in mid-play,
+        // then wrap to a rest. Run at 60 BPM to distinguish host and preset tempo.
+        auto sparse=JSON::parse(patch);
+        auto& sequence=sparse["nodes"].getArray()->getReference(0);
+        check(sequence["type"].toString()=="seq.pattern","Expected Pattern timing fixture");
+        auto* params=sequence["parameters"].getDynamicObject();
+        params->setProperty("length",4); params->setProperty("division",3);
+        for(int step=1;step<=4;++step)params->setProperty("step"+String(step)+"_on",step==3?1:0);
+        Session timing(format,*types[0],48000);
+        timing.state(patchState(JSON::toString(sparse)));
+        timing.bpm=60;
+        check(rms(timing.play(48000,true))<1.e-6,"Rest at project start failed");
+        timing.sample=96000; // incoming PPQ jumps forward to sounding step 3
+        check(rms(timing.play(9600,true))>.0001,"Seek missed sounding step");
+        timing.sample=0;     // host loop back to beat zero, allow the old release to decay
+        timing.play(48000,true);
+        check(rms(timing.play(40000,true))<1.e-5,"Wrapped rest or host tempo failed");
+        check(rms(timing.play(16000,true))>.0001,"Step three failed after loop wrap");
+        const String missing=R"({"format":"optisynth.rack","version":4,"gain":0.25,"tempo":120,
+          "nodes":[{"id":"sample","type":"sample.player","parameters":{}}],"connections":[],
+          "samples":{"sample":{"path":"/missing-optisynth-host-check/clip.wav","fingerprint":""}},
+          "outputs":[{"node":"sample","port":"out"}],"modulations":[],"spectral":{}})";
+        timing.state(patchState(missing));
+        check(JSON::parse(rackState(*timing.rack))["samples"]["sample"]["path"].toString().endsWith("clip.wav"),
+              "Missing sample lost from a resaved session");
+        const String drum=R"({"format":"optisynth.rack","version":4,"gain":0.25,"tempo":120,
+          "nodes":[{"id":"kit","type":"drum.machine","parameters":{}}],"connections":[],
+          "samples":{"kit__drum_0":{"path":"builtin:drum/Agogo_High_v1_rr1_Mid.wav","fingerprint":""}},
+          "outputs":[{"node":"kit","port":"out"}],"modulations":[],"spectral":{}})";
+        Session drums(format,*types[0],48000);
+        drums.state(patchState(drum));
+        const auto ref=JSON::parse(rackState(*drums.rack))["samples"]["kit__drum_0"];
+        check(ref["fingerprint"].toString().length()==16,"Bundled drum recording failed to resolve inside VST3");
+        check(rms(drums.play(96000,true))>.0001,"Optidrummer failed to play in host");
+        std::cout<<"PASS host seek, loop, tempo, missing-file preservation and bundled drum playback\n";
+        std::cout<<"PASS "<<types[0]->name<<", host UID "<<String::toHexString(types[0]->uniqueId)<<"\n";
+    } catch(const std::exception& e) { std::cerr<<"FAIL "<<e.what()<<"\n";return 1; }
+}

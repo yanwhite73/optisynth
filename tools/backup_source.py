@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 WORKSPACE = Path(__file__).resolve().parents[2]
 DIRECTORIES = (
     'optisynth/src', 'optisynth/tests', 'optisynth/tools', 'optisynth/docs',
-    'optisynth/plugin/Source', 'optisynth/reference', 'optisynth/third_party/mutable',
+    'optisynth/plugin/Source', 'optisynth/plugin/modular', 'optisynth/reference', 'optisynth/third_party/mutable',
     'optisynth/patches', 'optisynth/third_party/4ms',
 )
 FILES = (
