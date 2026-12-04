@@ -2433,3 +2433,11 @@ Spans now uses six fixed columns at the card's natural height. Each has a number
 The native suite loads the reported preset, checks usable slider travel and card height in the rack, exercises the mode menu and loop switch, and captures both scored presets. Future faceplate checks should exercise a control's usable travel or choice interaction on a wired patch. Visual inspection caught a misencoded separator in the group heading. [Held and released](../../build/reviews/spans-0.0.94/spans-held-card.png) · [Three-step lantern](../../build/reviews/spans-0.0.94/spans-lantern-card.png)
 
 Installed 0.0.94 at the canonical Release path. The verified executable SHA-256 is `f8b86415502f03338cd6c13d179147b2ce36f80a4043572ad16e6c16b40291be`. Both 16-second factory renders matched 0.0.93 byte for byte. [Native receipt](../../build/reviews/spans-0.0.94/ui-check.txt)
+
+## 4 December 2026 — Randomise eligibility and audible wiring (requests 292, 294–295)
+
+Yan asked for access to the device catalogue and audible wiring. The earlier suggestion to organise generation around musical roles mixed a possible preference feature into device eligibility. The acceptance criterion is now a saved and recalled generated graph containing each device on a sounding path. No listening history, ratings or preset-role classifier is used.
+
+The coverage check exposed a recall issue with the portable vowel recording. The loader recognised its built-in path and fingerprint, while the preset reader rejected both. The reader now accepts the matching built-in identity. The generator also preserves Optidrummer kit sample references when renaming the voice node. [Coverage method and receipts](../architecture/ROLL_RANGES.md#device-coverage-and-wiring-0095)
+
+Installed standalone 0.0.95 (`412c195cab58…`) and modular VST3 0.1.2 (`2d723e8ecfc6…`). The native interface checks passed. The installed VST3 passed host transport, bundled drums, editor and sample-exact fresh-instance recall at 44.1, 48 and 96 kHz. An early UI check drew zero-valued Performance lanes as possible routes. The planner now checks the saved score for CV values, slides or gate events. The matrix display regression uses a repeatable seed and reports the roll result when it fails. [Installed host receipt](../../build/logs/routing-012-installed.log)

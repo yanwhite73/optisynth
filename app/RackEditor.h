@@ -1143,11 +1143,13 @@ public:
                 return w;};
             require(loadFactory(42),"Routing fixture loads");drain();
             showVariations("halo");showMatrix();
-            RollSettings routes;routes.routesMin=routes.routesMax=3;rollForCheck(Roll::modulation,"",routes);drain();
+            variation=PatchVariation(295);
+            RollSettings routes;routes.routesMin=routes.routesMax=3;routes.depthMin=routes.depthMax=40;
+            const auto routeResult=rollForCheck(Roll::modulation,"",routes);drain();
             // Request 215: the open matrix follows the roll; the mini matrix marks the new routes.
             require(matrixWindow->editor->routeRows()==int(document.graph.modulations.size())&&matrixWindow->cables->cableCount()==int(document.graph.connections.size()),
                     "The open Matrix window shows the routes a roll added");
-            require(variations&&variations->lastChanges().addedCount()>=3,"Last roll marks the added routes");
+            if(!variations||variations->lastChanges().addedCount()<3)throw std::runtime_error("Last roll marks the added routes: "+routeResult.toStdString());
             {
                 RollSettings keep;keep.share=true;keep.amount=50;
                 rollForCheck(Roll::patch,"",keep);drain();
@@ -1274,7 +1276,7 @@ public:
                 const auto& dest=node(t,c.destination.node);
                 const auto& def=*std::find_if(registry.begin(),registry.end(),[&](const ModuleType& m){return m.id==dest.type;});
                 const auto port=std::find_if(def.inputs.begin(),def.inputs.end(),[&](const Port& p){return p.id==c.destination.port;});
-                require(port!=def.inputs.end()&&cvSocket(*port),"The cable lands on a free control socket that shapes the sound");
+                require(port!=def.inputs.end()&&(cvSocket(*port)||PatchVariation::pulsePort(c.source.port)||port->id=="v_oct"),"The cable lands on a free control socket that shapes the sound");
                 if(const auto* link=socketLink(dest.type,c.destination.port)){
                     const auto& ps=panel(dest.type).parameters;
                     const auto p=std::find_if(ps.begin(),ps.end(),[&](const Parameter& x){return x.id==link->amount;});
@@ -1683,10 +1685,10 @@ public:
                 PatchVariation generator(264);
                 std::map<std::string,int> tally;
                 for(int i=0;i<7000;++i)++tally[generator.drawStarter(settings)];
-                require(tally.size()==7,"one entry per starter including the analog pad");
+                require(tally.size()==PatchVariation::sourceDevices().size()+3,"one entry per starter including the analog pad");
                 String report="starter,draws\n";
                 for(const auto& [id,n]:tally){
-                    require(n>=850 && n<=1150,"equal starter odds with unequal family weights");
+                    require(std::abs(n-7000.0/tally.size())<.22*7000/tally.size(),"equal starter odds with unequal family weights");
                     report<<String(id)<<","<<n<<"\n";
                 }
                 require(directory.getChildFile("even-device-draws.csv").replaceWithText(report),"distribution receipt");

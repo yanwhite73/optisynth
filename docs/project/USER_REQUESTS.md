@@ -2804,6 +2804,14 @@ copy it in the right folder please so ableton can detect it
 hmm spinning beach ball on load
 ```
 
+## 292 — Randomise coverage for the new devices and their routing
+
+```text
+and randomize includes these new devices and their routings?
+```
+
+In 0.0.94, Spans, Estuary and Agate can be varied in an existing rack. Generate has no branch that adds them. Random CV cables can target their eligible inputs, but the random modulation-source pool omits their outputs. Spans control selection also ignores whether a column is idle. Twill qualifies for insertion into a compatible audio chain. Recorded for the next bundled milestone.
+
 ## 293 — Hosted editor shown in Live
 
 ```text
@@ -2811,3 +2819,20 @@ hmm spinning beach ball on load
 ```
 
 The screenshot shows the two-control plug-in window and a garbled Open patch label.
+
+## 294 — How Randomise could use the new modules musically
+
+```text
+how would you improve that
+```
+
+Design proposal. Let Generate choose a musical role and compatible, connected devices. Let Vary preserve the role and score, and reserve changes to wiring for the routing option. Use the wired Spans and Estuary presets as fixtures. Check role selection frequencies and render paired examples with the new route enabled and disabled. Bundle this note with the next implementation milestone.
+
+## 295 — Every device accessible and audibly patchable
+
+```text
+No. You are ixing things up. Maybe randomize based on my favourites later, but as a separate feature.
+What I want is all devices accessible and patchable in ways that make sense and are audible
+```
+
+Supersedes the role-based proposal in request 294. Eligibility depends on device capabilities, wiring and audible results.

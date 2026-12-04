@@ -292,7 +292,7 @@ public:
         s.validate();
         const auto active=compileGraph(d.graph,registry).nodes;
         if(mode==Roll::chain) return chain(d,active,registry,s);
-        if(mode==Roll::cable) return cable(d.graph,active,registry);
+        if(mode==Roll::cable) return cable(d,active,registry);
         if(mode==Roll::reroll) return reroll(d,s);
         if(mode==Roll::rerollRoutes) return rerollRoutes(d,registry,s);
         if(mode==Roll::modulation) return modulation(d,active,registry,s);
@@ -397,8 +397,17 @@ public:
         return out;
     }
 
+    static const std::vector<std::string>& sourceDevices(){
+        static const auto ids=[]{
+            std::vector<std::string> out;
+            for(const auto& device:panels())if(rollFamily(device.type)==kSources)out.push_back(device.type);
+            return out;
+        }();
+        return ids;
+    }
+
     std::string drawStarter(const RollSettings& s){
-        static const std::vector<std::string> sources={"osc.macro","modal.voice","drum.analog","drum.machine"};
+        const auto& sources=sourceDevices();
         static const std::vector<std::string> resonators={"resonator.modal_synth","resonator.physical"};
         const int sw=s.weight(kSources),rw=s.weight(kResonators);
         if(sw+rw==0)throw std::invalid_argument("Include Sources or Resonators with a chance above zero");
@@ -425,11 +434,23 @@ public:
         d.tempo=float(integer(64,116));d.view="modular";
         NodeSpec voice{"voice",voiceType,{}};
         const bool drums=voiceType=="drum.machine";
+        if(voiceType=="sample.grain")d.samples[voice.id]={"builtin:vowels","builtin-vowels-v1",{}};
+        if(voiceType=="sample.player")d.samples[voice.id]={"builtin:click","builtin-click-v1",{}};
+        if(voiceType=="spectral.engine"){
+            d.spectral[voice.id]=spectralPreset(spectralDemoPatch());
+            const auto values=partials::liveValues(d.spectral[voice.id]->patch);
+            const auto& parameters=panel(voiceType).parameters;
+            for(size_t i=0;i<values.size();++i)
+                voice.parameters.emplace_back(parameters[i].id,std::clamp(values[i],parameters[i].minimum,parameters[i].maximum));
+        }
         if(drums){
             const int kit=integer(0,int(drum::factoryKitNames().size())-1);
             auto starter=optidrummerStarter(55+kit);
             voice=std::move(starter.graph.nodes.front());
+            const auto kitId=voice.id;
             voice.id="voice";
+            for(const auto& entry:starter.samples)
+                if(entry.first.compare(0,kitId.size(),kitId)==0)d.samples[voice.id+entry.first.substr(kitId.size())]=entry.second;
             d.tempo=starter.tempo;
             d.gain=starter.gain;
         }
@@ -440,29 +461,56 @@ public:
         const auto& outputs=definition(registry,voiceType).outputs;
         d.graph.outputs={{voice.id,outputs.front().id}};
         int free=budget-1;
-        if(!drums && free && chance(s.weight(kSequencers))){
-            const auto type=pick(std::vector<std::string>{"seq.memory","seq.pattern","seq.probability"});
-            juce::Random random(integer(1,std::numeric_limits<int>::max()));
-            d.graph.nodes.push_back(rollSequence({"sequence",type,{}},true,random));
-            d.graph.connections.push_back({{"sequence","notes"},{"voice","notes"}});
-            --free;
-        }
+        Endpoint sequence;
+        if(!drums && free && chance(s.weight(kSequencers)))
+            sequence=addSequence(d,registry,voice.id,free);
         if(!drums && free && chance(s.weight(kEnvelopes)) && (chance(40)||(!s.weight(kFilters)&&!s.weight(kEffects)&&!s.weight(kModulation)))){
             const auto targets=controls(d,voice);
-            if(!targets.empty()){
+            if(!targets.empty() || (free>=2 && outputs.front().channels==1)){
                 NodeSpec env{"envelope",pick(std::vector<std::string>{"analog.env","spectral.adsr","spectral.ahdsfr"}),{}};
                 vary(d,env,depth(s,kEnvelopes),s);
                 d.graph.nodes.push_back(env);
-                if(d.graph.nodes[1].id=="sequence")d.graph.connections.push_back({{"sequence","notes"},{env.id,"notes"}});
-                d.graph.modulations.push_back({{env.id,"out"},{voice.id,pick(targets)->id},real(.10f,.32f)});
+                if(!sequence.node.empty())d.graph.connections.push_back({sequence,{env.id,"notes"}});
+                if(free>=2 && outputs.front().channels==1 && (targets.empty() || chance(50))){
+                    d.graph.nodes.push_back({"amp","utility.vca",{}});
+                    d.graph.connections.push_back({d.graph.outputs.front(),{"amp","in"}});
+                    d.graph.connections.push_back({{env.id,"out"},{"amp","gain"}});
+                    d.graph.outputs={{"amp","out"}};--free;
+                }else d.graph.modulations.push_back({{env.id,"out"},{voice.id,pick(targets)->id},real(.10f,.32f)});
                 --free;
             }
         }
         // LFOs have their own range and do not use the module budget (request 205).
+        addControlDevice(d,registry,s,free);
         const bool movements=s.routesMax>0&&chance(s.weight(kModulation));
+        const bool processorsAllowed=s.weight(kFilters)||s.weight(kResonators)||s.weight(kEffects);
+        // Use a channel converter only with room for a processor on its far side.
+        if(free>=2 && processorsAllowed && chance(25)){
+            const auto output=d.graph.outputs.front();
+            const bool stereo=outputs.front().channels==2;
+            d.graph.nodes.push_back({"channels",stereo?"utility.downmix":"utility.stereo",{}});
+            d.graph.connections.push_back({output,{"channels",stereo?"in":"left"}});
+            if(!stereo)d.graph.connections.push_back({output,{"channels","right"}});
+            d.graph.outputs={{"channels","out"}};--free;
+        }
+        // A dry/processed mix needs two different signal paths.
+        const bool parallel=free>=2 && processorsAllowed && chance(25);
+        auto dry=d.graph.outputs.front();
+        if(parallel)--free;
         if(free && (s.weight(kFilters)||s.weight(kResonators)||s.weight(kEffects))){
             auto processors=s;processors.modulesMin=processors.modulesMax=free;
             chain(d,compileGraph(d.graph,registry).nodes,registry,processors);
+        }
+        if(parallel){
+            const auto wet=d.graph.outputs.front();
+            if(wet.node!=dry.node || wet.port!=dry.port){
+                const auto& node=*std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){return n.id==dry.node;});
+                const auto& ports=definition(registry,node.type).outputs;
+                const auto port=std::find_if(ports.begin(),ports.end(),[&](const Port& x){return x.id==dry.port;});
+                d.graph.nodes.push_back({"blend",port->channels==2?"utility.stereo_mix":"utility.mix",{{"gain_a",.4f},{"gain_b",.6f}}});
+                d.graph.connections.push_back({dry,{"blend","a"}});d.graph.connections.push_back({wet,{"blend","b"}});
+                d.graph.outputs={{"blend","out"}};
+            }
         }
         if(movements){
             auto lfo=s;lfo.routesMin=integer(s.routesMin,s.routesMax);lfo.routesMax=lfo.routesMin;
@@ -511,12 +559,10 @@ public:
         summary=std::string("Analog pad (")+names[model]+")";
         int free=integer(s.modulesMin,std::min(s.modulesMax,8))-1;
         if(free>0&&chance(s.weight(kSequencers))){
-            const auto type=pick(std::vector<std::string>{"seq.memory","seq.pattern","seq.probability"});
-            juce::Random random(integer(1,std::numeric_limits<int>::max()));
-            d.graph.nodes.insert(d.graph.nodes.begin(),rollSequence({"sequence",type,{}},true,random));
-            d.graph.connections.push_back({{"sequence","notes"},{"voices","notes"}});
-            summary+=", "+panel(type).name;--free;
+            addSequence(d,registry,"voices",free);
+            summary+=", "+panel(d.graph.nodes.back().type).name;
         }
+        addControlDevice(d,registry,s,free);
         if(free>0&&(s.weight(kFilters)||s.weight(kResonators)||s.weight(kEffects))){
             auto processors=s;processors.modulesMin=processors.modulesMax=free;
             try{const auto added=chain(d,compileGraph(d.graph,registry).nodes,registry,processors);summary+=", "+added.substr(added.find(':')+2);}catch(const std::invalid_argument&){}
@@ -607,6 +653,7 @@ public:
             }
             const auto& k=p.id;
             if(locked(d,n.id,k)||idleAmount(d.graph,n,k))continue;
+            if(n.type=="mod.segments" && !spansControl(d.graph,n,k))continue;
             if(spectral){
                 const int index=int(&p-specs.data());
                 if(index>=partials::kLiveControls || !spectralParameterActive(spectral->patch,index))continue;
@@ -650,7 +697,63 @@ public:
         for(const auto& section:d.panel.sections)for(const auto& c:section.controls)if(c.node==node&&c.parameter==k)return true;
         return false;
     }
-    // Movements made by a roll carry this prefix, so Reroll movements can find them.
+    static int spansGroup(const GraphSpec& g,const NodeSpec& n,int column){
+        for(int i=column;i>=1;--i)if(socketPatched(g,n.id,"gate"+std::to_string(i)))return i;
+        return 0;
+    }
+    static bool spansOutput(const GraphSpec& g,const NodeSpec& n,int col){
+        if(spansGroup(g,n,col))return true;
+        const auto key=std::to_string(col);
+        return saved(n,*findParameter(n.type,"type"+key))!=0 || saved(n,*findParameter(n.type,"loop"+key))!=0;
+    }
+    static bool spansControl(const GraphSpec& g,const NodeSpec& n,const std::string& key){
+        const int col=key.back()-'0';
+        if(col<1||col>6)return false;
+        const int gate=spansGroup(g,n,col);
+        if(!gate && !spansOutput(g,n,col))return false;
+        int first=gate?gate:col,last=col;
+        if(gate)while(last<6 && !socketPatched(g,n.id,"gate"+std::to_string(last+1)))++last;
+        const auto groupUsed=[&](const Endpoint& src){
+            return src.node==n.id && src.port.size()==4 && src.port.compare(0,3,"out")==0 &&
+                src.port.back()-'0'>=first && src.port.back()-'0'<=last;
+        };
+        if(std::none_of(g.connections.begin(),g.connections.end(),[&](const auto& c){return groupUsed(c.source);}) &&
+           std::none_of(g.modulations.begin(),g.modulations.end(),[&](const auto& m){return groupUsed(m.source);}))return false;
+        if(!gate || key.rfind("pot",0)!=0 || saved(n,*findParameter(n.type,"type"+std::to_string(col)))!=2)return true;
+        if(last==gate || !saved(n,*findParameter(n.type,"loop"+std::to_string(col))))return true;
+        for(int i=gate;i<=last;++i)if(i!=col && saved(n,*findParameter(n.type,"loop"+std::to_string(i))))return true;
+        return false;
+    }
+    static bool pulsePort(const std::string& id){
+        return id=="t1"||id=="t2"||id=="t3"||id=="grain"||id.find("gate")!=std::string::npos;
+    }
+    static bool scoreOutput(const NodeSpec& n,const std::string& id){
+        if(n.type!="seq.performance" || !n.performance || id.size()<4 || id[0]!='t' || id[1]<'1' || id[1]>'4')return true;
+        const int lane=id[1]-'1';
+        const auto& track=n.performance->tracks[size_t(lane)];
+        auto carriesSignal=[&](int bank){
+            const auto& pattern=track.patterns[size_t(bank)];
+            return std::any_of(pattern.steps.begin()+pattern.first,pattern.steps.begin()+pattern.last+1,[&](const PerformanceStep& step){
+                if(id.compare(3,std::string::npos,"cv")==0)return step.cv!=0;
+                if(id.compare(3,std::string::npos,"bend")==0)return step.on && step.slide>0;
+                return step.on && step.chance>0;
+            });
+        };
+        if(saved(n,panel(n.type).parameters[PerfChain])<.5f)return carriesSignal(track.initial);
+        for(int i=n.performance->chainFirst;i<=n.performance->chainLast;++i)
+            if(carriesSignal(n.performance->chain[size_t(i)].patterns[size_t(lane)]))return true;
+        return false;
+    }
+    static std::vector<std::string> controlOutputs(const GraphSpec& g,const NodeSpec& n,const ModuleType& t){
+        std::vector<std::string> result;
+        if(n.bypassed)return result;
+        for(const auto& port:t.outputs){
+            if(!scoreOutput(n,port.id) || port.type!=SignalType::Control || pulsePort(port.id) || port.id=="pitch")continue;
+            if(n.type=="mod.segments" && !spansOutput(g,n,port.id.back()-'0'))continue;
+            result.push_back(port.id);
+        }
+        return result;
+    }
     static bool canRoll(const RackDocument& d,const NodeSpec& n){
         return !locked(d,n.id) && !n.bypassed && (isSequencerModule(n.type) || !controls(d,n).empty() || !choices(d,n).empty());
     }
@@ -682,6 +785,68 @@ private:
     float real(float lo,float hi){return lo>=hi?lo:std::uniform_real_distribution<float>(lo,hi)(rng);}
     bool chance(int percent){return percent>=100||(percent>0&&integer(1,100)<=percent);}
     template<class T> const T& pick(const std::vector<T>& list){return list[size_t(integer(0,int(list.size())-1))];}
+
+    Endpoint addSequence(RackDocument& d,const Registry& registry,const std::string& target,int& free){
+        std::vector<std::string> types;
+        for(const auto& t:registry)
+            if(t.id.rfind("seq.",0)==0 && t.id!="seq.chord_arp")types.push_back(t.id);
+        const auto type=pick(types);
+        juce::Random random(integer(1,std::numeric_limits<int>::max()));
+        d.graph.nodes.push_back(rollSequence({"sequence",type,{}},true,random));
+        const auto& outputs=definition(registry,type).outputs;
+        auto port=std::find_if(outputs.begin(),outputs.end(),[](const Port& p){return p.id=="all_notes";});
+        if(port==outputs.end())port=std::find_if(outputs.begin(),outputs.end(),[](const Port& p){return p.type==SignalType::Event;});
+        if(port==outputs.end())throw std::invalid_argument("Sequencer has no note output");
+        Endpoint notes{"sequence",port->id};--free;
+        if(free && chance(20)){
+            d.graph.nodes.push_back(rollSequence({"arp","seq.chord_arp",{}},true,random));
+            d.graph.connections.push_back({notes,{"arp","chord"}});
+            notes={"arp","notes"};--free;
+        }
+        d.graph.connections.push_back({notes,{target,"notes"}});
+        return notes;
+    }
+
+    // These generators can produce CV without player input. Count them as devices;
+    // ordinary roll-created LFOs still follow the separate movement range.
+    void addControlDevice(RackDocument& d,const Registry& registry,const RollSettings& s,int& free){
+        if(!free || !chance(s.weight(kModulation)) || !chance(50))return;
+        std::vector<Endpoint> targets;
+        for(const auto& n:d.graph.nodes){
+            const int family=rollFamily(n.type);
+            if(family<0 || !s.weight(family) || family==kModulation || family==kSequencers)continue;
+            for(auto* p:controls(d,n))targets.push_back({n.id,p->id});
+        }
+        if(targets.empty())return;
+        const auto target=pick(targets);
+        std::vector<std::string> types;
+        for(const auto& t:registry)if(rollFamily(t.id)==kModulation && t.id!="mod.lfo" && t.id!="mod.wheel")types.push_back(t.id);
+        if(types.empty())return;
+        NodeSpec source{newId(d.graph,"control"),pick(types),{}};
+        if(source.type=="mod.segments"){
+            const auto col=std::to_string(integer(1,6));
+            source.parameters={{"loop"+col,1},{"slider"+col,real(.12f,.6f)},{"pot"+col,real(.2f,.8f)}};
+        }else if(source.type=="mod.poly_slope"){
+            source.parameters={{"range",0},{"mode",1},{"output",2},{"shift",real(.25f,.8f)},{"frequency",real(-6,12)}};
+        }
+        std::vector<Endpoint> clocks;
+        for(const auto& n:d.graph.nodes)if(rollFamily(n.type)==kSequencers)
+            for(const auto& port:definition(registry,n.type).outputs)
+                if(port.type==SignalType::Control && pulsePort(port.id) && scoreOutput(n,port.id))clocks.push_back({n.id,port.id});
+        std::string port;
+        if(!clocks.empty() && chance(50)){
+            if(source.type=="mod.segments"){
+                source.parameters={{"slider5",real(.1f,.45f)},{"slider6",real(.25f,.65f)}};
+                port="gate5";
+            }else port=source.type=="mod.poly_slope"?"clock":"t_clock";
+            d.graph.connections.push_back({pick(clocks),{source.id,port}});
+        }
+        const auto outputs=controlOutputs(d.graph,source,definition(registry,source.type));
+        if(outputs.empty())throw std::invalid_argument("Control generator has no active output");
+        d.graph.nodes.push_back(source);
+        d.graph.modulations.push_back({{source.id,port=="gate5"?"out5":pick(outputs)},target,real(s.depthMin,s.depthMax)/100.f});
+        --free;
+    }
 
     static float saved(const NodeSpec& n,const Parameter& p){
         for(const auto& e:n.parameters)if(e.first==p.id)return e.second;
@@ -868,18 +1033,64 @@ private:
         const float hz=saved(n,lfoRateParameter());
         return hz>=s.rateMin && hz<=s.rateMax;
     }
+    // Independent branches can be patched in either direction regardless of rack order.
+    // Only the destination and its downstream nodes would close a feedback cycle.
+    static std::set<std::string> downstream(const GraphSpec& graph,const std::string& destination){
+        std::set<std::string> skip{destination};
+        std::vector<std::string> pending{destination};
+        while(!pending.empty()){
+            const auto node=pending.back();pending.pop_back();
+            auto follow=[&](const auto& edges){
+                for(const auto& e:edges)if(e.source.node==node && skip.insert(e.destination.node).second)
+                    pending.push_back(e.destination.node);
+            };
+            follow(graph.connections);follow(graph.modulations);
+        }
+        return skip;
+    }
+    static bool gateInput(const std::string& port){
+        return port=="gate" || (port.size()==5 && port.compare(0,4,"gate")==0 && port.back()>='1' && port.back()<='6') ||
+            port=="trig" || port=="strum" || port=="clock" || port=="t_clock" || port=="x_clock" ||
+            port=="ping" || port=="a_strike" || port=="b_strike";
+    }
+    static std::vector<Endpoint> controlSources(const RackDocument& d,const Registry& registry,const RollSettings& s,
+                                                const std::set<std::string>& voice,const Endpoint& target,bool specialInputs,bool movementsOnly){
+        const auto skip=downstream(d.graph,target.node);
+        std::vector<Endpoint> result;
+        for(const auto& n:d.graph.nodes){
+            if(skip.count(n.id)||n.bypassed||locked(d,n.id)||!sourceRateAllowed(n,s)||(movementsOnly&&!rollMovement(n.id)))continue;
+            if(voice.count(n.id)&&!voice.count(target.node))continue;
+            const auto& type=definition(registry,n.type);
+            if(specialInputs && (gateInput(target.port)||target.port=="v_oct")){
+                for(const auto& p:type.outputs){
+                    if(p.type!=SignalType::Control || !scoreOutput(n,p.id))continue;
+                    // The sequencer "pitch" lanes encode MIDI/127, whereas the rack pitch
+                    // socket expects 1 V/octave. Notes travel on the event ports.
+                    if(gateInput(target.port)?pulsePort(p.id):(n.type=="mod.random_sampler" && p.id[0]=='x'))
+                        result.push_back({n.id,p.id});
+                }
+            }else{
+                for(const auto& port:controlOutputs(d.graph,n,type)){
+                    Endpoint e{n.id,port};
+                    if(std::none_of(d.graph.modulations.begin(),d.graph.modulations.end(),[&](const auto& m){return same(m.source,e)&&same(m.destination,target);}))
+                        result.push_back(e);
+                }
+            }
+        }
+        return result;
+    }
     int shape(){const int r=integer(1,10);return r<=4?0:r<=7?1:r<=9?2:3;}   // mostly sine and triangle, some ramp, a little pulse
 
     // movementsOnly (request 212): sources are roll-made LFOs only, so the routes stay rerollable.
     std::string modulation(RackDocument& d,const std::vector<int>& order,const Registry& registry,const RollSettings& s,bool movementsOnly=false){
         auto& g=d.graph;
-        struct Target { Endpoint destination; int position; };
+        struct Target { Endpoint destination; };
         std::vector<Target> sound,effects;
         for(size_t k=0;k<order.size();++k){
             const auto& n=g.nodes[size_t(order[k])];
             const int f=rollFamily(n.type);
-            if(f<0||f==kModulation||f==kSequencers||locked(d,n.id)||s.weight(f)==0)continue;
-            for(const auto* p:controls(d,n))(f==kEffects?effects:sound).push_back({{n.id,p->id},int(k)});
+            if(f<0||f==kSequencers||n.type=="mod.lfo"||locked(d,n.id)||s.weight(f)==0)continue;
+            for(const auto* p:controls(d,n))(f==kEffects?effects:sound).push_back({{n.id,p->id}});
         }
         if(sound.empty()&&effects.empty())throw std::invalid_argument("No modulation destination in this patch");
         const int count=integer(std::max(1,s.routesMin),std::max(1,s.routesMax));
@@ -892,20 +1103,7 @@ private:
             if(side.empty())break;
             const auto target=pick(side);
             // Upstream LFOs, envelopes and sequencer CV lanes can fan out without a cycle; otherwise a new movement.
-            std::vector<Endpoint> sources;
-            for(int k=0;k<target.position;++k){
-                const auto& n=g.nodes[size_t(order[size_t(k)])];
-                const bool sequencer=n.type.rfind("seq.",0)==0;
-                if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
-                if(!sourceRateAllowed(n,s)||(movementsOnly&&!rollMovement(n.id)))continue;
-                if(voice.count(n.id)&&!voice.count(target.destination.node))continue;   // a voice cannot reach past the mixer
-                for(const auto& out:definition(registry,n.type).outputs){
-                    if(out.type!=SignalType::Control)continue;
-                    if(sequencer&&out.id.find("cv")==std::string::npos)continue;
-                    Endpoint e{n.id,out.id};
-                    if(std::none_of(g.modulations.begin(),g.modulations.end(),[&](const auto& m){return same(m.source,e)&&same(m.destination,target.destination);}))sources.push_back(e);
-                }
-            }
+            const auto sources=controlSources(d,registry,s,voice,target.destination,false,movementsOnly);
             Endpoint source;
             if(!sources.empty()&&chance(35))source=pick(sources);
             else{
@@ -925,37 +1123,30 @@ private:
     std::string cvCable(RackDocument& d,const std::vector<int>& order,const Registry& registry,const RollSettings& s){
         auto& g=d.graph;
         const auto voice=voiceNodes(g,registry);
-        struct Target { std::string node,socket; int position; const SocketLink* link; };
+        struct Target { std::string node,socket; const SocketLink* link; };
         std::vector<Target> targets;
         for(size_t k=0;k<order.size();++k){
             const auto& n=g.nodes[size_t(order[k])];
             const int f=rollFamily(n.type);
-            if(f<0||f==kSequencers||n.bypassed||locked(d,n.id)||s.weight(f)==0)continue;
+            if(f==kSequencers||n.bypassed||locked(d,n.id)||(f>=0 && s.weight(f)==0))continue;
             for(const auto& in:definition(registry,n.type).inputs){
-                if(!cvSocket(in)||socketPatched(g,n.id,in.id)||!socketHeard(n,in.id))continue;
+                if(in.type!=SignalType::Control || socketPatched(g,n.id,in.id) || !socketHeard(n,in.id))continue;
+                if(n.type=="mod.segments" && in.id.rfind("cv",0)==0 && !spansControl(g,n,"slider"+in.id.substr(2)))continue;
+                if(gateInput(in.id)||in.id=="v_oct"){
+                    if(controlSources(d,registry,s,voice,{n.id,in.id},true,false).empty())continue;
+                }else if(!cvSocket(in))continue;
                 const auto* link=socketLink(n.type,in.id);
                 if(link&&locked(d,n.id,link->amount))continue;
-                targets.push_back({n.id,in.id,int(k),link});
+                targets.push_back({n.id,in.id,link});
             }
         }
         if(targets.empty())throw std::invalid_argument("No free control socket to patch");
         const auto target=pick(targets);
-        std::vector<Endpoint> sources;
-        for(int k=0;k<target.position;++k){
-            const auto& n=g.nodes[size_t(order[size_t(k)])];
-            const bool sequencer=n.type.rfind("seq.",0)==0;
-            if(n.type!="mod.lfo"&&panel(n.type).family!="envelope"&&!sequencer)continue;
-            if(!sourceRateAllowed(n,s))continue;
-            if(voice.count(n.id)&&!voice.count(target.node))continue;   // a voice cannot reach past the mixer
-            for(const auto& out:definition(registry,n.type).outputs){
-                if(out.type!=SignalType::Control)continue;
-                if(sequencer&&out.id.find("cv")==std::string::npos&&out.id.find("accent")==std::string::npos)continue;
-                sources.push_back({n.id,out.id});
-            }
-        }
-        // A socket with no amount knob reads the cable at full scale, so only a new, depth-limited movement goes there.
+        const bool timing=gateInput(target.socket)||target.socket=="v_oct";
+        const auto sources=controlSources(d,registry,s,voice,{target.node,target.socket},true,false);
         Endpoint source;
-        if(target.link&&!sources.empty()&&chance(40))source=pick(sources);
+        const bool amplitude=target.socket=="gain" || target.socket=="cv";
+        if(!sources.empty() && (timing || ((target.link || amplitude) && chance(40))))source=pick(sources);
         else{
             source={newId(g,"movement"),"out"};
             const float depthValue=target.link?1.f:real(float(s.depthMin),float(s.depthMax))/100.f;
@@ -1028,23 +1219,26 @@ private:
         const auto added=modulation(d,compileGraph(d.graph,registry).nodes,registry,lfo,true);
         return "Rerolled "+std::to_string(count)+(count==1?" route: ":" routes: ")+added;
     }
-    std::string cable(GraphSpec& g,const std::vector<int>& active,const Registry& registry){
+    std::string cable(RackDocument& d,const std::vector<int>& active,const Registry& registry){
+        auto& g=d.graph;
         std::vector<Connection> options;
         const auto voice=voiceNodes(g,registry);
-        for(size_t to=1;to<active.size();++to){
-            const auto& dest=g.nodes[size_t(active[to])];
+        for(int index:active){
+            const auto& dest=g.nodes[size_t(index)];
+            if(dest.bypassed || locked(d,dest.id))continue;
+            const auto skip=downstream(g,dest.id);
             for(const auto& in:definition(registry,dest.type).inputs){
                 Endpoint e{dest.id,in.id};
-                if(in.type!=SignalType::Audio || std::any_of(g.connections.begin(),g.connections.end(),[&](const auto& c){return same(c.destination,e);}))continue;
-                for(size_t from=0;from<to;++from){
-                    const auto& src=g.nodes[size_t(active[from])];
+                if(in.type==SignalType::Control || std::any_of(g.connections.begin(),g.connections.end(),[&](const auto& c){return same(c.destination,e);}))continue;
+                for(const auto& src:g.nodes){
+                    if(src.bypassed || skip.count(src.id) || locked(d,src.id))continue;
                     if(voice.count(src.id)&&!voice.count(dest.id))continue;   // only the voice mixer reads individual voices
                     for(const auto& out:definition(registry,src.type).outputs)
-                        if(out.type==SignalType::Audio && out.channels==in.channels)options.push_back({{src.id,out.id},e});
+                        if(out.type==in.type && out.channels==in.channels)options.push_back({{src.id,out.id},e});
                 }
             }
         }
-        if(options.empty())throw std::invalid_argument("No free compatible audio input downstream. Try a modulation route or chain.");
+        if(options.empty())throw std::invalid_argument("No free compatible audio or note input. Try a control cable or insert a processor.");
         const auto c=pick(options);g.connections.push_back(c);
         return c.source.node+" / "+c.source.port+" to "+c.destination.node+" / "+c.destination.port;
     }
@@ -1072,7 +1266,7 @@ private:
         struct Candidate { std::string type,input,output; int weight; };
         std::vector<Candidate> candidates;
         for(const auto& t:registry){
-            const int f=rollFamily(t.id);
+            const int f=t.id=="analog.dual_lpg"?kFilters:rollFamily(t.id);
             if(f!=kEffects&&f!=kFilters&&f!=kResonators)continue;
             const int weight=s.weight(f);
             if(weight==0||t.id=="filter.bypass"||(inVoice&&isGlobalOnly(t.id)))continue;
@@ -1094,9 +1288,14 @@ private:
                 std::string stem=panel(choice->type).name;
                 std::transform(stem.begin(),stem.end(),stem.begin(),[](unsigned char c){return std::isalnum(c)?char(std::tolower(c)):'_';});
                 NodeSpec n{newId(tg,stem),choice->type,{}};
-                vary(trial,n,depth(s,rollFamily(choice->type)),s);
+                if(n.type=="analog.dual_lpg")n.parameters={{"a_control",real(.3f,.8f)}};
+                else vary(trial,n,depth(s,rollFamily(choice->type)),s);
                 tg.nodes.push_back(n);
-                tg.connections.push_back({previous,{n.id,choice->input}});previous={n.id,choice->output};
+                if(n.type=="fx.meta_modulator"){
+                    store(tg.nodes.back(),*findParameter(n.type,"oscillator"),float(integer(1,3)));
+                    tg.connections.push_back({previous,{n.id,"mod"}});
+                }else tg.connections.push_back({previous,{n.id,choice->input}});
+                previous={n.id,choice->output};
                 label+=(i?", ":"")+n.id;
             }
             if(link.output){auto& output=tg.outputs[size_t(link.index)];output.node=previous.node;output.port=previous.port;}else tg.connections[size_t(link.index)].source=previous;
@@ -1114,7 +1313,7 @@ struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastRea
 inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry,const std::vector<std::string>& displayed={}){
     RollOutcome out;
     // Request 203: targeted edits must also be heard. Movements and cables are judged over 6 s.
-    const bool targeted=mode==Roll::module||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes;
+    const bool targeted=mode==Roll::chain||mode==Roll::cable||mode==Roll::module||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes;
     const double seconds=mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes?6.0:3.0;
     const auto beforeTake=rollRender(d,seconds);
     const auto& before=beforeTake.loudness;
@@ -1146,10 +1345,14 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
         try{out.result=generator.apply(next,mode,focus,s,registry,displayed);}
         catch(const std::exception& e){if(draw==0)throw;out.lastReason=e.what();continue;}
         ++out.draws;
-        if(!out.judged){out.doc=std::move(next);return out;}
+        if(!out.judged && !targeted){out.doc=std::move(next);return out;}
         RollTake afterTake;
         try{afterTake=rollRender(next,seconds);}catch(const std::exception& e){out.lastReason=e.what();continue;}
         const auto& after=afterTake.loudness;
+        if(!out.judged){
+            if(after.finite && after.rms>=.0056 && after.peak<.99f){out.doc=std::move(next);return out;}
+            out.lastReason="no audible output";continue;
+        }
         out.verdict=rollVerdict(before,after);
         // A single favourable strike or grain can hide a very quiet variation.
         // Only near the quiet boundary, compare fresh takes with the louder baseline.
@@ -1170,7 +1373,18 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
             if(!noise){try{noise=rollDifference(beforeTake.samples,rollRender(d,seconds).samples);}catch(const std::exception&){noise=0;}}
             out.moved=rollDifference(beforeTake.samples,afterTake.samples);
             out.audibilityJudged=*noise<-15;
-            if(out.audibilityJudged&&out.moved<std::max(*noise+6,-36.0)){out.verdict.accepted=false;out.verdict.reason="no audible change";}
+            if(!out.audibilityJudged && (mode==Roll::cv || mode==Roll::cable || mode==Roll::chain || mode==Roll::modulation || mode==Roll::rerollRoutes)){
+                if(reference.empty()){
+                    reference=rollProfile(beforeTake);repeat=rollProfile(rollRender(d,seconds));
+                    naturalVariation=rollProfileDistance(reference,repeat);
+                }
+                const auto profile=rollProfile(afterTake);
+                if(std::min(rollProfileDistance(reference,profile),rollProfileDistance(repeat,profile))<=naturalVariation+.015){
+                    out.verdict.accepted=false;out.verdict.reason="routing change within natural variation";
+                }
+            }else if(out.audibilityJudged && out.moved<std::max(*noise+6,-36.0)){
+                out.verdict.accepted=false;out.verdict.reason="no audible change";
+            }
         }
         if(mode==Roll::patch && out.verdict.accepted){
             if(reference.empty()){
@@ -1266,6 +1480,17 @@ inline NewPatch generateChecked(PatchVariation& generator,const RollSettings& s,
             // Judge an even draw using the note/clock gesture heard by the player.
             l=s.evenDevices?measurePlayerOutput(d,true):rollListen(d);
         }catch(const std::exception& e){out.lastReason=e.what();continue;}
+        auto without=d;
+        auto& routes=without.graph.modulations;
+        routes.erase(std::remove_if(routes.begin(),routes.end(),[](const Modulation& m){return m.source.node.rfind("control_",0)==0;}),routes.end());
+        if(routes.size()!=d.graph.modulations.size()){
+            const auto audition=rollRender(d),baseline=rollRender(without),repeat=rollRender(without);
+            const double noise=rollDifference(baseline.samples,repeat.samples);
+            const auto a=rollProfile(audition),b=rollProfile(baseline),c=rollProfile(repeat);
+            const bool heard=noise<-15?rollDifference(baseline.samples,audition.samples)>=std::max(-36.,noise+6):
+                std::min(rollProfileDistance(a,b),rollProfileDistance(a,c))>rollProfileDistance(b,c)+.015;
+            if(!heard){out.lastReason="control output made no measurable change";continue;}
+        }
         const double floor=std::pow(10.0,-45/20.0);
         // Even mode measures the actual preview at the current patch gain. A quiet
         // draw can still pass at unity; the final output check below judges it.

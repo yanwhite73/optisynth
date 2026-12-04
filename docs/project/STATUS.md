@@ -14,6 +14,10 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.95 — Randomise device coverage
+
+Generate can select the source catalogue and create working modulation paths from Spans, Estuary and Agate. Module & wiring can patch an available device output into a compatible input, including gates and clocks. The existing family, count and LFO controls apply. [Wiring rules and verification](../architecture/ROLL_RANGES.md#device-coverage-and-wiring-0095)
+
 ## 0.0.94 — Editing Spans
 
 In **Held and released**, the four faders under **Gate 3** control Attack, Decay, Sustain and Release. Click the mode name beside a segment number to choose Ramp, Step or Hold. Turn on Loop in idle column 2 to start a second free LFO. [Rack panel](../../build/reviews/spans-0.0.94/spans-held-card.png)

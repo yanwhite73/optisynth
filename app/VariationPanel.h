@@ -72,7 +72,7 @@ public:
         wiringTitle.setText("CHANGE AUDIO WIRING",juce::dontSendNotification);
         chainHint.setText("Add processors in series along a sounding path.",juce::dontSendNotification);
         wireHint.setText("Connect an output to a compatible unused input.",juce::dontSendNotification);
-        cvHint.setText("Patch an LFO, envelope or sequencer lane into a free control socket, such as FM, and turn its amount knob up so you hear it.",juce::dontSendNotification);
+        cvHint.setText("Patch a compatible CV, pitch or gate output into a free socket. Linked depth controls are set with the cable.",juce::dontSendNotification);
         repairHint.setText("Move movements that sit on an amount knob with no cable onto the knob itself, so they are heard.",juce::dontSendNotification);
         chanceTitle.setText("Chance",juce::dontSendNotification);
         chanceTitle.setJustificationType(juce::Justification::centred);

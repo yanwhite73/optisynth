@@ -1477,8 +1477,8 @@ inline RackDocument readRack(const juce::var& value) {
                 const auto id=s.name.toString().toStdString();const auto& v=s.value;
                 if(!v.isObject()||!v["path"].isString()||v["path"].toString().isEmpty()||v["path"].toString().length()>4096||!v["fingerprint"].isString())throw std::invalid_argument("Invalid sample reference");
                 const auto path=v["path"].toString(),hash=v["fingerprint"].toString();
-                if(path!="builtin:click" && !(bundledDrumPath(path)&&sampleOwner(d.graph,id)&&sampleOwner(d.graph,id)->type=="drum.machine") && !juce::File::isAbsolutePath(path))throw std::invalid_argument("Sample paths must be absolute");
-                if(!hash.isEmpty()&&hash!="builtin-click-v1"&&(hash.length()!=16||!hash.containsOnly("0123456789abcdef")))throw std::invalid_argument("Invalid sample fingerprint");
+                if(path!="builtin:click" && path!="builtin:vowels" && !(bundledDrumPath(path)&&sampleOwner(d.graph,id)&&sampleOwner(d.graph,id)->type=="drum.machine") && !juce::File::isAbsolutePath(path))throw std::invalid_argument("Sample paths must be absolute");
+                if(!hash.isEmpty()&&hash!="builtin-click-v1"&&!(path=="builtin:vowels"&&hash=="builtin-vowels-v1")&&(hash.length()!=16||!hash.containsOnly("0123456789abcdef")))throw std::invalid_argument("Invalid sample fingerprint");
                 if(!sampleOwner(d.graph,id))throw std::invalid_argument("Sample reference has no sample module");
                 d.samples[id]={path.toStdString(),hash.toStdString(),{}};
             }

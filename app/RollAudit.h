@@ -103,8 +103,78 @@ inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings&
     if(!folder.getChildFile("vary-impact.csv").replaceWithText(csv))throw std::runtime_error("Cannot save Vary audit");
     return juce::String(accepted)+" of "+juce::String(total)+" Vary rolls applied across "+juce::String(int(patches.size()))+" patches.\n";
 }
+// Reproduce a real Generate draw, including rejection and sample recall, for each
+// device. Skip the expensive render if the first candidate offers no new coverage.
+inline juce::String deviceCoverageAudit(const juce::File& folder){
+    const auto registry=moduleRegistry();
+    std::map<std::string,int> reached;
+    const auto expected=registry.size()-1; // "No filter" intentionally passes its input through.
+    juce::String report="device,seed,preview_rms,peak\n";
+    for(int seed=1;seed<=12000 && reached.size()<expected;++seed){
+        RollSettings settings;
+        settings.evenDevices=seed%2;settings.modulesMin=settings.modulesMax=2+seed%7;
+        settings.families[kSequencers].chance=seed%3?65:0;
+        settings.routesMin=0;settings.routesMax=2;
+        PatchVariation proposal(seed),verified(seed);
+        auto starter=settings.evenDevices?proposal.drawStarter(settings):std::string{};
+        std::string name;
+        try{
+            auto draft=proposal.generate(settings,registry,name,starter);
+            if(std::none_of(draft.graph.nodes.begin(),draft.graph.nodes.end(),[&](const auto& n){return !reached.count(n.type);}))continue;
+        }catch(const std::invalid_argument&){continue;}
+        auto result=generateChecked(verified,settings,registry);
+        if(!result.doc)continue;
+        auto recalled=readRack(rackJSON(*result.doc));
+        prepareSamples(recalled);
+        const auto heard=measurePlayerOutput(recalled,true);
+        if(!heard.finite || heard.rms<std::pow(10.,-45./20.) || heard.peak>MasterDynamics::ceiling+1e-5f)continue;
+        auto active=compileGraph(recalled.graph,registry).nodes;
+        for(int i:active){
+            const auto& type=recalled.graph.nodes[size_t(i)].type;
+            if(reached.emplace(type,seed).second)
+                report<<juce::String(type)<<","<<seed<<","<<heard.rms<<","<<heard.peak<<"\n";
+        }
+    }
+    if(!folder.createDirectory() || !folder.getChildFile("device-coverage.csv").replaceWithText(report))
+        throw std::runtime_error("Could not write device coverage receipt");
+    std::string missing;
+    for(const auto& t:registry)if(t.id!="filter.bypass" && !reached.count(t.id))missing+=" "+t.id;
+    if(!missing.empty())throw std::runtime_error("Missing from audible, recalled generated patches:"+missing);
+    // A sounding carrier cannot stand in for a working modulation route. Start with
+    // each source disconnected, use the normal routing roll, and compare the same
+    // performance with just the new route enabled and disabled.
+    juce::String routes="source,destination,seed,difference_db,repeat_db\n";
+    for(const auto& type:{"mod.segments","mod.poly_slope","mod.random_sampler"}){
+        RackDocument fixture;
+        fixture.graph.nodes={{"voice","osc.variable",{{"shape",.45f},{"sync",2}}},
+                             {"source",type,{}}};
+        auto& source=fixture.graph.nodes.back();
+        if(source.type=="mod.segments")source.parameters={{"loop3",1},{"slider3",.3f}};
+        if(source.type=="mod.poly_slope")source.parameters={{"range",0},{"mode",1},{"frequency",8}};
+        fixture.graph.outputs={{"voice","out"}};
+        RollSettings settings;settings.routesMin=settings.routesMax=1;settings.depthMin=settings.depthMax=55;
+        bool heard=false;
+        const auto baseline=rollRender(fixture);
+        const double repeat=rollDifference(baseline.samples,rollRender(fixture).samples);
+        for(int seed=1;seed<=128 && !heard;++seed){
+            PatchVariation generator(seed);
+            auto routed=fixture;
+            generator.apply(routed,Roll::modulation,"",settings,registry);
+            const auto& route=routed.graph.modulations.back();
+            if(route.source.node!="source")continue;
+            const auto take=rollRender(routed);
+            const auto difference=rollDifference(baseline.samples,take.samples);
+            heard=take.loudness.finite && take.loudness.rms>.0056 && take.loudness.peak<.99 && difference>=std::max(-36.,repeat+6);
+            if(heard)routes<<type<<"."<<juce::String(route.source.port)<<","<<juce::String(route.destination.port)<<","<<seed<<","<<difference<<","<<repeat<<"\n";
+        }
+        if(!heard)throw std::runtime_error(std::string("No audible route from disconnected ")+type);
+    }
+    if(!folder.getChildFile("route-impact.csv").replaceWithText(routes))throw std::runtime_error("Could not write route impact");
+    return juce::String(int(reached.size()))+" devices covered in audible generated racks.\n";
+}
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
     // The panel's defaults since request 205: controls as a 10-30% share. controls=a-b switches to fixed counts.
+    if(args.contains("devices=1"))return deviceCoverageAudit(folder);
     RollSettings s;s.share=true;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;bool impact=false;
     for(const auto& a:args){
         const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
