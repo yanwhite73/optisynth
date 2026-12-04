@@ -131,8 +131,10 @@ SamplePtr decodeWave(const std::vector<uint8_t>& bytes,const CancelSample& cance
     const uint64_t end=uint64_t(u32(b+4))+8;need(end>=12&&end<=bytes.size(),"Truncated RIFF chunk");
     const uint8_t *fmt=nullptr,*data=nullptr;size_t fmtSize=0,dataSize=0;
     for(uint64_t p=12;p<end;){
-        cancel(cancelled);need(end-p>=8,"Truncated WAV chunk header");const auto size=u32(b+p+4);const uint64_t next=p+8+size+(size&1);
-        need(next<=end,"Truncated WAV chunk");
+        cancel(cancelled);need(end-p>=8,"Truncated WAV chunk header");const auto size=u32(b+p+4);const uint64_t payloadEnd=p+8+size;
+        need(payloadEnd<=end,"Truncated WAV chunk");
+        // Some recorders exclude the final ID3 alignment byte from RIFF's declared size.
+        const uint64_t next=payloadEnd==end?end:payloadEnd+(size&1);
         if(!std::memcmp(b+p,"fmt ",4)){need(!fmt,"Duplicate WAV format chunk");fmt=b+p+8;fmtSize=size;}
         if(!std::memcmp(b+p,"data",4)){need(!data,"Duplicate WAV audio chunk");data=b+p+8;dataSize=size;}
         p=next;

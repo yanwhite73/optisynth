@@ -24,6 +24,7 @@ FILES = (
     'optisynth/plugin/Optisynth.jucer', 'optisynth/plugin/Tests/StressTest.jucer',
     'optisynth/plugin/Tests/StressTest.cpp', 'optisynth/plugin/Tests/PresetExport.h',
     'optisynth/app/Artwork/Optisynth.icns', 'optisynth/tools/render_app_icon.swift',
+    'optisynth/tools/drum_samples/vcsl_manifest.txt',
     'optisynth/app/Main.cpp', 'optisynth/app/OptisynthApp.jucer',
     'optisynth/third_party/mutable/LICENSE-stmlib', 'optisynth/third_party/4ms/dld/LICENSE',
 )

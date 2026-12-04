@@ -105,6 +105,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {25,1795523516,{"Optical vapour","Pad","An eight-voice reed chord. Play seq for overlapping reed lines, or hold keys for the octave swell.",{"polyphonic","swell"}},"panel"},
         {49,1795965000,{"Chord arp / Held wire","Ostinato","Press Play seq, then hold a chord. Latch keeps it sounding until the next chord. Save played steps on the arp card captures the phrase as an editable preset.",{"arpeggiator","held-chord","string","capture"}},"modular"},
         {51,1795966800,{"Memory loom / Passing thread","Sequence","An eight-step plucked-string figure. The accents repeat while one pitch decision evolves each lap. Catch pitch to keep a pass, then use Change one below the rhythm strip to loosen its pattern of accents.",{"generative","plucked-string","sequence"}},"modular"},
+        {66,1796385600,{"Optidrummer / Hide and grain","Drums","Press Play. Doum holds the phrase together while two cabasa rubs trade weight. In part B the ka answers between the bass strokes.",{"frame","cabasa","ghosts","drum-machine"}},"modular"},
+        {67,1796385601,{"Optidrummer / Wood into wire","Drums","A dry kick and a pair of claves mark the first two bars. In B the echo tom sends the last stroke of a double into the delay.",{"dub","claves","delay","drum-machine"}},"modular"},
         {64,1796302800,{"Murmur / Hypnotic FM bass","Bass","A Memory loom line plays a two-oscillator FM bass from the open Ensemble Oscillator design. Press Play seq. Each note knocks the Cross FM, fold and feedback open and lets them settle; two slow tempo-locked waves keep the tone moving. Try Knock > Cross FM, FM ratio and Glide.",{"fm","bass","hypnotic","sequence","evolving"}},"panel"},
         {65,1796302800,{"Murmur / Ensemble drone","Drone","Ten sine oscillators on a scale, cross-modulating each other through Chebyshev warping, with no note needed. Slow waves move the FM and the spread, so the cluster shifts between chord and timbre. Turn Spread, Cross FM and Warp.",{"fm","drone","evolving","chords"}},"panel"},
         {62,1796250000,{"Carillon / Struck chords","Percussion","Organic drift's drums strike six tuned bands, as the manual's marimba-and-gong patch: each hit rings a chord. Press Play seq. A slow wave turns the Rotation control and moves the chord around the ring at the Morph speed; Res (Q) runs from wood block to bell.",{"resonator","chords","percussion","evolving"}},"panel"},
@@ -584,7 +586,7 @@ inline RackDocument carillonStarter(int which){
     return d;
 }
 inline RackDocument optidrummerStarter(int which){
-    const int kit=std::clamp(which==61?0:which-55,0,int(drum::factoryKitNames().size())-1);
+    const int kit=std::clamp(which==67?3:which==61||which==66?0:which-55,0,int(drum::factoryKitNames().size())-1);
     const auto spec=drum::factoryKit(drum::factoryKitNames()[size_t(kit)],[](const std::string&){return drum::SamplePtr{};});
     RackDocument d;d.gain=.7f;d.tempo=spec.bpm;
     NodeSpec n{"drums","drum.machine",{{"kit",float(kit)}}};n.drum=drumFactoryArrangement(kit);
@@ -599,11 +601,36 @@ inline RackDocument optidrummerStarter(int which){
         demo->song={{0,4,false}};
         n.drum=std::move(demo);
     }
+    if(which==66 || which==67){
+        const bool organic=which==66;
+        auto pattern=std::make_shared<drum::Arrangement>();
+        auto a=n.drum->parts.front();
+        const int accentLane=organic?5:1;
+        auto& accent=a.lanes[size_t(accentLane)];
+        accent={};accent.length=16;
+        if(organic){
+            a.name="Palm and grain";
+            accent.set(2,.34f);accent.set(7,.76f);accent.set(10,.41f);accent.set(15,.59f);
+            accent.steps[7].micro=.085f;accent.steps[15].probability=.75f;
+        }else{
+            a.name="Dry wood";
+            accent.set(4,.72f);accent.set(11,.38f);accent.set(12,.83f);
+            a.lanes[4].clear();a.lanes[4].evolve={};
+        }
+        d.samples[drumStrokeKey(n.id,accentLane,0,0)]={organic?"builtin:drum/Cabasa1_Rub_v1_rr1_Mid.wav":"builtin:drum/Claves2_Hit_v1_rr1_Mid.wav",{},{}};
+        d.samples[drumStrokeKey(n.id,accentLane,0,1)]={organic?"builtin:drum/Cabasa1_Rub_v2_rr1_Mid.wav":"builtin:drum/Claves2_Hit_v2_rr1_Mid.wav",{},{}};
+        auto b=a;
+        std::vector<drum::Role> roles;
+        for(const auto& lane:spec.lanes)roles.push_back(lane.role);
+        drum::varyPart(b,organic?drum::Variation::GhostAnswers:drum::Variation::DubThrows,roles,spec.cycle,spec.delay.beats,267);
+        pattern->parts={a,b};pattern->song={{0,2,false},{1,2,false}};
+        n.drum=std::move(pattern);
+    }
     d.graph.nodes={n};d.graph.outputs={{"drums","out"}};
     return d;
 }
 inline RackDocument starterDocument(int which,float gain) {
-    if(which>=55&&which<=61)return optidrummerStarter(which);
+    if((which>=55&&which<=61)||which==66||which==67)return optidrummerStarter(which);
     if(which==62||which==63)return carillonStarter(which);
     if(which==64||which==65)return murmurStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
@@ -982,6 +1009,9 @@ inline RackDocument chooseStarter(const RackDocument& current,int index,bool kee
 inline const NodeSpec* sampleOwner(const GraphSpec& graph,const std::string& key){
     for(const auto& n:graph.nodes){
         if((n.type=="sample.player"||n.type=="sample.grain")&&key==n.id)return &n;
+        if(n.type=="drum.machine" && key.rfind(n.id+"__drum_",0)==0)
+            for(int slot=0;slot<drumLanes*8;++slot)
+                if(key==drumStrokeKey(n.id,slot/8,(slot/2)%4,slot%2))return &n;
         if(handdrum::isHandDrum(n.type)&&key.rfind(n.id+"__skin_",0)==0)
             for(int i=0;i<30;++i)if(key==handdrum::sampleKey(n.id,i))return &n;
     }
@@ -1072,6 +1102,11 @@ inline bool needsSamples(const RackDocument& d) {
     }
     return false;
 }
+inline bool bundledDrumPath(const juce::String& path){
+    const auto name=path.fromFirstOccurrenceOf("builtin:drum/",false,false);
+    return path.startsWith("builtin:drum/") && name.endsWithIgnoreCase(".wav") &&
+           name.length()>4 && !name.containsAnyOf("/\\\\:") && !name.startsWithChar('.');
+}
 inline void prepareSamples(RackDocument& d,const CancelSample& cancelled={}) {
     validateRack(d.graph);const auto plan=compileGraph(d.graph,moduleRegistry());
     std::set<std::string> active;for(auto i:plan.nodes)active.insert(d.graph.nodes[i].id);
@@ -1082,7 +1117,22 @@ inline void prepareSamples(RackDocument& d,const CancelSample& cancelled={}) {
         const auto* owner=sampleOwner(d.graph,s.first);
         if(!owner||!active.count(owner->id)){ref.data.reset();continue;}
         if(!ref.data&&handdrum::isHandDrum(owner->type)&&!juce::File(ref.path).existsAsFile())continue;
-        if(!ref.data){auto it=loaded.find(ref.path);ref.data=it!=loaded.end()?it->second:ref.path=="builtin:click"?demoSample():ref.path=="builtin:vowels"?vowelSample():loadWave(ref.path,cancelled);loaded[ref.path]=ref.data;}
+        if(!ref.data){
+            auto it=loaded.find(ref.path);
+            if(it!=loaded.end())ref.data=it->second;
+            else if(ref.path=="builtin:click")ref.data=demoSample();
+            else if(ref.path=="builtin:vowels")ref.data=vowelSample();
+            else {
+                auto path=ref.path;
+                if(bundledDrumPath(path)){
+                    auto name=juce::String(path).fromFirstOccurrenceOf("builtin:drum/",false,false);
+                    path=drumRecordingPath(name.toStdString());
+                    if(path.empty())throw std::runtime_error("Missing bundled Optidrummer recording: "+name.toStdString());
+                }
+                ref.data=loadWave(path,cancelled);
+            }
+            loaded[ref.path]=ref.data;
+        }
         if(!ref.fingerprint.empty()&&ref.fingerprint!=ref.data->fingerprint)throw std::runtime_error("Sample file changed: "+ref.path+". Load WAV again to use the new audio.");
         ref.fingerprint=ref.data->fingerprint;
         if(counted.insert(ref.data.get()).second)bytes+=(ref.data->mono.size()+ref.data->left.size()+ref.data->right.size())*sizeof(float);
@@ -1259,12 +1309,12 @@ inline RackDocument readRack(const juce::var& value) {
             d.graph.outputs.push_back(output);
         }
         if(int(value["version"])>=2){
-            auto* assets=value["samples"].getDynamicObject();if(!assets||assets->getProperties().size()>kMaximumNodes)throw std::invalid_argument("Invalid sample references");
+            auto* assets=value["samples"].getDynamicObject();if(!assets||assets->getProperties().size()>kMaximumNodes*drumLanes*8)throw std::invalid_argument("Invalid sample references");
             for(const auto& s:assets->getProperties()){
                 const auto id=s.name.toString().toStdString();const auto& v=s.value;
                 if(!v.isObject()||!v["path"].isString()||v["path"].toString().isEmpty()||v["path"].toString().length()>4096||!v["fingerprint"].isString())throw std::invalid_argument("Invalid sample reference");
                 const auto path=v["path"].toString(),hash=v["fingerprint"].toString();
-                if(path!="builtin:click"&&!juce::File::isAbsolutePath(path))throw std::invalid_argument("Sample paths must be absolute");
+                if(path!="builtin:click" && !(bundledDrumPath(path)&&sampleOwner(d.graph,id)&&sampleOwner(d.graph,id)->type=="drum.machine") && !juce::File::isAbsolutePath(path))throw std::invalid_argument("Sample paths must be absolute");
                 if(!hash.isEmpty()&&hash!="builtin-click-v1"&&(hash.length()!=16||!hash.containsOnly("0123456789abcdef")))throw std::invalid_argument("Invalid sample fingerprint");
                 if(!sampleOwner(d.graph,id))throw std::invalid_argument("Sample reference has no sample module");
                 d.samples[id]={path.toStdString(),hash.toStdString(),{}};

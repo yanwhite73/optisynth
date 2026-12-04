@@ -11,6 +11,9 @@ constexpr int kMaxParts = 12, kMaxSongEntries = 64;
 
 // The kit's own parts and song.
 Arrangement factoryArrangement(const Kit&);
+enum class Variation { GhostAnswers, InterlockingTops, DubThrows, Tihai };
+bool varyPart(Part&, Variation, const std::vector<Role>&, const Cycle&, float delayBeats, uint32_t seed,
+              const std::vector<bool>& audible = {});
 // Throws std::invalid_argument for anything a patch file or editor must not produce.
 void validate(const Arrangement&);
 // Plain text, one record per line; only steps that differ from the default are written.

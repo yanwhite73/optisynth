@@ -35,11 +35,12 @@ struct KitInfo {
     std::vector<juce::StringArray> strokeNames;
     std::vector<bool> sequencedStroke;
     drum::Cycle cycle;
+    float delayBeats=.75f;
 };
 inline KitInfo kitInfo(int kit) {
     const auto names = drum::factoryKitNames();
     const auto k = drum::factoryKit(names[size_t(std::clamp(kit, 0, int(names.size()) - 1))], [](const std::string&) { return drum::SamplePtr{}; });
-    KitInfo info; info.cycle = k.cycle;
+    KitInfo info; info.cycle = k.cycle; info.delayBeats=k.delay.beats;
     for (const auto& l : k.lanes) {
         info.names.push_back(l.name); info.roles.push_back(l.role);
         int count = 0;
@@ -73,6 +74,8 @@ public:
     std::function<void(const drum::Arrangement&)> dataChanged;
     std::function<void(const std::string&, float)> parameterChanged;
     std::function<void(int)> kitChanged;
+    std::function<juce::String(int,int,int)> strokePath;
+    std::function<void(int,int,int,juce::String)> assignStroke;
     std::function<void()> onPlay;
     std::function<double()> getTempo;
     std::function<void(double)> changeTempo;
@@ -94,6 +97,8 @@ public:
         fill_.onStateChange = [this] { const float v = fill_.isDown() ? 1.f : 0.f; if (v != get("fill")) parameter("fill", v); };
         button(undo_, "Undo", [this] { undo(); });
         button(redo_, "Redo", [this] { redo(); });
+        button(variation_,"New variation...",[this]{showVariations();});
+        variation_.setTooltip("Write a new part from this one and loop it. Choose Song to return to the arrangement.");
         button(newPart_, "Copy to new part", [this] { copyPart(); });
         button(deletePart_, "Delete part", [this] { deletePart(); });
         for (int p = 0; p < drum::kMaxParts; ++p) button(parts_[size_t(p)], drum::partLetter(p), [this, p] { selectPart(p); });
@@ -111,6 +116,8 @@ public:
             drum::writeEuclid(l, std::min(int(hits_.slider.getValue()), len), int(rotate_.slider.getValue()), .75f, .2f); }); });
         button(idiom_, "Roll role hits", [this] { writeIdiom(); });
         idiom_.setTooltip("Replace this lane’s hits using its role. Keep lane timing and evolution.");
+        button(sounds_,"Stroke sounds...",[this]{showStrokeSounds();});
+        sounds_.setTooltip("Choose a recording for a stroke. A soft and a strong recording can share the same pad.");
         button(clear_, "Clear lane", [this] { edit([&] { const int len = lane().length; lane().clear(); lane().length = len; lane().evolve = {}; }); });
         // Inspector: evolution.
         slider(liveMin_, "LIVE EUCLID FROM", 0, 64, 1, [this](double v) { edit([&] { lane().evolve.euclidMin = int(v); }); });
@@ -188,8 +195,8 @@ public:
             }
         });
     }
-    void undo() { if (history_.empty()) return; future_.push_back(data_); data_ = history_.back(); history_.pop_back(); publish(); }
-    void redo() { if (future_.empty()) return; history_.push_back(data_); data_ = future_.back(); future_.pop_back(); publish(); }
+    void undo() { restoreEdit(history_,future_); }
+    void redo() { restoreEdit(future_,history_); }
 
     bool keyPressed(const juce::KeyPress& k) override {
         if (k.getModifiers().isCommandDown() && k.getKeyCode() == 'Z') { k.getModifiers().isShiftDown() ? redo() : undo(); return true; }
@@ -313,6 +320,7 @@ public:
         newPart_.setBounds(100 + drum::kMaxParts * 36 + 12, 74, 130, 26);
         deletePart_.setBounds(newPart_.getRight() + 8, 74, 100, 26);
         hitMode_.setBounds(deletePart_.getRight()+16,74,110,26);
+        variation_.setBounds(hitMode_.getRight()+8,74,145,26);
         const auto ins = inspector();
         int y = ins.getY() + 46; const int x = ins.getX() + 10, w = ins.getWidth() - 20;
         auto place = [&](juce::Component& c, int h, int gap = 4) { c.setBounds(x, y, w, h); y += h + gap; };
@@ -320,7 +328,7 @@ public:
         pair(length_, rate_, 44);
         pair(hits_, rotate_, 44);
         pair(euclid_, idiom_, 26);
-        place(clear_, 26, 22);
+        pair(clear_,sounds_,26); y+=18;
         pair(liveMin_, liveMax_, 44);
         pair(livePeriod_, rotateEvery_, 44);
         pair(density_, densityPeriod_, 44);
@@ -353,12 +361,23 @@ private:
     std::shared_ptr<Controls> controls_;
     std::map<std::string, float> values_;
     drumui::KitInfo info_;
-    std::vector<drum::Arrangement> history_, future_;
+    struct EditState { drum::Arrangement data; int selectedPart, playingPart; };
+    std::vector<EditState> history_, future_;
+    EditState currentEdit() const {return {data_,part_,int(std::lround(get("part")))};}
+    void restoreEdit(std::vector<EditState>& from,std::vector<EditState>& to){
+        if(from.empty())return;
+        to.push_back(currentEdit());
+        auto saved=std::move(from.back());from.pop_back();
+        const bool partCountChanged=saved.data.parts.size()!=data_.parts.size();
+        data_=std::move(saved.data);part_=saved.selectedPart;
+        if(partCountChanged && get("part")!=saved.playingPart)parameter("part",float(saved.playingPart));
+        publish();
+    }
     int part_ = 0, lane_ = 0, entry_ = 0;
     bool active_ = false, refreshing_ = false;
     std::array<uint32_t, drum::kMaxLanes> lastHits_{};
     juce::ComboBox kit_, plays_, rate_;
-    juce::TextButton play_, fill_, undo_, redo_, newPart_, deletePart_, euclid_, idiom_, clear_;
+    juce::TextButton play_, fill_, undo_, redo_, newPart_, deletePart_, euclid_, idiom_, clear_, sounds_, variation_;
     juce::TextButton addEntry_, removeEntry_, entryPart_, shorter_, longer_, entryFill_;
     std::array<juce::TextButton, drum::kMaxParts> parts_;
     Field tempo_, level_, length_, hits_, rotate_, liveMin_, liveMax_, livePeriod_, rotateEvery_, density_, densityPeriod_, laneLevel_;
@@ -468,13 +487,83 @@ private:
     void parameter(const std::string& key, float value) { values_[key] = value; if (parameterChanged) parameterChanged(key, value); repaint(); }
     template <class F> void edit(F&& change) {
         if (refreshing_) return;
-        history_.push_back(data_); if (history_.size() > 64) history_.erase(history_.begin());
+        history_.push_back(currentEdit()); if (history_.size() > 64) history_.erase(history_.begin());
         future_.clear();
         change();
-        try { drum::validate(data_); } catch (const std::exception&) { data_ = history_.back(); history_.pop_back(); return; }
+        try { drum::validate(data_); } catch (const std::exception&) { data_ = std::move(history_.back().data); part_=history_.back().selectedPart; history_.pop_back(); refresh(); return; }
         publish();
     }
-    void publish() { refresh(); if (dataChanged) dataChanged(data_); }
+    void publish() { if(get("part")>float(data_.parts.size()))parameter("part",0); refresh(); if (dataChanged) dataChanged(data_); }
+    using SoundGroup=std::pair<juce::String,std::vector<std::pair<juce::String,juce::String>>>;
+    static const std::vector<SoundGroup>& strokePalette(){
+        static const std::vector<SoundGroup> groups={
+            {"Shakers and scrapers",{{"Cabasa hit","Cabasa1_Hit_rr1_Mid.wav"},{"Cabasa soft rub","Cabasa1_Rub_v1_rr1_Mid.wav"},{"Cabasa strong rub","Cabasa1_Rub_v2_rr1_Mid.wav"},{"Guiro tap","Guiro_Hit_rr1_Mid.wav"},{"Guiro fast scrape","Guiro_Fast_rr1_Mid.wav"},{"Guiro slow scrape","Guiro_Slow_rr2_Mid.wav"},{"Ocean drum","OceanDrum_Sus_1_Mid.wav"},{"Sleigh bells shake","sleighbell1_shake1.wav"}}},
+            {"Metal and bells",{{"Finger cymbal","Fing_Cymb.wav"},{"Sleigh bells hit","Sleighbells_Hit_rr1_Mid.wav"},{"Flexatone fast","flexatone_fast.wav"},{"Flexatone single","flexatone1.wav"},{"Suspended cymbal scrape","susCymb1_scrape_1.wav"}}},
+            {"Sticks and skin",{{"Claves soft","Claves2_Hit_v1_rr1_Mid.wav"},{"Claves strong","Claves2_Hit_v2_rr1_Mid.wav"},{"Snare taps","Snare2_taps_v4_rr1_Mid.wav"}}},
+        };
+        return groups;
+    }
+    void showStrokeSounds() {
+        juce::PopupMenu menu;
+        const auto selected=lane_;
+        const auto& names=info_.strokeNames[size_t(selected)];
+        auto safe=juce::Component::SafePointer<DrumEditor>(this);
+        for(int stroke=0;stroke<std::min(4,info_.articulations[size_t(selected)]);++stroke){
+            juce::PopupMenu pair;
+            for(int strength=0;strength<2;++strength){
+                juce::PopupMenu slot;
+                const auto path=strokePath?strokePath(selected,stroke,strength):juce::String{};
+                auto action=[safe,selected,stroke,strength](juce::String ref){
+                    if(safe&&safe->assignStroke)safe->assignStroke(selected,stroke,strength,ref);
+                };
+                slot.addItem("Choose personal WAV...",[action]{action("@personal");});
+                slot.addItem("Browse all bundled WAVs...",[action]{action("@bundled");});
+                slot.addItem("Clear assignment",path.isNotEmpty(),false,[action]{action("");});
+                slot.addSeparator();
+                for(const auto& group:strokePalette()){
+                    juce::PopupMenu sounds;
+                    for(const auto& item:group.second){
+                        auto ref=juce::String("builtin:drum/")+item.second;
+                        sounds.addItem(item.first,true,path==ref,[action,ref]{action(ref);});
+                    }
+                    slot.addSubMenu(group.first,sounds);
+                }
+                const auto label=path.isEmpty()?juce::String("Unassigned"):path.fromLastOccurrenceOf("/",false,false);
+                pair.addSubMenu((strength==0?juce::String("Soft"):juce::String("Strong"))+"  /  "+label,slot);
+            }
+            menu.addSubMenu(stroke<names.size()?names[stroke]:juce::String("Stroke ")+juce::String(stroke+1),pair);
+        }
+        menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&sounds_));
+    }
+    std::vector<bool> soundingLanes() const {
+        std::vector<bool> enabled;
+        for(int i=0;i<lanes();++i)
+            enabled.push_back(get(drumLaneKey(i,"mute"))<.5f && get(drumLaneKey(i,"level"))>0);
+        return enabled;
+    }
+    void showVariations(){
+        juce::PopupMenu menu;
+        const char* labels[]={"Ghost answers","Interlocking tops","Dub throws","Tihai to sam"};
+        for(int i=0;i<4;++i){
+            auto probe=data_.parts[size_t(part_)];
+            auto mode=static_cast<drum::Variation>(i);
+            menu.addItem(i+1,labels[i],drum::varyPart(probe,mode,info_.roles,info_.cycle,info_.delayBeats,1,soundingLanes()));
+        }
+        menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&variation_),
+            [safe=juce::Component::SafePointer<DrumEditor>(this)](int choice){
+                if(safe&&choice)safe->createVariation(static_cast<drum::Variation>(choice-1));
+            });
+    }
+public:
+    bool createVariation(drum::Variation mode){
+        if(data_.parts.size()>=drum::kMaxParts)return false;
+        auto copy=data_.parts[size_t(part_)];
+        if(!drum::varyPart(copy,mode,info_.roles,info_.cycle,info_.delayBeats,uint32_t(roleRandom_.nextInt()),soundingLanes()))return false;
+        edit([&]{data_.parts.push_back(copy);part_=int(data_.parts.size())-1;});
+        parameter("part",float(part_+1));refresh();
+        return true;
+    }
+private:
     void copyPart() {
         edit([&] { if (data_.parts.size() < size_t(drum::kMaxParts)) { auto copy = data_.parts[size_t(part_)];
             copy.name = drum::partLetter(int(data_.parts.size())); data_.parts.push_back(copy); part_ = int(data_.parts.size()) - 1; } });
@@ -508,6 +597,7 @@ private:
             b.setColour(juce::TextButton::buttonColourId, p == part_ ? drumui::accent() : drumui::raised());
             b.setColour(juce::TextButton::textColourOffId, p == part_ ? drumui::bg() : drumui::text());
         }
+        variation_.setEnabled(data_.parts.size()<drum::kMaxParts);
         newPart_.setEnabled(data_.parts.size() < size_t(drum::kMaxParts)); deletePart_.setEnabled(data_.parts.size() > 1);
         undo_.setEnabled(!history_.empty()); redo_.setEnabled(!future_.empty());
         level_.slider.setValue(get("level"), juce::dontSendNotification);
@@ -557,6 +647,8 @@ public:
     std::function<void(const drum::Arrangement&)> dataChanged;
     std::function<void(const std::string&, float)> parameterChanged;
     std::function<void(int)> kitChanged;
+    std::function<juce::String(int,int,int)> strokePath;
+    std::function<void(int,int,int,juce::String)> assignStroke;
     std::function<void()> onPlay;
     std::function<double()> getTempo;
     std::function<void(double)> changeTempo;
@@ -575,12 +667,14 @@ public:
     }
     void setActive(bool active) { active_ = active; if (editor_) editor_->setActive(active); repaint(); }
     bool isEditorOpen() const { return window_ && window_->isVisible(); }
+    std::pair<int,int> selection() const {return editor_?std::make_pair(editor_->editingPart(),editor_->selectedLane()):std::make_pair(0,0);}
     bool hasEditorFocus() const { return editor_ && editor_->hasKeyboardFocus(true); }
     DrumEditor* openEditor(bool visible = true) {
         if (!window_) {
             editor_ = new DrumEditor(data_, controls_, values_);
             editor_->dataChanged = [this](const drum::Arrangement& d) { data_ = d; if (dataChanged) dataChanged(d); repaint(); };
             editor_->parameterChanged = [this](const std::string& k, float v) { values_[k] = v; if (parameterChanged) parameterChanged(k, v); repaint(); };
+            editor_->assignStroke=assignStroke; editor_->strokePath=strokePath;
             editor_->kitChanged = [this](int k) { if (kitChanged) kitChanged(k); };
             editor_->onPlay = [this] { if (onPlay) onPlay(); };
             editor_->getTempo = [this] { return getTempo ? getTempo() : 120.0; };
