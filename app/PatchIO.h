@@ -537,29 +537,29 @@ inline RackDocument warpsStarter(int which){
         // Measured rms 0.249 at gain 0.8: the multiplier saturates near full scale. Trimmed to ~0.03.
         d.gain=.096f;
         d.graph.nodes={drums,{"mono","utility.downmix",{}},
-            {"warps","fx.meta_modulator",{{"algorithm",.25f},{"timbre",.45f},{"level1",.42f},{"level2",.85f},{"oscillator",1}}},
+            {"twill","fx.meta_modulator",{{"algorithm",.25f},{"timbre",.45f},{"level1",.42f},{"level2",.85f},{"oscillator",1}}},
             {"pair","utility.stereo",{}},
             {"space","fx.delay",{{"time_l_ms",241.9f},{"time_r_ms",362.9f},{"feedback",.28f},{"mix",.2f},{"highpass_hz",300},{"lowpass_hz",5000}}}};
-        d.graph.connections={{{"drums","out"},{"mono","in"}},{{"mono","out"},{"warps","modulator"}},
-            {{"warps","out"},{"pair","left"}},{{"warps","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
+        d.graph.connections={{{"drums","out"},{"mono","in"}},{{"mono","out"},{"twill","mod"}},
+            {{"twill","out"},{"pair","left"}},{{"twill","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
         d.graph.outputs={{"space","out"}};
-        d.panel={"slate",{{"WARPS",{{"warps","algorithm","Algorithm"},{"warps","timbre","Timbre"},{"warps","level1","Oscillator pitch"},{"warps","level2","Drum level"}}},
+        d.panel={"slate",{{"TWILL",{{"twill","algorithm","Algorithm"},{"twill","timbre","Timbre"},{"twill","level1","Oscillator pitch"},{"twill","level2","Drum level"}}},
             {"SPACE",{{"space","mix","Echo"}}}}};
         return d;
     }
     d.graph.nodes={drums,{"drum_mono","utility.downmix",{}},
         {"chord","resonator.carillon",{{"res",.8f},{"morph",.85f},{"spread",.2f},{"bank",9},{"scale",4},{"position",10}}},{"chord_mono","utility.downmix",{}},
-        {"warps","fx.meta_modulator",{{"algorithm",.85f},{"timbre",.5f},{"level1",.95f},{"level2",.85f}}},
+        {"twill","fx.meta_modulator",{{"algorithm",.85f},{"timbre",.5f},{"level1",.95f},{"level2",.85f}}},
         {"pair","utility.stereo",{}},{"space","fx.reverb",{{"mix",.25f},{"time_s",4},{"damping",.4f}}}};
     // Level 1 near full drives the quiet noise chord into the amplifier's saturation (pre-gain up to 24x),
     // giving the vocoder a full carrier. Measured rms 0.0038 at Level 1 0.8; 0.0361 at 0.95 and gain 0.8,
     // trimmed to ~0.03.
     d.gain=.66f;
-    d.graph.connections={{{"drums","out"},{"drum_mono","in"}},{{"drum_mono","out"},{"warps","modulator"}},
-        {{"chord","out"},{"chord_mono","in"}},{{"chord_mono","out"},{"warps","carrier"}},
-        {{"warps","out"},{"pair","left"}},{{"warps","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
+    d.graph.connections={{{"drums","out"},{"drum_mono","in"}},{{"drum_mono","out"},{"twill","mod"}},
+        {{"chord","out"},{"chord_mono","in"}},{{"chord_mono","out"},{"twill","carrier"}},
+        {{"twill","out"},{"pair","left"}},{{"twill","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
     d.graph.outputs={{"space","out"}};
-    d.panel={"slate",{{"WARPS",{{"warps","algorithm","Algorithm"},{"warps","timbre","Timbre"},{"warps","level1","Chord level"},{"warps","level2","Drum level"}}},
+    d.panel={"slate",{{"TWILL",{{"twill","algorithm","Algorithm"},{"twill","timbre","Timbre"},{"twill","level1","Chord level"},{"twill","level2","Drum level"}}},
         {"CHORD",{{"chord","res","Res (Q)"},{"chord","bank","Bank"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
     return d;
 }

@@ -10,6 +10,24 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.84 — Twill: the open Warps meta-modulator
+
+Request 268. Offline and native checks only; Yan has not yet tried it in the app.
+
+**Module.** **Twill** (`fx.meta_modulator`) runs the Warps firmware DSP unchanged (MIT, pinned `f4cfa76`) at its own 96 kHz, behind a 2× sample-rate bridge.
+- **Algorithm:** crossfade, wavefolder, diode ring modulator, multiplier, XOR, comparison, then the 20-band vocoder.
+- **Controls:** Timbre, Level 1 and Level 2, as on the hardware.
+- **Internal oscillator:** sine, triangle or saw. It replaces the carrier, the carrier input then modulates it, and AUX carries it.
+- **Mode:** switches to the hidden frequency shifter.
+- **CV laws:** exactly as `cv_scaler.cc`, with the factory calibration.
+- **Cost:** about 0.8% of one core.
+
+**Factory patches:**
+- **68 Twill / Ring-mod percussion:** drums ring-modulate the internal sine.
+- **69 Twill / Vocoded chords:** the drums speak through a Carillon noise chord.
+
+Notes: [WARPS_MARBLES_TIDES.md](../research/modules/WARPS_MARBLES_TIDES.md).
+
 ## 0.0.83 — Write Optidrummer responses and choose stroke recordings
 
 Open **Drums → New variation…** to derive and loop a new part. **Stroke sounds…** assigns bundled or personal WAVs to the soft and strong strokes of the selected lane. Browse the Drums category for **Hide and grain** and **Wood into wire**. [Controls, pattern rules and sample recall](../architecture/DRUM_MACHINE.md#writing-a-drum-part)

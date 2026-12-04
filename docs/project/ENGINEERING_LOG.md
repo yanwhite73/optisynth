@@ -2312,3 +2312,20 @@ All 138 bundled WAVs decoded. One personal riq recording survived save, recall a
 The native suite and 356 drum checks completed on the final revision, including the muted-shaker regression. The drum checks passed in optimized and sanitizer builds. The modular qualification completed 794 optimized and 779 sanitized checks. The modular sanitizer again emitted two numeric-conversion diagnostics in the vendored 4ms Ensemble Oscillator at numtypes.hh line 247. A first sanitizer run was terminated under host paging pressure. A second run completed with a smaller allocation quarantine. [Native review](../../build/reviews/optidrummer-0.0.83/release)
 
 After correcting lane eligibility, all 212 four-cycle renders differed from their source above the same threshold. The installed 0.0.83 binary matches the signed candidate (SHA-256 10e84f41b584c59065d3fa9d0a30d2e7bc43f6df25ea2014baf6f7f253893fa5). [Final four-cycle comparisons](../../build/reviews/optidrummer-0.0.83/four-cycle-variations.csv)
+
+
+## 4 December 2026 — Twill, the Warps port (request 268)
+
+**Mechanism.** The Warps `Modulator` runs unchanged at 96 kHz in 60-frame blocks. The rack host:
+- bridges 48 kHz with stmlib's 2× converters;
+- reproduces `CvScaler::Read`, with the rack's patch state in place of the random-probe normalisation detector.
+
+**Corrections before delivery:**
+- **Name:** the first build called the module "Warps". The rule for derivatives requires our own name, so it became **Twill** (`fx.meta_modulator`), credited as "from the open Warps design".
+- **Internal oscillator:** my first note said the oscillator is normalled when the carrier is unpatched. The manual and `modulator.cc` say otherwise. It replaces the carrier, the carrier input phase- or frequency-modulates it, and AUX carries its raw waveform. A check now confirms that AUX carries the oscillator at the note Level 1 sets.
+- **CV scale:** the first host assumed 0.1 per volt. The factory calibration in `settings.cc` gives 0.10909. The Algorithm and Timbre inputs are assumed to share it; this is unverified without the schematic.
+- **Preset levels:** the first native pass measured 0.249 rms on Ring-mod percussion, because the multiplier saturates near full scale, and 0.0038 on Vocoded chords, because the quiet noise chord was the carrier. Level 1 at 0.95 drives the input amplifier's saturating pre-gain (up to 24×), and both gains were trimmed to about 0.03 rms.
+- **Card labels:** the module's own card width is set by its face layout, so the faceplate width table had no effect. As with Carillon, the jack labels were truncated. The sockets were renamed `mod` and `algo`, and the capture was checked.
+- **Wiring:** Twill's mono output needs a Stereo pair before the stereo effects. The native suite reported a channel mismatch in the first build.
+
+**Worktree builds.** The worktree's drum sample folder must match its own manifest. Hard-linking every file from the main checkout staged 138 samples against a manifest of 122, and the build stopped. The project file written by `make_app_project.py` contains absolute paths, so it is not committed from a worktree.

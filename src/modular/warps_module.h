@@ -26,8 +26,10 @@ inline Panel definition(){
 enum Input { Carrier,Modulator,Level1Cv,Level2Cv,AlgorithmCv,TimbreCv,Inputs };
 enum Output { Out,Aux,Outputs };
 inline void ports(ModuleType& t){
-    t.inputs={{"carrier",SignalType::Audio},{"modulator",SignalType::Audio},{"level1",SignalType::Control},
-              {"level2",SignalType::Control},{"algorithm",SignalType::Control},{"timbre",SignalType::Control}};
+    // Socket names stay short enough for the card's jack labels: "mod" is the modulator input, "algo" the
+    // Algorithm CV.
+    t.inputs={{"carrier",SignalType::Audio},{"mod",SignalType::Audio},{"level1",SignalType::Control},
+              {"level2",SignalType::Control},{"algo",SignalType::Control},{"timbre",SignalType::Control}};
     t.outputs={{"out",SignalType::Audio},{"aux",SignalType::Audio}};
 }
 

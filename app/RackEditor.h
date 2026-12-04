@@ -446,7 +446,7 @@ public:
         }
         require(loadFactory(68),"open Ring-mod percussion");drain();
         focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
-        auto* card=hardware.find("warps");require(card&&card->isShowing(),"the Twill card shows in the rack");
+        auto* card=hardware.find("twill");require(card&&card->isShowing(),"the Twill card shows in the rack");
         for(const char* id:{"algorithm","timbre","level1","level2","oscillator","mode"})require(card->control(id)&&card->control(id)->isVisible(),std::string("control on the card: ")+id);
         rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("twill-card.png");
         setView("panel",false);resized();capture("twill-panel.png");
