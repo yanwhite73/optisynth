@@ -1962,6 +1962,34 @@ public:
                     throw std::runtime_error("Spans factory "+std::to_string(id)+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
                 require(directory.getChildFile("spans-"+String(id)+".optisynth").replaceWithText(saved),"Spans saved patch for render comparison");
             }
+            require(loadFactory(74),"Load Held and released from Browse");
+            const auto heldDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+            while(loading && std::chrono::steady_clock::now()<heldDeadline){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+            require(!loading,"Load Held and released");
+            focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+            auto* bow=hardware.find("bow");
+            require(bow && bow->isShowing(),"Held and released rack panel");
+            bow->tickMovement();
+            require(bow->control("slider3")->label.getText()=="ATTACK" && bow->control("slider6")->label.getText()=="RELEASE" &&
+                    !bow->control("slider2")->isVisible() && !bow->control("pot5")->isVisible(),"Envelope and unused controls match this patch");
+            require(bow->getHeight()==bow->naturalSize().getHeight(),"Spans stays compact beside taller modules");
+            auto& fader=bow->control("slider3")->slider;
+            require(std::abs(fader.getPositionOfValue(1)-fader.getPositionOfValue(0))>=60,"Usable vertical fader travel");
+            {
+                FileOutputStream stream(directory.getChildFile("spans-held-card.png"));
+                stream.setPosition(0);stream.truncate();
+                require(PNGImageFormat().writeImageToStream(bow->createComponentSnapshot(bow->getLocalBounds()),stream),"Held and released faceplate");
+            }
+            // Exercise the actual type menu and loop switch on a disposable card.
+            ModulePanel edit("all");Values edited;
+            edit.show("mod.segments",edited,{});
+            auto* type=edit.control("type2")->segmentChoice.get();
+            type->setSelectedId(2,sendNotificationSync);edit.tickMovement();
+            require(edited["mod.segments"]["type2"]==1 && edit.control("pot2")->isVisible(),"Selecting Step enables Glide and writes the segment type");
+            type->setSelectedId(1,sendNotificationSync);edit.tickMovement();
+            require(!edit.control("slider2")->isVisible(),"Isolated ramp waits for a gate");
+            edit.control("loop2")->toggle.setToggleState(true,sendNotificationSync);edit.tickMovement();
+            require(edit.control("slider2")->isVisible() && edit.control("slider2")->label.getText()=="RATE","Loop starts a free ramp LFO");
             require(loadFactory(75),"Load Three-step lantern from Browse");
             const auto spansDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
             while(loading && std::chrono::steady_clock::now()<spansDeadline){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}

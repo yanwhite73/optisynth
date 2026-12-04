@@ -2784,6 +2784,14 @@ it was the hold on a dual looping delay, carry on with vst
 ok continue, and make presets
 ```
 
+## 289 — Spans rack controls and spacing
+
+```text
+very weird ui
+```
+
+The screenshot shows the Spans panel in Held and released, with compressed controls and empty space above the gate sockets.
+
 ## 290 — Install the modular VST3 for Ableton
 
 ```text

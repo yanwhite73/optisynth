@@ -26,3 +26,9 @@ The rack advances the firmware 125 native samples per 192 host samples, processe
 - **Spans / Three-step lantern** uses a 79 BPM gated eighth-note pattern with rests. Gate 1 advances three pitches, while Gate 5 starts an independent attack/decay contour. The second echo falls on a dotted eighth. Change Third pitch, then Decay, to hear the two groups separately.
 
 Both entries store their Performance score and open with the relevant Spans controls on the synth panel. Press **Play seq** to audition. Qualification compares 16 seconds of stereo from each factory entry with the same patch saved and reopened. The focused rack checks compare the envelope to the native board, advance the pitch loop with one-host-sample pulses, check callback splitting and allocation, and exercise independent random sequences.
+
+## Editing a segment in 0.0.94
+
+Follow a numbered column from its mode menu down through the fader, secondary knob and loop marker to its three sockets. The segment number lights during playback. A band spans every column controlled by the same gate. A free Ramp with Loop off outputs zero, so its column offers two ways to activate it. Enabling Loop turns it into an LFO. Patching its Gate starts a gate-controlled group.
+
+In **Held and released**, Gate 3 drives the attack through release. Sustain sets the level while the gate is held. The firmware skips the Hold timer in this configuration, so the panel shows *Held by gate* in the knob position. Changing the type or loop markers updates the labels and available controls. The preset's timing values remain normalized to the firmware range.

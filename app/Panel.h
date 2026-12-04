@@ -89,7 +89,19 @@ struct KnobLook : LookAndFeel_V4 {
     Colour markings=ink;
     // Value text: fixed size, no inner padding (the layout reserves its full width), never squashed.
     Label* createSliderTextBox(Slider& slider) override {auto* l=LookAndFeel_V4::createSliderTextBox(slider);l->setFont(font(text::value));l->setBorderSize({0,0,0,0});l->setMinimumHorizontalScale(1.f);return l;}
-    void drawLinearSlider(Graphics& g,int x,int y,int width,int height,float pos,float,float,Slider::SliderStyle style,Slider&) override {
+    void drawLinearSlider(Graphics& g,int x,int y,int width,int height,float pos,float,float,Slider::SliderStyle style,Slider& slider) override {
+        if(style==Slider::LinearVertical && slider.getProperties().contains("segmentFader")){
+            const float cx=x+width*.5f;
+            g.setColour(markings.withAlpha(.28f));
+            for(int i=0;i<=8;++i){
+                const float yy=y+height*i/8.f;
+                g.drawHorizontalLine(roundToInt(yy),cx-(i%4==0?12:8),cx-5);
+            }
+            g.setColour(ink);g.fillRoundedRectangle(cx-2,float(y),4,float(height),2);
+            auto thumb=Rectangle<float>(cx-11,pos-4,22,8);
+            g.fillRoundedRectangle(thumb,2);g.setColour(paper);g.drawLine(cx-8,pos,cx+8,pos,1.5f);
+            return;
+        }
         const bool vertical=style==Slider::LinearVertical;const float centre=vertical?x+width*.5f:y+height*.5f;
         g.setColour(Colour(0xff151718));
         if(vertical)g.fillRoundedRectangle(centre-3,float(y),6,float(height),2);
@@ -207,6 +219,15 @@ struct MovementButton final : Button {
 struct Control : juce::Component {
     static constexpr int labelHeight=15,valueHeight=18;
     Label label;Slider slider;ToggleButton toggle;bool isSwitch=false;
+    std::unique_ptr<ComboBox> segmentChoice;
+    void makeSegmentChoice(){
+        segmentChoice=std::make_unique<ComboBox>();
+        for(const auto& name:param.choices)segmentChoice->addItem(name,segmentChoice->getNumItems()+1);
+        segmentChoice->setTitle(param.label);segmentChoice->setScrollWheelEnabled(false);
+        segmentChoice->setSelectedId(1+roundToInt(slider.getValue()),dontSendNotification);
+        segmentChoice->onChange=[this]{slider.setValue(segmentChoice->getSelectedId()-1,sendNotificationSync);};
+        slider.setVisible(false);label.setVisible(false);addAndMakeVisible(*segmentChoice);
+    }
     Parameter param;
     Control(const Parameter& p,float value,std::function<void(float)> changed,KnobLook& look,Colour text,bool fader=false,bool compactTrim=false):param(p) {
         label.setText(String(p.label).toUpperCase(),dontSendNotification);label.setFont(font(text::label));label.setColour(Label::textColourId,text);label.setJustificationType(Justification::centred);
@@ -384,7 +405,7 @@ struct Control : juce::Component {
         label.setText(patched?patchedFmLabel:"FM / NO INPUT",dontSendNotification);
         label.setTooltip(tip);slider.setTooltip(tip);slider.setEnabled(patched);setAlpha(patched?1.f:.6f);
     }
-    void setValue(float v){slider.setValue(v,dontSendNotification);toggle.setToggleState(v>=.5f,dontSendNotification);}
+    void setValue(float v){slider.setValue(v,dontSendNotification);if(segmentChoice)segmentChoice->setSelectedId(1+roundToInt(v),dontSendNotification);toggle.setToggleState(v>=.5f,dontSendNotification);}
     ~Control() override {slider.setLookAndFeel(nullptr);}
     // Widest text this control must show: its label and its current value.
     // Covers the range ends, every stepped value (choices) and the current value, so text never clips.
@@ -413,6 +434,7 @@ struct Control : juce::Component {
         return int(std::ceil(w))+4;   // a little air either side so text never touches the next column
     }
     void resized() override {
+        if(segmentChoice){segmentChoice->setBounds(getLocalBounds().withTrimmedLeft(19));return;}
         if(isSwitch){
             toggle.setBounds(getLocalBounds());
             return;
@@ -742,7 +764,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     void tickSpans(){
         if(current!="mod.segments" || knobs.size()!=24)return;
         const int lights=spansControls?spansControls->display[0].load(std::memory_order_relaxed):0;
-        if(lights!=spansLights){spansLights=lights;repaint(content.withHeight(spansStrip()));}
+        if(lights!=spansLights){spansLights=lights;repaint(content.withHeight(spansBand+4+spansMode));}
         const int gates=spansGateMask();
         std::array<int,6> type{},loop{};
         int config=gates;
@@ -760,6 +782,9 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             const bool single=end==start+1;
             const bool sequence=end-start>=3 && type[start]!=1 && !loop[start] &&
                 std::all_of(type.begin()+int(start+1),type.begin()+int(end),[](int t){return t==1;});
+            const bool adsr=gated && end-start==4 && type[start]==0 && type[start+1]==0 &&
+                type[start+2]==2 && type[start+3]==0 && loop[start+2] &&
+                std::count(loop.begin()+start,loop.begin()+end,1)==1;
             for(size_t i=start;i<end;++i){
                 String a=type[i]==0?"Time":"Level",b=type[i]==0?"Shape":type[i]==1?"Glide":"Time";
                 if(sequence && i==start){a="Reset / addr";b="Direction";}
@@ -768,6 +793,15 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 else if(single && type[i]==2 && gated && loop[i])b="Chance";
                 else if(!single && type[i]==0 && i>start && i+1<end && type[i+1]==0 &&
                         std::find(type.begin()+int(start),type.begin()+int(i),0)!=type.begin()+int(i))b="Target";
+                if(adsr){
+                    static const char* roles[]={"Attack","Decay","Sustain","Release"};
+                    a=roles[i-start];
+                }
+                const bool idle=a=="Idle";
+                const bool gateHeld=adsr && i==start+2;
+                knobs[i*4]->setVisible(!idle);
+                knobs[i*4+1]->setVisible(!idle && !gateHeld);
+                knobs[i*4+2]->segmentChoice->setSelectedId(type[i]+1,dontSendNotification);
                 knobs[i*4]->label.setText(a.toUpperCase(),dontSendNotification);
                 knobs[i*4+1]->label.setText(b.toUpperCase(),dontSendNotification);
             }
@@ -775,32 +809,63 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         }
         repaint();
     }
-    int spansStrip() const {return current=="mod.segments"?26:0;}
-    void paintSpansGroups(Graphics& g,Colour inkColour){
-        const int gates=spansGateMask();
+    static constexpr int spansBand=23, spansMode=24, spansLoop=24;
+    int spansFaderHeight() const {return 110+knob/2;}
+    int spansKnobHeight() const {return 48+knob/2+Control::valueHeight;}
+    int spansStrip() const {return current=="mod.segments"?spansBand:0;}
+    Rectangle<int> spansLane(int i) const {
         const int inner=getWidth()-2*pad;
+        return {pad+i*inner/6,content.getY(),(i+1)*inner/6-i*inner/6,content.getHeight()};
+    }
+    void layoutSpans(){
+        for(int i=0;i<6;++i){
+            auto lane=spansLane(i).reduced(4,0).withTrimmedTop(spansBand+4);
+            knobs[i*4+2]->setBounds(lane.removeFromTop(spansMode));
+            lane.removeFromTop(7);
+            knobs[i*4]->setBounds(lane.removeFromTop(spansFaderHeight()));
+            lane.removeFromTop(5);
+            knobs[i*4+1]->setBounds(lane.removeFromTop(spansKnobHeight()));
+            lane.removeFromTop(3);
+            auto loop=lane.removeFromTop(spansLoop);
+            knobs[i*4+3]->setBounds(loop.withSizeKeepingCentre(54,spansLoop));
+        }
+    }
+    void paintSpansGroups(Graphics& g,Colour legend){
+        const int gates=spansGateMask();
         for(int start=0;start<6;){
             int end=start+1;
             const bool gated=(gates&(1<<start))!=0;
             if(gated)while(end<6 && !(gates&(1<<end)))++end;
-            const auto label=gated?(end>start+1?"Gate "+String(start+1)+"  ·  "+String(start+1)+"–"+String(end):"Gate "+String(start+1)):"Free "+String(start+1);
-            const int x=pad+start*inner/6, right=pad+end*inner/6;
-            auto band=Rectangle<int>(x+2,content.getY(),right-x-4,16);
-            g.setColour(inkColour.withAlpha(gated?.18f:.07f));g.fillRoundedRectangle(band.toFloat(),3.f);
-            g.setColour(inkColour);g.setFont(font(text::label));g.drawText(label,band,Justification::centred);
+            auto band=spansLane(start).getUnion(spansLane(end-1)).withHeight(spansBand-2).reduced(2,0);
+            const bool idle=!knobs[start*4]->isVisible();
+            String title=gated?"Gate "+String(start+1):idle?"Idle":knobs[start*4]->label.getText()=="RATE"?"Free LFO":"Free";
+            if(end-start>1)title+="   /   Segments "+String(start+1)+"-"+String(end);
+            g.setColour(gated?Colour(0xff385f56):idle?Colour(0xffd3d3c5):Colour(0xffbfd2c6));
+            g.fillRoundedRectangle(band.toFloat(),3);g.setColour(gated?Colours::white:legend);
+            g.setFont(font(text::label).boldened());g.drawText(title,band,Justification::centred);
             start=end;
         }
         for(int i=0;i<6;++i){
-            const int x=pad+(2*i+1)*inner/12;
-            g.setColour((spansLights&(1<<i))?Colour(0xff267653):inkColour.withAlpha(.18f));
-            g.fillRoundedRectangle(float(x-9),float(content.getY()+18),18.f,4.f,2.f);
+            auto lane=spansLane(i);const auto& fader=*knobs[i*4];const auto& pot=*knobs[i*4+1];
+            const auto selector=knobs[i*4+2]->getBounds();
+            g.setColour(legend.withAlpha(.2f));
+            if(i)g.drawVerticalLine(lane.getX(),float(selector.getY()),float(dividerY));
+            const auto number=selector.withWidth(17);
+            g.setColour((spansLights&(1<<i))?Colour(0xff297151):Colour(0xffd0d0bf));
+            g.fillEllipse(number.toFloat().withSizeKeepingCentre(16,16));
+            g.setColour((spansLights&(1<<i))?Colours::white:legend);
+            g.setFont(font(text::label).boldened());g.drawText(String(i+1),number,Justification::centred);
+            if(!fader.isVisible() || !pot.isVisible()){
+                g.setColour(legend.withAlpha(.78f));g.setFont(font(text::label));
+                const auto area=fader.isVisible()?pot.getBounds():fader.getBounds().getUnion(pot.getBounds());
+                g.drawFittedText(fader.isVisible()?"Held by gate":"Patch Gate "+String(i+1)+"\nor turn on Loop",area,Justification::centred,2);
+            }
         }
     }
     static constexpr int legendHeight=16;
     int rowDiameter(const FaceRow& row) const {return knob*row.diameterPercent/100;}
     int faceRowHeight(const FaceRow& row) const {return legendHeight+Control::labelHeight+Control::valueHeight+rowDiameter(row);}
     int faceCellWidth(const std::string& id,const FaceRow& row) const {
-        if(current=="mod.segments")return std::max(99,rowDiameter(row)+12);
         return std::max(control(id)->textWidth()+8,rowDiameter(row)+12);
     }
     ModulePanel(std::string group):family(std::move(group)) {
@@ -1303,6 +1368,14 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             if(isSequencer(type)||type=="seq.performance"||type=="drum.machine"||isReferenceSequencer(type))continue;
             auto knobControl=std::make_unique<Control>(p,saved[p.id],[&,controls,i,type,id=p.id,changed](float v){state[type][id]=v;if(controls)controls->values[i].store(v,std::memory_order_relaxed);if(changed)changed(id,v);},look,panelInk(type),type=="mod.segments" && p.id.rfind("slider",0)==0,family=="filter"&&type.rfind("spectral.",0)==0&&p.id=="env_octaves");
             customiseControl(type,*knobControl,true);
+            if(type=="mod.segments"){
+                if(p.id.rfind("type",0)==0)knobControl->makeSegmentChoice();
+                if(p.id.rfind("slider",0)==0)knobControl->slider.getProperties().set("segmentFader",true);
+                if(knobControl->isSwitch){
+                    knobControl->toggle.setButtonText("Loop");
+                    knobControl->toggle.setTitle(p.label);
+                }
+            }
             addAndMakeVisible(*knobControl);knobs.push_back(std::move(knobControl));}
         if(isTape()){
             for(const char* hidden:{"freeze","seed","quality","assign"})if(auto* c=control(hidden))c->setVisible(false);
@@ -1365,7 +1438,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
             for(const auto& p:t.inputs)add(p,false);for(const auto& p:t.outputs)add(p,true);}
         menuButton.setVisible(bool(rowMenu));rollButton.setVisible(bool(rollButton.onClick));rollLockButton.setVisible(bool(rollLockButton.onClick));bypassButton.setVisible(bool(bypassButton.onClick));
         spectralTextWidth=0;if(spectral)for(const auto& k:knobs)spectralTextWidth=std::max(spectralTextWidth,k->textWidth());
-        resized();repaint();
+        tickSpans();resized();repaint();
     }
     void setSpectral(SpectralPtr state,const GraphSpec& graph){
         if(current!="spectral.engine"||!state)return;
@@ -1451,6 +1524,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     bool editorContent() const {return sequence||performance||referenceSequence||drum;}
     Control* control(const std::string& id) const {const auto& ps=panel(current).parameters;for(size_t i=0;i<ps.size()&&i<knobs.size();++i)if(ps[i].id==id)return knobs[i].get();return nullptr;}
     Rectangle<int> contentSize() const {
+        if(current=="mod.segments")
+            return {0,0,6*102,spansBand+4+spansMode+7+spansFaderHeight()+5+spansKnobHeight()+3+spansLoop};
         if(hasCustomFace())return tapeContentSize();
         const int cw=cellWidth(),ch=cellHeight();
         if(plate){
@@ -1460,7 +1535,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
                 for(const auto& id:row.parameters)rowWidth+=faceCellWidth(id,row)+gap;
                 width=std::max(width,rowWidth-gap);height+=faceRowHeight(row)+gap;
             }
-            return {0,0,std::max(width,memoryStrip?350:0),height-gap+spansStrip()+(memoryStrip?85:0)};
+            return {0,0,std::max(width,memoryStrip?350:0),height-gap+(memoryStrip?85:0)};
         }
         if(editorContent())return {0,0,panelWidth(current)-2*pad,300};   // sequencer editors keep their own layouts
         if(current=="spectral.engine")return {0,0,3*cw+2*gap,28+gap+28+gap+2*ch+gap};
@@ -1495,8 +1570,8 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         g.setFont(font(text::header));g.setColour(ink2);g.drawText(String(instance).toUpperCase()+"  /  "+String(family).toUpperCase(),pad,4,getWidth()-2*pad-(bypassButton.isVisible()?64:14),15,Justification::centredLeft,true);
         g.setColour(routed?Colour(0xffcbe0a8):Colour(0xff7b7b70));g.fillEllipse(float(getWidth()-pad-6),8,6,6);
         g.setColour(ink2.withAlpha(.35f));g.drawHorizontalLine(dividerY,float(pad),float(getWidth()-pad));
-        if(plate){
-            int y=content.getY()+spansStrip();
+        if(plate && !spansStrip()){
+            int y=content.getY();
             for(const auto& row:*plate){
                 const String title=String(row.legend).toUpperCase();
                 g.setFont(font(text::header));g.setColour(ink2);g.drawText(title,pad+2,y,getWidth()-2*pad,legendHeight,Justification::centredLeft);
@@ -1557,18 +1632,11 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
         const auto size=contentSize();
         content={pad+std::max(0,(inner-size.getWidth())/2),headerHeight+cableLane+4,std::min(inner,size.getWidth()),size.getHeight()};
         if(current.empty())return;
+        if(current=="mod.segments"){layoutSpans();return;}
         if(hasCustomFace()){layoutTape(inner);return;}
         if(plate){
-            int y=content.getY()+spansStrip();
+            int y=content.getY();
             for(const auto& row:*plate){
-                if(current=="mod.segments"){
-                    for(int i=0;i<6;++i){
-                        const int x=pad+i*inner/6, right=pad+(i+1)*inner/6;
-                        control(row.parameters[size_t(i)])->setBounds(x+2,y+legendHeight,right-x-4,faceRowHeight(row)-legendHeight);
-                    }
-                    y+=faceRowHeight(row)+gap;
-                    continue;
-                }
                 FlexBox controls;controls.justifyContent=FlexBox::JustifyContent::spaceAround;
                 for(const auto& id:row.parameters)
                     controls.items.add(FlexItem(*control(id)).withWidth(float(faceCellWidth(id,row))));
@@ -1791,7 +1859,12 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
     // Lays the cards out for a view of this width; returns the rack's size.
     Rectangle<int> arrange(int width){
         for(auto& m:modules){m->knob=knob;}
-        auto item=[&](ModulePanel& m){const auto s=m.naturalSize();return FlexItem(m).withWidth(float(s.getWidth())).withMinHeight(float(s.getHeight())).withMargin(FlexItem::Margin(gap*.5f));};
+        auto item=[&](ModulePanel& m){
+            const auto s=m.naturalSize();
+            auto card=FlexItem(m).withWidth(float(s.getWidth())).withMinHeight(float(s.getHeight())).withMargin(FlexItem::Margin(gap*.5f));
+            if(m.current=="mod.segments")card=card.withHeight(float(s.getHeight())).withAlignSelf(FlexItem::AlignSelf::flexStart);
+            return card;
+        };
         if(addTile.getParentComponent()!=this){addAndMakeVisible(addTile);addTile.onClick=[this]{if(addModule)addModule(&addTile);};}
         auto tile=[&]{return FlexItem(addTile).withWidth(150.f).withHeight(190.f).withMargin(FlexItem::Margin(gap*.5f));};
         int right=0,bottom=0;

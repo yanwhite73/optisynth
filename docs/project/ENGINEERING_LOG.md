@@ -2423,3 +2423,13 @@ Delivered standalone 0.0.93 at the usual Release path. The installed executable 
 The native and browser checks passed, as did strict lint/static analysis, all 931 optimized modular checks and all 916 instrumented modular checks. The instrumented run still reports the two known Murmur conversions. Spans-specific native-rate checks passed under ASan and UBSan. One-host-sample triggers advanced the three-step group once each, even across uneven callbacks. [DSP and preset design](../research/modules/STAGES.md) · [Release evidence](../../build/reviews/spans-0.0.93)
 
 Two catalogue mistakes and an outdated test surfaced before installation. The string patch now uses the existing Pad category, and both patches use sound-character tags. Module names are already searchable through their graphs. Pad and Ostinato filtering previously assumed fixed counts and specific slots. The regression now checks the exact factory IDs in each category against the catalogue and explicitly verifies the two new entries.
+
+## 4 December 2026 — Spans fader travel and segment editing (request 289)
+
+The previous faceplate checks verified that control rectangles did not overlap. A fader could pass with almost no usable rail, and a small rotary dial could pass as a three-way mode selector. Yan's capture of Held and released exposed both problems. The rack also stretched the card to its tallest neighbour, leaving a gap before the sockets.
+
+Spans now uses six fixed columns at the card's natural height. Each has a numbered activity indicator, a native type menu, a tall fader, a secondary control when applicable, a loop switch and aligned jacks. The UI recognizes the four-segment ADSR configuration by its actual gates, types and loop markers. Unused controls indicate how to activate the segment or what determines its duration. The firmware and stored patches retain their previous values.
+
+The native suite loads the reported preset, checks usable slider travel and card height in the rack, exercises the mode menu and loop switch, and captures both scored presets. Future faceplate checks should exercise a control's usable travel or choice interaction on a wired patch. Visual inspection caught a misencoded separator in the group heading. [Held and released](../../build/reviews/spans-0.0.94/spans-held-card.png) · [Three-step lantern](../../build/reviews/spans-0.0.94/spans-lantern-card.png)
+
+Installed 0.0.94 at the canonical Release path. The verified executable SHA-256 is `f8b86415502f03338cd6c13d179147b2ce36f80a4043572ad16e6c16b40291be`. Both 16-second factory renders matched 0.0.93 byte for byte. [Native receipt](../../build/reviews/spans-0.0.94/ui-check.txt)
