@@ -1008,6 +1008,74 @@
     {
       "path": "elements/dsp/fx/fx_engine.h",
       "sha256": "64ad3f311e90ed69f5c105b6084f1180f0e02128d4b3640df48908b5087c8677"
+    },
+    {
+      "path": "warps/dsp/modulator.cc",
+      "sha256": "3eadd0de0fb71c731d96385f08486b859bb3e5bc06e6a989cff6fe29ec71aed6"
+    },
+    {
+      "path": "warps/dsp/oscillator.cc",
+      "sha256": "e35d0fff0a5beb33bed4a530e92296c1c86e5e4b791e680acb8a6dac7aa00e93"
+    },
+    {
+      "path": "warps/dsp/vocoder.cc",
+      "sha256": "8cb989ea35f26bcd1975281449b769b04c5df09be9fa66d9fec7ed12ae53ea62"
+    },
+    {
+      "path": "warps/dsp/filter_bank.cc",
+      "sha256": "5cdd5ea0735179e87d122aabaecaaa0706f7c1dd216932954012a28637f3f9df"
+    },
+    {
+      "path": "warps/resources.cc",
+      "sha256": "21ff2afc5121061899e5ad895b66130113b0cb289d52f9782b0332523375d18d"
+    },
+    {
+      "path": "warps/dsp/modulator.h",
+      "sha256": "a51c83222ace4bebebd5adafdab64efa84b37d83aa4a2b75cd38ce23693e3359"
+    },
+    {
+      "path": "warps/drivers/debug_pin.h",
+      "sha256": "e0b3d3c9ba101227b1d2a1a20ccf40def8db416856ea5bc1747afc276bbe09fd"
+    },
+    {
+      "path": "warps/resources.h",
+      "sha256": "03aa073162f185036ae898b778229e48aba15bd17f5930a74026f2ec6abecbb7"
+    },
+    {
+      "path": "warps/dsp/oscillator.h",
+      "sha256": "d6f175672bd472432c89c640a8e85a315f8eeee241442805d8230775f1397bc4"
+    },
+    {
+      "path": "warps/dsp/vocoder.h",
+      "sha256": "5a8b28be7deb35c185abd4048986a959de4dd7c5fed23f73446e27a2031a7ad2"
+    },
+    {
+      "path": "warps/dsp/filter_bank.h",
+      "sha256": "67ee8725aa70bc4e895dfb86ad5eb844c80b55a58d9ccefb2d00b3397fd9a724"
+    },
+    {
+      "path": "warps/dsp/parameters.h",
+      "sha256": "d6a61a0894ee88737a4f26912d0f33797b8697d69189a9a6c27e77965dc18659"
+    },
+    {
+      "path": "warps/dsp/quadrature_oscillator.h",
+      "sha256": "e93d23cf54f19b3880e649c13344f9078c0312e8249b1cd2628bb969df038e87"
+    },
+    {
+      "path": "warps/dsp/quadrature_transform.h",
+      "sha256": "a4bcce7f12c2418b957640d663214b518f4cd69fe19f585a145e40a73888dbc2"
+    },
+    {
+      "path": "warps/dsp/sample_rate_converter.h",
+      "sha256": "2f6dc9e2519c589321a5a086f9deffae658bb98e0de7377659ece84df8f685c3"
+    },
+    {
+      "path": "warps/dsp/limiter.h",
+      "sha256": "920aae97153c5a796553c9ff32ca50c141738f4bdea270441a6b646c65d723ab"
+    },
+    {
+      "path": "warps/dsp/sample_rate_conversion_filters.h",
+      "sha256": "892a5e7e5679b99b8d3fe1af9e7e23a129715c94db7f9439bbe07b84a7e45060"
     }
   ]
 }
