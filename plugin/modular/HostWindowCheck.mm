@@ -83,7 +83,7 @@ private:
 }
 
 void checkHostWindow(juce::AudioPluginInstance& plugin,const juce::File& folder,
-                     std::function<juce::var()> state,std::function<void()> restore){
+                     std::function<juce::var()> state,std::function<void()> restore,int expectedFavourites){
     using namespace juce;
     require(folder.createDirectory().wasOk(),"Cannot create editor review directory");
     const auto original=state();
@@ -93,6 +93,16 @@ void checkHostWindow(juce::AudioPluginInstance& plugin,const juce::File& folder,
         Window window(plugin);
         std::cout<<"Editor open including event settling: "<<Time::getMillisecondCounterHiRes()-start<<" ms\n";
         window.capture(folder.getChildFile("rack-normal.png"));
+        if(expectedFavourites>=0){
+            id browse=window.findControl(@"Browse presets: collections, categories, tags, favourites and search");
+            require([browse accessibilityPerformPress],"Browser did not open");
+            dispatchFor(.35);
+            NSString* name=[NSString stringWithFormat:@"★  Favourites (%d)",expectedFavourites];
+            require(window.findControl(name)!=nil,"Favourite patch count mismatch");
+            std::cout<<"PASS installed browser lists "<<expectedFavourites<<" favourite patches\n";
+            require([browse accessibilityPerformPress],"Browser did not close");
+            dispatchFor(.1);
+        }
         window.bypassFilter();
         bool bypassed=false;
         const auto editedState=state();

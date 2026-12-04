@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "PatchIO.h"
+#include "Preferences.h"
 #include <set>
 #include <sstream>
 
@@ -8,20 +9,6 @@
 // and filtering. Category, tags and description live in each patch file; favourites,
 // zoom, view preference and extra folders are per-user settings.
 namespace optisynth {
-class Preferences {
-public:
-    explicit Preferences(const juce::File& file):properties(file,options()){}
-    juce::String text(const juce::String& key,const juce::String& fallback={}) const {return properties.getValue(key,fallback);}
-    double number(const juce::String& key,double fallback) const {return properties.getDoubleValue(key,fallback);}
-    bool flag(const juce::String& key,bool fallback) const {return properties.getBoolValue(key,fallback);}
-    juce::StringArray list(const juce::String& key) const {juce::StringArray a;a.addLines(properties.getValue(key));a.removeEmptyStrings();return a;}
-    template<typename T> void set(const juce::String& key,const T& value){properties.setValue(key,juce::var(value));}
-    void setList(const juce::String& key,const juce::StringArray& values){properties.setValue(key,values.joinIntoString("\n"));}
-    juce::File file() const {return properties.getFile();}
-private:
-    static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.millisecondsBeforeSaving=0;o.storageFormat=juce::PropertiesFile::storeAsXML;return o;}
-    mutable juce::PropertiesFile properties;
-};
 struct PresetEntry {
     std::string key;PresetInfo info;std::string view;int starter=-1;juce::File file;juce::Time updated;
     std::string modules;   // request 237: the patch's modules, shown after the description and searched

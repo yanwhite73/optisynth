@@ -1,10 +1,36 @@
 // Standalone JUCE host. Opens only the VST3 passed on the command line.
 #include <JuceHeader.h>
 #include <iostream>
+#include "../../app/PresetRatings.h"
 using namespace juce;
-void checkHostWindow(AudioPluginInstance&,const File&,std::function<var()>,std::function<void()>);
+void checkHostWindow(AudioPluginInstance&,const File&,std::function<var()>,std::function<void()>,int);
 namespace {
 void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
+void checkRatings(){
+    TemporaryFile temp;
+    const auto dir=temp.getFile();
+    check(dir.createDirectory().wasOk(),"Cannot create isolated ratings library");
+    optisynth::Preferences app(dir.getChildFile("Optisynth.settings")),vst(dir.getChildFile("VST3.settings"));
+    app.setList("favourites",{"factory:2"});
+    app.setList("libraryFolders",{"/example/extra"});
+    vst.set("presetRatings",R"([["factory:9",3]])");
+    optisynth::PresetRatings standalone(app),host(vst),second(vst);
+    auto initial=host.read();
+    check(initial["factory:2"]==1 && initial["factory:9"]==3,"Existing standalone or plug-in ratings missing");
+    check(host.libraryFolders().contains("/example/extra"),"Standalone library folder missing");
+    host.set("factory:2",0);
+    host.cycle("factory:3");second.cycle("factory:3");
+    check(!standalone.read().count("factory:2") && standalone.read().at("factory:3")==2,"Concurrent editors lost edits");
+    standalone.set("factory:9",2);
+    check(host.read().at("factory:9")==2 && !second.read().count("factory:2"),"Removed or updated stars reverted");
+    optisynth::PresetRatings reopened(vst);
+    check(reopened.read()==standalone.read(),"Reopened editor lost ratings");
+    host.set("factory:9",1);
+    app.set("presetRatings",R"([["factory:9",3],["factory:3",2]])");
+    check(reopened.read().at("factory:9")==3,"Later legacy standalone edit hidden by a stale plug-in rating");
+    dir.deleteRecursively();
+    std::cout<<"PASS standalone and hosted favourite ratings, migration, removal and editor reopen\n";
+}
 class Transport final : public AudioPlayHead {
 public:
     Optional<PositionInfo> getPosition() const override { return position; }
@@ -81,7 +107,7 @@ double rms(const std::vector<float>& x) {
 int main(int argc,char** argv) {
     ScopedJuceInitialiser_GUI gui;
     try {
-        check(argc==3 || argc==4,"Arguments: VST3 bundle and sequenced .optisynth fixture");
+        check(argc>=3 && argc<=5,"Arguments: VST3 bundle and sequenced .optisynth fixture");
         const auto bundle=File::getCurrentWorkingDirectory().getChildFile(argv[1]);
         const auto patch=File::getCurrentWorkingDirectory().getChildFile(argv[2]).loadFileAsString();
         check(!patch.isEmpty(),"Fixture missing");
@@ -89,10 +115,11 @@ int main(int argc,char** argv) {
         OwnedArray<PluginDescription> types;
         format.findAllTypesForFile(types,bundle.getFullPathName());
         check(types.size()==1 && types[0]->name=="Optisynth" && types[0]->isInstrument,"Wrong VST3 identity");
-        if(argc==4){
+        checkRatings();
+        if(argc>=4){
             Session editor(format,*types[0],48000);
             checkHostWindow(*editor.rack,File::getCurrentWorkingDirectory().getChildFile(argv[3]),
-                [&]{return JSON::parse(rackState(*editor.rack));},[&]{editor.state(patchState(patch));});
+                [&]{return JSON::parse(rackState(*editor.rack));},[&]{editor.state(patchState(patch));},argc==5?String(argv[4]).getIntValue():-1);
             MemoryBlock edited;
             editor.rack->getStateInformation(edited);
             Session reopened(format,*types[0],48000);

@@ -1,6 +1,7 @@
 #pragma once
 #include "Panel.h"
 #include "PresetLibrary.h"
+#include "PresetRatings.h"
 
 // Request 71: preset browser overlay. Collections and categories on the left, search
 // and tag chips above a sortable table, details / metadata editing on the right.
@@ -12,6 +13,11 @@ class PresetBrowser final : public juce::Component, private TableListBoxModel {
         struct Row { juce::String label;std::string value;int count=0; };
         std::vector<Row> rows;std::function<void(const std::string&)> chosen;bool refreshing=false;
         int getNumRows() override {return int(rows.size());}
+        String getNameForRow(int row) override {
+            if(row<0 || row>=int(rows.size()))return {};
+            const auto& item=rows[size_t(row)];
+            return item.label+" ("+String(item.count)+")";
+        }
         void paintListBoxItem(int row,Graphics& g,int width,int height,bool selected) override {
             if(row<0||row>=int(rows.size()))return;
             if(selected){g.setColour(teal.withAlpha(.28f));g.fillRoundedRectangle(2,1,float(width-4),float(height-2),4);}
@@ -31,7 +37,7 @@ public:
     std::function<void()> favouritesChanged;
     PresetFilter filter;
 
-    PresetBrowser(Preferences& preferences,juce::File libraryFolder,bool scanOnOpen=true):prefs(preferences),library(std::move(libraryFolder)){
+    PresetBrowser(Preferences& preferences,juce::File libraryFolder,bool scanOnOpen=true):prefs(preferences),ratings(preferences),library(std::move(libraryFolder)){
         setWantsKeyboardFocus(true);
         for(auto* c:std::initializer_list<juce::Component*>{&collections,&categories,&search,&clearFilters,&table,&title,&meta,&description,&loadButton,&favouriteButton,
             &nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit,&panelToggle,&patchesTab,&multisTab,&apply,&cancel,&note,&saveNew,
@@ -92,22 +98,14 @@ public:
         keepSequence.setTooltip("Presets with a sequencer load their own pattern and tempo. Other instruments can keep the current sequence.");
         keepSequence.onClick=[this]{prefs.set("keepSequence",keepSequence.getToggleState());};
         closeButton.onClick=[this]{if(close)close();};
-        const auto stored=JSON::parse(prefs.text("presetRatings"));
-        if(const auto* rows=stored.getArray()){
-            for(const auto& row:*rows){
-                if(!row.isArray()||row.size()!=2||!row[0].isString())continue;
-                const auto key=row[0].toString().toStdString();
-                const int stars=int(row[1]);
-                if(!key.empty()&&stars>=1&&stars<=3)favourites[key]=stars;
-            }
-        }else for(const auto& key:prefs.list("favourites"))favourites[key.toStdString()]=1;
+        favourites=ratings.read();
         setSortOrder(std::clamp(int(prefs.number("presetSortColumn",6)),0,6),prefs.flag("presetSortAscending",false));
         multisTab.setEnabled(scanOnOpen);
         if(scanOnOpen)rescan();
     }
     ~PresetBrowser() override {table.setModel(nullptr);collections.setModel(nullptr);categories.setModel(nullptr);}
     std::function<void()> requestSaveForm;
-    std::vector<juce::File> folders() const {std::vector<juce::File> f{library};for(const auto& extra:prefs.list("libraryFolders"))f.emplace_back(extra);return f;}
+    std::vector<juce::File> folders() const {std::vector<juce::File> f{library};for(const auto& extra:ratings.libraryFolders())f.emplace_back(extra);return f;}
     const juce::File& libraryFolder() const {return library;}
     juce::File userFolder() const {return library.getChildFile("User");}   // request 73: user presets live in Presets/User
     void focusList(){
@@ -122,6 +120,7 @@ public:
     }
     void ensureScanned(){if(!scanned)rescan();}
     void rescan(){
+        favourites=ratings.read();
         scanned=true;
         problems.clear();entries=scanPresets(folders(),&problems);
         folderLabel.setText("Presets: "+library.getFullPathName()+(folders().size()>1?"  +"+String(int(folders().size())-1)+" folder(s)":"")+(problems.empty()?"":"  |  "+String(int(problems.size()))+" unreadable file(s)"),dontSendNotification);
@@ -183,17 +182,14 @@ public:
         const auto it=favourites.find(key);return it==favourites.end()?0:it->second;
     }
     bool isFavourite(const std::string& key) const {return rating(key)>0;}
-    void cycleRating(const std::string& key){setRating(key,(rating(key)+1)%4);}
+    void cycleRating(const std::string& key){
+        if(key.empty())return;
+        favourites=ratings.cycle(key);
+        applyFilter();if(favouritesChanged)favouritesChanged();
+    }
     void setRating(const std::string& key,int stars){
-        if(key.empty()||stars<0||stars>3||stars==rating(key))return;
-        if(stars==0)favourites.erase(key);else favourites[key]=stars;
-        Array<var> rows;StringArray list;
-        for(const auto& item:favourites){
-            const String id(item.first);list.add(id);
-            rows.add(var(Array<var>{id,item.second}));
-        }
-        prefs.set("presetRatings",JSON::toString(var(rows),true));
-        prefs.setList("favourites",list);
+        if(key.empty()||stars<0||stars>3)return;
+        favourites=ratings.set(key,stars);
         applyFilter();if(favouritesChanged)favouritesChanged();
     }
     // layered: more than one layer is in use, so the form offers to save a multi (request 240).
@@ -306,7 +302,7 @@ public:
 private:
     static constexpr int sideWidth=210,footer=46;
     int detailWidth=320,chipTop=48;
-    Preferences& prefs;juce::File library;
+    Preferences& prefs;PresetRatings ratings;juce::File library;
     std::vector<PresetEntry> entries;std::vector<size_t> visibleRows;std::vector<std::string> problems;
     std::map<std::string,int> favourites;bool sortingFavourites=false;std::string selectedKey,current;bool saving=false;int sortColumn=0;bool sortForwards=true;
     SideList collectionRows,categoryRows;ListBox collections{"Collections"},categories{"Categories"};

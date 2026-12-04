@@ -2836,3 +2836,9 @@ What I want is all devices accessible and patchable in ways that make sense and 
 ```
 
 Supersedes the role-based proposal in request 294. Eligibility depends on device capabilities, wiring and audible results.
+
+## 296 — Favourites missing from the VST3
+
+```text
+my favourites are not present
+```
