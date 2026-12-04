@@ -656,7 +656,7 @@ void analogPorts(const std::string& id, ModuleType& type) {
         carillon::ports(type);
     } else if (id == "osc.murmur") {
         murmur::ports(type);
-    } else if (id == "fx.warps") {
+    } else if (id == "fx.meta_modulator") {
         warps_host::ports(type);
     } else if (id == "fx.dual_loop") {
         type.inputs = {{"in",SignalType::Audio,false,2},{"a",SignalType::Audio},{"b",SignalType::Audio},{"ping",SignalType::Control}};
@@ -737,7 +737,7 @@ std::unique_ptr<AudioModule> makeAnalog(const NodeSpec& n, const PrepareContext&
     if (id == "fx.twin_loops") return std::make_unique<twin::Module>(n);
     if (id == "resonator.carillon") return std::make_unique<carillon::Module>(n);
     if (id == "osc.murmur") return std::make_unique<murmur::Module>(n);
-    if (id == "fx.warps") return std::make_unique<warps_host::Module>(n);
+    if (id == "fx.meta_modulator") return std::make_unique<warps_host::Module>(n);
     if (id == "fx.dual_loop") return std::make_unique<DualDelay>(n);
     if (id == "fx.prism_tank") return std::make_unique<PrismTank>(n);
     if (id == "fx.reverb") return std::make_unique<Fx>(n, "reverb");

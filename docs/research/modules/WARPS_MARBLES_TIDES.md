@@ -9,42 +9,82 @@ These are faithful ports of the MIT STM32 firmware in [pichenettes/eurorack](htt
 
 Work happens on branch `mutable-trio` (worktree `branches/mutable-trio`). Order: Warps, then Marbles, then Tides 2, each delivered on its own.
 
-## Warps (meta-modulator)
+## Warps → Twill (meta-modulator)
 
-**Read:** `warps.cc`, `dsp/parameters.h`, `dsp/modulator.h`, `cv_scaler.cc`.
+Twill is our name for the port. Its rack id is `fx.meta_modulator`, and the description credits "the open Warps design".
 
-**Engine:** `Modulator::Init(96000)`. The audio callback processes 60-frame blocks of 16-bit stereo:
-1. `cv_scaler.DetectAudioNormalization(input)`
-2. `cv_scaler.Read(parameters)`
-3. `modulator.Process(input, output, 60)`
+**Sources read:**
+- `warps.cc`, `dsp/parameters.h`, `dsp/modulator.h` and `dsp/modulator.cc` (`Process`, `ProcessEasterEgg`, every `Xmod` algorithm).
+- `dsp/oscillator.cc`, `cv_scaler.cc` and `cv_scaler.h` (calibration), `settings.cc` (factory calibration), `ui.cc` (button), and the desktop test and makefile.
+- The [official manual](https://pichenettes.github.io/mutable-instruments-documentation/modules/warps/manual/).
 
-The line input gain is set to its maximum (16 Vpp). The rack runs at 48 kHz, so it needs the 2× bridge Carillon uses.
+### Engine
 
-**Algorithms** (the Algorithm knob sweeps them, interpolating between neighbours):
-1. Crossfade
-2. Fold
-3. Analog ring modulation
-4. Digital ring modulation
-5. XOR
-6. Comparator
-7. Spectral
-8. Morph
-9. Vocoder
+`Modulator::Init(96000)`. The codec callback processes 60 frames of 16-bit stereo: normalisation detection, `CvScaler::Read`, then `Modulator::Process`. The line input gain is set for 16 Vpp (`codec.set_line_input_gain(24)`). The manual gives "typically 10Vpp, up to 20Vpp".
 
-**Easter egg:** a frequency shifter, `ProcessEasterEgg`, with `frequency_shift_pot`, `frequency_shift_cv` and `phase_shift`.
+**Algorithm knob mapping:**
+- Positions 0 to 0.625 select six cross-modulation algorithms (`algorithm × 8`). They run 6× oversampled, and the knob interpolates between neighbours.
+- From 0.675 to 0.725 the output crossfades into the vocoder.
+- Above that it is the vocoder.
 
-**Internal oscillator:** sine, triangle, saw, pulse or low-passed noise (`carrier_shape`; 0 means the external input). When the carrier input is unpatched, it is normalled in.
+| Algorithm | What it does (manual and code) | Timbre |
+| --- | --- | --- |
+| Crossfade | Constant-power crossfade | Position; equal at 12 o'clock |
+| Fold | Sum plus a small cross product into a wavefolder | Fold amount |
+| Diode ring modulator | `Diode()` model | Gain and diode clipping |
+| Multiplier | AD633-style multiplication with soft clipping | Gain boost |
+| XOR | Both signals converted to 16-bit, then XOR'ed | Blend into the XOR |
+| Comparison | Comparison signals, some octave-pedal-like | Morph |
+| Vocoder | 20-band analysis and synthesis filter bank | Formant shift. The Algorithm knob sets the release time; fully clockwise freezes the formants. |
 
-**CV laws** (`cv_scaler.cc`, the `BIND` macro). Pots are low-passed with coefficient 0.33×0.08 and CV with 0.08:
-- **Level 1 and Level 2:** pot² × CV × 1.6. With the input unpatched, the drive is pot².
-- **Algorithm:** the pot through `lut_pot_curve`, plus CV × 2, clamped to 0..1. Below 0.125 it is stretched: ×1.08 − 0.01.
-- **Timbre:** pot plus CV × 2, clamped.
-- **Frequency shift:** the shift CV is the inverted Algorithm CV × 2, clamped to ±1. The phase shift is the Algorithm pot plus that CV × 2.
-- **Internal oscillator pitch:** 60 × Level 1 pot + 12. The Level 1 CV adds 1V/oct through calibration, slewed by 0.1 per block unless the jump exceeds 0.4. With the carrier unpatched, the note is the pot note + 24.
+**Internal oscillator** (the button, `carrier_shape` 0–3; `ui.cc` cycles `(shape + 1) & 3`):
+- **What it replaces:** it replaces the carrier, and the carrier input then phase-modulates it (sine) or frequency-modulates it (polyBLEP).
+- **Waveforms:** sine, triangle or saw for cross-modulation; saw, pulse or low-passed noise for the vocoder.
+- **Pitch:** Level 1 sets it; the Level 1 CV is 1V/oct.
+- **AUX output:** with the oscillator on, its raw waveform at half scale. With it off, the post-VCA sum of carrier and modulator.
 
-**Normalling.** The hardware finds unpatched inputs by writing a random probe bit and correlating the input with it (`normalization_detector_`). The rack knows which sockets are patched, so the host can set the normalised state directly. This is a documented host adaptation; the probe noise itself never reaches the audio.
+**Frequency shifter** (the hardware's hidden mode, reached by a button handshake; `ProcessEasterEgg`):
+- **Carrier:** with the oscillator on, a quadrature oscillator at a frequency set by the Algorithm knob (both directions around 12 o'clock) shifts the modulator. With it off, the external carrier is phase-shifted and multiplied as single sideband.
+- **Timbre:** selects between the upper and lower sidebands.
+- **Level 1:** feedback.
+- **Level 2:** dry/wet.
+- **Hardware difference:** entering the mode sets the sine. In the rack, the Mode and Internal oscillator selectors are independent.
 
-**Still to read:** `dsp/modulator.cc` (the algorithms, the internal sample-rate conversion, the vocoder and the easter egg), `dsp/oscillator.cc`, `ui.cc` (oscillator shape button and easter-egg entry), `settings.cc` and `test/warps_test.cc`.
+### CV laws (`cv_scaler.cc`)
+
+The `BIND` macro low-passes pots by 0.33 × 0.08 per block and CVs by 0.08.
+
+| Control | Law |
+| --- | --- |
+| Level 1, Level 2 | pot² × CV × 1.6. With the CV unpatched, the drive is pot². |
+| Algorithm | Pot through `lut_pot_curve`, plus CV × 2. Below 0.125 it is stretched by ×1.08 − 0.01. |
+| Timbre | Pot plus CV × 2 |
+| Oscillator note | 60 × Level 1 pot + 12, plus the CV at 12 semitones per volt, slewed 0.1 per block unless the jump exceeds 0.4. With the Level 1 CV unpatched, pot note + 24. |
+| Frequency shifter | The Algorithm CV × 2, clamped to ±1. The phase shift is the Algorithm pot plus that. |
+
+**CV scale.** The factory calibration in `settings.cc` (offset 0.909 at 0 V, C1 0.8 at 1 V, `pitch_scale` −110) gives 0.10909 per volt. The Algorithm and Timbre inputs have offsets near 0.5 and are assumed to share that scale; this is unverified without the schematic.
+
+### Rack host (`src/modular/warps_module.h`)
+
+**Adaptations:**
+- **Rate:** 48 kHz in 30-frame blocks, bridged to the firmware's 96 kHz and 60 frames with stmlib's 2× sample-rate converters.
+- **Levels:** int16 full scale is ±8 V; rack 1.0 is 5 V.
+- **Normalisation:** the hardware's random-probe normalisation detector is replaced by the rack's knowledge of which sockets are patched. An unpatched audio input is zero, as `DetectAudioNormalization` makes it.
+- **Calibration:** factory data, as above.
+
+**Output level is an assumption:** the codec output stage is taken as symmetric with the input (±8 V full scale).
+
+### Checks
+
+`tests/warps_checks.h`:
+- **Ring modulation:** 500 Hz × 120 Hz gives 380 and 620 Hz above the carrier.
+- **Crossfade:** at Timbre 0 the carrier passes.
+- **Internal oscillator:** it sounds with the carrier unpatched; AUX carries it at the note Level 1 sets (MIDI 66, 370 Hz).
+- **Frequency shifter:** with the external carrier, the upper sideband dominates at Timbre fully up.
+- **Vocoder:** stays finite.
+- **Host behaviour:** the output does not depend on callback length, and the module renders without allocating.
+
+**Cost:** 0.8% of one core per instance, measured.
 
 ## Marbles (random sampler)
 

@@ -43,6 +43,7 @@ Colour panelColour(const std::string& id) {
     if(id=="resonator.modal_synth")return Colour(0xffe3e0d8);   // Aether: off-white
     if(id=="resonator.carillon")return Colour(0xff2c2f33);       // Carillon: dark slate, so the ring lights read
     if(id=="osc.murmur")return Colour(0xffd8d3e2);               // Murmur: pale lilac (requests 253-254)
+    if(id=="fx.meta_modulator")return Colour(0xffcfd6dc);                 // Twill: pale blue-grey (request 268)
     if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
     if(id=="mod.lfo")return Colour(0xffd7b282);
@@ -602,6 +603,8 @@ inline const Faceplate* faceplate(const std::string& type) {
                          {"Pitch memory",95,{"root","scale","spread","pitch_drift","pitch_take"}}}},
         {"analog.dual_lpg",{{"Gate opening",145,{"a_control","b_control"}},{"Damping",95,{"a_damp","b_damp"}},
                              {"Key strike",70,{"a_keys","b_keys"}}}},
+        // Request 268: Twill, laid out as the hardware: Algorithm large, Timbre, the two levels, then the button's states.
+        {"fx.meta_modulator",{{"Algorithm",140,{"algorithm","timbre"}},{"Levels",95,{"level1","level2"}},{"Oscillator and mode",70,{"oscillator","mode"}}}},
         // Requests 253-254: Murmur. The hardware's controls first, then Optisynth's voice section.
         {"osc.murmur",{{"Ensemble",120,{"root","pitch","spread","detune"}},{"Timbre",110,{"balance","cross_fm","twist","warp"}},
                        {"Modes",70,{"scale_group","scale","fm_mode","twist_mode","warp_mode"}},

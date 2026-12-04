@@ -1,6 +1,6 @@
 #pragma once
-// Warps (request 268): the Mutable Instruments Warps meta-modulator firmware (MIT, eurorack f4cfa76)
-// in the rack. The DSP (warps::Modulator) runs unchanged at its own 96 kHz in 60-frame blocks; this
+// Twill (request 268): the open Warps meta-modulator firmware (MIT, pichenettes/eurorack f4cfa76) in
+// the rack. The DSP (warps::Modulator) runs unchanged at its own 96 kHz in 60-frame blocks; this
 // host replaces the hardware: codec, ADCs, the normalisation probe and the button. See
 // docs/research/modules/WARPS_MARBLES_TIDES.md.
 #include "runtime.h"
@@ -14,12 +14,12 @@
 namespace optisynth::warps_host {
 
 inline Panel definition(){
-    return {"fx.warps","Warps","Meta-modulator: crossfade, fold, ring and XOR modulation, comparator and vocoder between two signals, from the open Warps design","effect",{
+    return {"fx.meta_modulator","Twill","Meta-modulator: crossfade, wavefolding, diode and multiplier ring modulation, XOR, comparison and a 20-band vocoder between carrier and modulator, with an internal oscillator, from the open Warps design","effect",{
         {"algorithm","Algorithm","",0,1,0},
         {"timbre","Timbre","",0,1,.5f},
         {"level1","Level 1","",0,1,.7f},
         {"level2","Level 2","",0,1,.7f},
-        {"oscillator","Internal oscillator","",0,3,0,false,1,{"Off (external)","Sine","Triangle","Saw"}},
+        {"oscillator","Internal oscillator","",0,3,0,false,1,{"Off: carrier input","Sine (vocoder: saw)","Triangle (vocoder: pulse)","Saw (vocoder: noise)"}},
         {"mode","Mode","",0,1,0,false,1,{"Meta-modulator","Frequency shifter"}}}};
 }
 
@@ -33,6 +33,9 @@ inline void ports(ModuleType& t){
 
 // Hardware levels: the line input gain is set for 16 Vpp, so int16 full scale is +-8 V. Rack 1.0 = 5 V.
 constexpr float kRackToCodec=5.f/8.f;
+// CV inputs after calibration (settings.cc factory data: offset 0.909 at 0 V, C1 0.8 at 1 V): 0.10909 per
+// volt. The Algorithm and Timbre inputs are assumed to share that scale around their 0.5 offsets.
+constexpr float kCvPerRackUnit=5.f*(0.909f-0.8f);
 
 class Module final : public AudioModule {
 public:
@@ -78,8 +81,8 @@ private:
     void read(){
         auto& p=*modulator->mutable_parameters();
         const float pots[4]={value(Level1),value(Level2),value(Algorithm),value(Timbre)};
-        // ADC CV readings: the hardware inverts and offsets; after calibration cv = volts / 10.
-        const float cvs[4]={cv[0]*.5f,cv[1]*.5f,cv[2]*.5f,cv[3]*.5f};
+        // CvScaler: cv = calibrated offset - ADC reading, which rises with the input voltage.
+        const float cvs[4]={cv[0]*kCvPerRackUnit,cv[1]*kCvPerRackUnit,cv[2]*kCvPerRackUnit,cv[3]*kCvPerRackUnit};
         for(int k=0;k<4;++k){
             if(first){lpPot[k]=pots[k];lpCv[k]=cvs[k];}
             lpPot[k]+=0.33f*0.08f*(pots[k]-lpPot[k]);
@@ -101,7 +104,8 @@ private:
         float shiftCv=lpCv[2];
         p.frequency_shift_cv=std::clamp(shiftCv*2.0f,-1.0f,1.0f);
         p.phase_shift=std::clamp(lpPot[2]+shiftCv*2.0f,0.0f,1.0f);
-        // Internal oscillator pitch: Level 1 pot over 5 octaves, Level 1 CV at 1V/oct (rack 1.0 = 5 V).
+        // Internal oscillator pitch: Level 1 pot over 5 octaves, Level 1 CV at 1V/oct (rack 1.0 = 5 V). With the
+        // factory calibration (pitch_offset 100, pitch_scale -110) the CV note is 12 semitones per volt from 0 V.
         float note=cv[0]*5.f*12.f;
         const float interval=note-noteCv;
         if(interval<-0.4f||interval>0.4f)noteCv=note;else noteCv+=0.1f*interval;
@@ -111,9 +115,10 @@ private:
         if(!connected[Level1Cv])p.channel_drive[0]=lpPot[0]*lpPot[0];
         if(!connected[Level2Cv])p.channel_drive[1]=lpPot[1]*lpPot[1];
         if(!connected[Level1Cv])p.note=notePot+24.0f;
+        // The button's state. Entering the hardware's frequency shifter also sets the sine; here the
+        // oscillator stays as set, so the shifter can use the external carrier or the internal one.
         p.carrier_shape=int32_t(std::lround(value(Oscillator)));
-        const bool shifter=value(Mode)>=.5f;
-        if(shifter!=modulator->easter_egg()){modulator->set_easter_egg(shifter);if(shifter&&!p.carrier_shape)p.carrier_shape=1;}
+        modulator->set_easter_egg(value(Mode)>=.5f);
     }
     void block(){
         float wide[2][kCodec],outWide[2][kCodec];

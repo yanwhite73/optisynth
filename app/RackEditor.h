@@ -429,6 +429,31 @@ public:
         player.note(60,false);player.releaseAll();
         require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
     }
+    // Request 268: Twill, the open Warps meta-modulator.
+    void warpsChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Twill: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto capture=[&](const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"capture "+name.toStdString());};
+        std::string levels;
+        for(int which:{68,69}){
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            require(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f,"factory patch sounds: "+shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+        }
+        require(loadFactory(68),"open Ring-mod percussion");drain();
+        focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+        auto* card=hardware.find("warps");require(card&&card->isShowing(),"the Twill card shows in the rack");
+        for(const char* id:{"algorithm","timbre","level1","level2","oscillator","mode"})require(card->control(id)&&card->control(id)->isVisible(),std::string("control on the card: ")+id);
+        rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("twill-card.png");
+        setView("panel",false);resized();capture("twill-panel.png");
+        require(directory.getChildFile("twill-check.txt").replaceWithText(
+            "PASS: Twill factory patches 68 and 69 sound; the card shows Algorithm, Timbre, both levels, the oscillator and the mode. "
+            "Ring modulation, crossfade, internal oscillator, frequency shifter and vocoder: tests/warps_checks.h.\n"+levels),"receipt");
+    }
     // Requests 253-254: Murmur, the open Ensemble Oscillator with its FM voice section.
     void murmurChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Murmur: "+why);};
@@ -1754,6 +1779,7 @@ public:
             grainSamplerChecks(directory);
             carillonChecks(directory);
             murmurChecks(directory);
+            warpsChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
