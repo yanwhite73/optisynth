@@ -2566,3 +2566,11 @@ Generate chooses Sources or Resonators by family weight. The resonator starter p
 ```text
 include an option for even weighting of devices, excluding lfos which have their own logic
 ```
+
+## 265 — Look at module programme items 7 and 8
+
+```text
+ok, lets have a look at 7 and 8
+```
+
+Research item 7 (Mimeophon-style repeater) and item 8 (StarLab / Sealegs / Erbe-Verb-class deep delay and reverb): manuals, what makes each deep, open-source ways to build them, cost, and a proposed plan. Findings: [REPEATER_AND_DEEP_SPACE.md](../research/modules/REPEATER_AND_DEEP_SPACE.md).

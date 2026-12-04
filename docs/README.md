@@ -30,6 +30,7 @@ Twin loops (programme item 5): [DLD v5 firmware, panel and comparison](research/
 Carillon (programme item 6, request 245): [the open SMR design in the rack](research/modules/CARILLON.md).
 FM, wavefolding and squelch bass (request 253): [open sources, licences and cost](research/modules/FM_FOLD_SQUELCH.md).
 Murmur (requests 253–254): [the open Ensemble Oscillator with an FM bass voice: design](research/modules/MURMUR.md).
+Items 7–8 (request 265): [Mimeophon-style repeater and deep delay / reverb: references, open cores, plan](research/modules/REPEATER_AND_DEEP_SPACE.md).
 Aether (programme item 3, request 165): [the open Elements design in the rack](research/modules/AETHER.md).
 Reference recordings (2 December): [what exists to test modules against, and what a hardware comparison needs](research/modules/REFERENCE_RECORDINGS.md).
 Module fidelity (request 115): [how much open-source DSP is faithfully recreated, and what else can be approached](research/modules/MODULE_FIDELITY_REVIEW.md). See also the [Halo and Cumulus implementation review](research/modules/CLOUDS_RINGS_REVIEW.md).
