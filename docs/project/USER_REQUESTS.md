@@ -2686,3 +2686,19 @@ Measure an accepted roll through audio publication and a completed panel paint. 
 ```text
 there is also a bug where if I adjust a knob scrolled further down the screen jumps
 ```
+
+## 278 — Glass loops playback
+
+```text
+glass loops is not playing??
+```
+
+## 279 — Halo / Open strings playback comparison
+
+```text
+halo/open strings nown sounds different too. Has something changed in the code to affect existing presets
+```
+
+```text
+maybe I am wrong
+```

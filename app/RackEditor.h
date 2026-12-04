@@ -1302,6 +1302,58 @@ public:
         require(directory.getChildFile("cv-cable-check.txt").replaceWithText(
             "PASS: idle amount knobs excluded and re-enabled by a cable, CV cables into free control sockets with amount turned up, checked cable heard, silent-movement repair, 0% dice minimum, bypassed die.\n"),"Write CV cable receipt");
     }
+    void knobScrollCheck(const File& directory){
+        RackDocument fixture;
+        for(int i=0;i<10;++i){
+            const auto id="voice"+std::to_string(i);
+            fixture.graph.nodes.push_back({id,"analog.vco",{}});
+            fixture.rows.push_back({id});
+        }
+        const std::string target="voice7",key="pulse_width";
+        fixture.graph.outputs={{target,"out"}};
+        if(!commit(std::move(fixture),"voice0"))throw std::runtime_error("Could not load knob scroll fixture");
+        setView("modular",false);
+        auto drag=[&](Control* control,ModulePanel* card){
+            if(!control)throw std::runtime_error("Missing scroll-test knob");
+            auto& slider=control->slider;
+            auto* viewport=slider.findParentComponentOfClass<Viewport>();
+            if(!viewport||!slider.isShowing())throw std::runtime_error("Knob not visible in a viewport");
+            auto* content=viewport->getViewedComponent();
+            const auto point=slider.getLookAndFeel().getSliderLayout(slider).sliderBounds.getCentre();
+            const auto anchor=content->getLocalPoint(&slider,point);
+            viewport->setViewPosition(0,anchor.y-32);
+            const auto initial=viewport->getViewPosition();
+            const auto screen=slider.localPointToGlobal(point);
+            if(initial.y<=0||!viewport->getViewArea().contains(anchor)||(card&&initial.y<=card->getY()))
+                throw std::runtime_error("Scroll fixture did not expose the lower knob on a partially visible card");
+            const auto now=Time::getCurrentTime();
+            auto event=[&](juce::Point<int> p,bool moved){
+                return MouseEvent(Desktop::getInstance().getMainMouseSource(),p.toFloat(),ModifierKeys::leftButtonModifier,
+                    0,0,0,0,0,&slider,&slider,now,point.toFloat(),now,1,moved);
+            };
+            const auto before=slider.getValue();
+            const auto down=event(point,false);
+            slider.mouseDown(down);
+            if(card)card->mouseDown(down);
+            const auto afterDown=viewport->getViewPosition();
+            const auto up=event(point.translated(18,-18),true);
+            slider.mouseDrag(up);slider.mouseUp(up);
+            const auto value=nodeParameter(document.graph,target,key,0);
+            if(afterDown!=initial||viewport->getViewPosition()!=initial||slider.localPointToGlobal(point)!=screen)
+                throw std::runtime_error("Editing a lower knob moved the viewport or the knob under the pointer");
+            if(slider.getValue()==before||std::abs(value-slider.getValue())>.0001)
+                throw std::runtime_error("The drag did not edit the intended knob");
+            return initial.y;
+        };
+        auto* card=hardware.find(target);
+        const int rackY=drag(card->control(key),card);
+        if(selected!=target)throw std::runtime_error("Clicking a rack knob did not select its module");
+        setView("panel",false);
+        const int panelY=drag(synthPanel.control(target,key),nullptr);
+        if(!directory.getChildFile("knob-scroll.txt").replaceWithText("Rack and synth panel drag retained scroll offsets "+
+            String(rackY)+" and "+String(panelY)+" pixels and updated the saved control.\n"))
+            throw std::runtime_error("Could not save knob scroll receipt");
+    }
     void rollPresentationCheck(const File& directory){
         ScopedValueSetter<bool> offline(offlineChecks,true),active(running,true);
         const auto now=[] {return Time::getMillisecondCounterHiRes();};
@@ -1882,6 +1934,7 @@ public:
             require(directory.getChildFile("variation-check.txt").replaceWithText("PASS: module, patch, range, modulation, audio cable, mono/stereo chains 1 through 8, live controls, sequencer continuity, recall and undo.\n"),"Write variation receipt");
             rollRangeChecks(directory);
             rollResponsivenessCheck(directory);
+            knobScrollCheck(directory);
             cvCableChecks(directory);
             patchMatrixChecks(directory);
             rollClarityChecks(directory);
@@ -4663,7 +4716,7 @@ private:
             auto& values=hardware.values[node.id];for(const auto& v:node.parameters)values[node.type][v.first]=v.second;
             p->show(node.type,values,handles[node.id],[this,id=node.id](const std::string& key,float value){setParameter(id,key,value);});bindSamplePanel(*p,node.id);bindSpectralPanel(*p,node.id);
             bindSequencePanel(*p);
-            p->activated=[this,id=node.id]{if(selected!=id)selectNode(id);};
+            p->activated=[this,id=node.id]{if(selected!=id)selectNode(id,false);};
             p->selectionChanged=[this,id=node.id,p]{
                 const auto nextType=p->selected();
                 MessageManager::callAsync([safe=SafePointer<RackSynth>(this),id,nextType]{if(safe)safe->replaceModule(id,nextType);});
@@ -4901,10 +4954,11 @@ private:
         updateWindowShortcuts();
         repaint();
     }
-    void selectNode(const std::string& id) {
+    void selectNode(const std::string& id,bool revealInRack=true) {
         int row=0;for(size_t i=0;i<document.graph.nodes.size();++i)if(document.graph.nodes[i].id==id)row=int(i);
         refreshing=true;rack.selectRow(row);refreshing=false;
         if(!document.graph.nodes.empty()){selected=document.graph.nodes[size_t(row)].id;showSelected();
+            if(!revealInRack)return;   // Pointer selection already has the intended control in view.
             if(auto* p=hardware.find(selected)){const auto r=p->getBounds();const auto view=rackView.getViewArea();int x=view.getX(),y=view.getY();
                 if(r.getX()<x||r.getWidth()>view.getWidth())x=r.getX();else if(r.getRight()>view.getRight())x=r.getRight()-view.getWidth()+8;
                 if(r.getY()<y||r.getHeight()>view.getHeight())y=r.getY();else if(r.getBottom()>view.getBottom())y=r.getBottom()-view.getHeight()+8;

@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.90 — Editing knobs in a scrolled rack
+
+Turning a knob on a partially visible module selects that module while keeping the knob under the pointer. Choosing a module through navigation still scrolls it into view. [Knob drag regression](../../build/reviews/knob-scroll-0.0.90/knob-scroll.txt)
+
 ## 0.0.89 — Rack display after a roll
 
 Generate and Vary reuse text measurements while fitting the knobs to the panel. The presentation check accepts each roll, observes when the new runtime is published and paints the rack with Randomise open. [Before](../../build/reviews/roll-presentation-276/before/roll-presentation.csv) · [After](../../build/reviews/roll-presentation-276/after/roll-presentation.csv)
