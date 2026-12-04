@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<JUCERPROJECT id="OptiApp2" name="Optisynth" projectType="guiapp" version="0.0.83" companyName="Yan White" bundleIdentifier="com.yanwhite.optisynth.app" useAppConfig="0" addUsingNamespaceToJuceHeader="0" cppLanguageStandard="17" jucerFormatVersion="1" defines="TEST=1" headerPath="/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/mutable&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/src&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/lib/easiglib">
+<JUCERPROJECT id="OptiApp2" name="Optisynth" projectType="guiapp" version="0.0.84" companyName="Yan White" bundleIdentifier="com.yanwhite.optisynth.app" useAppConfig="0" addUsingNamespaceToJuceHeader="0" cppLanguageStandard="17" jucerFormatVersion="1" defines="TEST=1" headerPath="/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/mutable&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/src&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/lib/easiglib">
   <MAINGROUP id="optiappsrc" name="Optisynth">
     <FILE id="optifile0" name="Main.cpp" compile="1" resource="0" file="../app/Main.cpp" />
     <FILE id="optifile1" name="graph.cpp" compile="1" resource="0" file="../src/modular/graph.cpp" />
@@ -110,6 +110,11 @@
     <FILE id="optifile106" name="multistage_envelope.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/multistage_envelope.cc" />
     <FILE id="optifile107" name="ominous_voice.cc" compile="1" resource="0" file="../third_party/mutable/elements/dsp/ominous_voice.cc" />
     <FILE id="optifile108" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/elements/resources.cc" />
+    <FILE id="optifile109" name="modulator.cc" compile="1" resource="0" file="../third_party/mutable/warps/dsp/modulator.cc" />
+    <FILE id="optifile110" name="oscillator.cc" compile="1" resource="0" file="../third_party/mutable/warps/dsp/oscillator.cc" />
+    <FILE id="optifile111" name="vocoder.cc" compile="1" resource="0" file="../third_party/mutable/warps/dsp/vocoder.cc" />
+    <FILE id="optifile112" name="filter_bank.cc" compile="1" resource="0" file="../third_party/mutable/warps/dsp/filter_bank.cc" />
+    <FILE id="optifile113" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/warps/resources.cc" />
   </MAINGROUP>
   <MODULES>
     <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0" />

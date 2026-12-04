@@ -12,7 +12,7 @@ The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records t
 
 ## 0.0.84 — Twill: the open Warps meta-modulator
 
-Request 268. Offline and native checks only; Yan has not yet tried it in the app.
+Request 268. Delivered from main (executable SHA-256 `9f8168d4c84d…`). Offline and native checks only; Yan has not yet tried it in the app.
 
 **Module.** **Twill** (`fx.meta_modulator`) runs the Warps firmware DSP unchanged (MIT, pinned `f4cfa76`) at its own 96 kHz, behind a 2× sample-rate bridge.
 - **Algorithm:** crossfade, wavefolder, diode ring modulator, multiplier, XOR, comparison, then the 20-band vocoder.
