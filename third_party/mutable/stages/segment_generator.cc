@@ -270,7 +270,7 @@ void SegmentGenerator::ProcessGateGenerator(
   ParameterInterpolator primary(&primary_, parameters_[0].primary, size);
   while (size--) {
     if (*gate_flags & GATE_FLAG_RISING) {
-      accepted_gate_ = Random::GetFloat() < parameters_[0].secondary * 1.01f;
+      accepted_gate_ = NextRandom() < parameters_[0].secondary * 1.01f;
     }
     active_segment_ = (*gate_flags & GATE_FLAG_HIGH) && accepted_gate_ ? 0 : 1;
 
@@ -638,7 +638,7 @@ void SegmentGenerator::ProcessSequencer(
 
         case DIRECTION_RANDOM:
           active_segment_ = first_step_ + static_cast<int>(
-              Random::GetFloat() * static_cast<float>(
+              NextRandom() * static_cast<float>(
                   last_step_ - first_step_ + 1));
           break;
           
@@ -646,7 +646,7 @@ void SegmentGenerator::ProcessSequencer(
           {
             int n = last_step_ - first_step_ + 1;
             int r = static_cast<int>(
-                Random::GetFloat() * static_cast<float>(n - 1));
+                NextRandom() * static_cast<float>(n - 1));
             active_segment_ = first_step_ + \
                 ((active_segment_ - first_step_ + r + 1) % n);
           }

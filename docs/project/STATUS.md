@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.93 — Spans in the rack
+
+Search Browse for **Spans**, choose **Held and released** or **Three-step lantern**, and press **Play seq**. Their panels expose the bow envelope and the clocked pitch loop. In Modular view each column has its own Gate, CV and Out. [Controls and preset walkthrough](../research/modules/STAGES.md#rack-module-in-0093)
+
 ## 0.0.92 — Estuary, the four-output Tides 2018 modulator
 
 Search Browse for **Estuary**. **Four soundings** plays a stereo chord continuously. Turn Intervals to change its voicing. **Lantern steps** plays a mallet ostinato at 79 BPM when Play seq is on. Turn Phase spread to change how the tone, decay and echo move against one another. Add Estuary in the Modulation family to use it as an oscillator, LFO or triggered envelope. [Patching, hardware differences and checks](../research/modules/WARPS_MARBLES_TIDES.md#estuary-host-contract)

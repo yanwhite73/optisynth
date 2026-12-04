@@ -1948,6 +1948,35 @@ public:
             carillonChecks(directory);
             murmurChecks(directory);
             warpsChecks(directory);
+            for(int id:{74,75}){
+                const auto patch=factoryDocument(id,RackDocument{}.gain);
+                const auto saved=JSON::toString(rackJSON(patch));
+                auto recalled=readRack(JSON::parse(saved));
+                require(recalled.info.name==patch.info.name && recalled.tempo==patch.tempo &&
+                        *recalled.graph.nodes.front().performance==*patch.graph.nodes.front().performance &&
+                        std::is_permutation(recalled.graph.nodes[1].parameters.begin(),recalled.graph.nodes[1].parameters.end(),
+                                            patch.graph.nodes[1].parameters.begin(),patch.graph.nodes[1].parameters.end()) &&
+                        recalled.graph.connections.size()==patch.graph.connections.size(),"Spans sequence, controls and wiring round-trip");
+                const auto heard=rollListen(recalled);
+                if(!heard.finite || heard.rms<.006 || heard.peak>=.99)
+                    throw std::runtime_error("Spans factory "+std::to_string(id)+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+                require(directory.getChildFile("spans-"+String(id)+".optisynth").replaceWithText(saved),"Spans saved patch for render comparison");
+            }
+            require(loadFactory(75),"Load Three-step lantern from Browse");
+            const auto spansDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+            while(loading && std::chrono::steady_clock::now()<spansDeadline){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+            require(!loading,"Load Three-step lantern");
+            focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+            auto* spansCard=hardware.find("steps");
+            require(spansCard && spansCard->isShowing(),"Spans in the rack");
+            spansCard->tickMovement();
+            require(spansCard->spansGateMask()==17 && spansCard->control("pot1")->label.getText()=="DIRECTION","Pitch group and separate pluck group");
+            require(spansCard->control("slider2")->movementAvailable,"Spans slider supports movement");
+            {
+                FileOutputStream stream(directory.getChildFile("spans-lantern-card.png"));
+                stream.setPosition(0);stream.truncate();
+                require(PNGImageFormat().writeImageToStream(spansCard->createComponentSnapshot(spansCard->getLocalBounds()),stream),"Spans wired faceplate");
+            }
             for(int id:{72,73}){
                 auto patch=factoryDocument(id,RackDocument{}.gain);
                 const auto heard=rollListen(patch);
@@ -3104,17 +3133,18 @@ public:
         require(render(factoryDocument(3,.25f).graph)==render(starterDocument(3,.25f).graph),"Catalogue load keeps starter audio");
         require(parseTags(" Warm, Berlin School ,poly_mod,warm,, ")==std::vector<std::string>{"warm","berlin-school","poly-mod"},"Tag normalisation and de-duplication");
         auto filterCount=[&](PresetFilter f){browser.filter=std::move(f);browser.applyFilter();return browser.visibleCount();};
-        {PresetFilter f;f.category="Pad";require(filterCount(f)==6,"Pad category");}
-        {PresetFilter f;f.category="Drums";f.collection="factory";
+        for(const auto& category:{"Pad","Drums","Ostinato"}){
+            PresetFilter f;f.category=category;f.collection="factory";
             const int count=filterCount(f);
-            std::set<int> visible;
+            std::set<int> visible,expected;
             for(int row=0;row<count;++row)visible.insert(browser.visibleEntry(row).starter);
-            for(const auto& entry:factoryPresets())
-                require((visible.count(entry.starter)!=0)==(entry.info.category=="Drums"),"Drums filter lists every factory drum patch");
-            require(visible.count(66)&&visible.count(67),"Both new drum arrangements are in Browse");
+            for(const auto& entry:factoryPresets())if(entry.info.category==category)expected.insert(entry.starter);
+            require(visible==expected && count==int(expected.size()),"Category filter returns exactly the matching factory presets");
+            if(f.category=="Pad")require(visible.count(74),"Spans strings in Pad");
+            if(f.category=="Ostinato")require(visible.count(75),"Spans pitch sequence in Ostinato");
+            if(f.category=="Drums")require(visible.count(66)&&visible.count(67),"Both drum arrangements are in Browse");
         }
         {PresetFilter f;f.tags={"granular","sample"};require(filterCount(f)==3,"The granular and sample tags find the grain sampler patches");}
-        {PresetFilter f;f.category="Ostinato";require(filterCount(f)==2&&((browser.visibleEntry(0).starter==24&&browser.visibleEntry(1).starter==49)||(browser.visibleEntry(0).starter==49&&browser.visibleEntry(1).starter==24)),"Ostinato category");}
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
         {PresetFilter f;f.tags={"analog","ambient"};require(filterCount(f)==2,"Tags combine with AND");}
         {PresetFilter f;f.search="prophet";require(filterCount(f)==1&&browser.visibleEntry(0).starter==16,"Search by name");}

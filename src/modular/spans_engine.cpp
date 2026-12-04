@@ -15,6 +15,7 @@ struct Generators {
 
 struct SpansEngine::Board {
     firmware::Zeroed<Generators> dsp = firmware::makeZeroed<Generators>();
+    uint32_t randomState = 0x21u;
     Layout layout{};
     std::array<int, columns> leader{};
     std::array<int, columns> length{};
@@ -25,6 +26,7 @@ struct SpansEngine::Board {
 SpansEngine::SpansEngine() : board(std::make_unique<Board>()) {
     for (int i = 0; i < columns; ++i) {
         board->dsp->quantizer[i].Init(13, 0.03f, false);
+        board->dsp->channel[i].set_random_state(&board->randomState);
         board->dsp->channel[i].Init(&board->dsp->quantizer[i]);
     }
     configure(Layout{});
@@ -66,7 +68,7 @@ void SpansEngine::configure(const Layout& layout) {
     board->layout = layout;
 }
 
-void SpansEngine::process(const Controls& controls, const Gates& gates, Outputs& outputs) {
+unsigned SpansEngine::process(const Controls& controls, const Gates& gates, Outputs& outputs) {
     auto& dsp = *board->dsp;
     for (int i = 0; i < columns; ++i) {
         const auto& c = controls[i];
@@ -76,6 +78,7 @@ void SpansEngine::process(const Controls& controls, const Gates& gates, Outputs&
             std::clamp(c.slider + c.cv, -1.0f, 1.999995f),
             std::clamp(c.pot, 0.0f, std::nextafter(1.0f, 0.0f)));
     }
+    unsigned active = 0;
     stages::SegmentGenerator::Output scratch[blockSize]{};
     for (int i = 0; i < columns; ++i) {
         stmlib::GateFlags flags[blockSize];
@@ -90,8 +93,9 @@ void SpansEngine::process(const Controls& controls, const Gates& gates, Outputs&
             board->primeClock[i] = false;
         }
         // Follower generators replace value only. They need the leader's phase and segment.
-        dsp.channel[i].Process(flags, scratch, blockSize);
+        if (dsp.channel[i].Process(flags, scratch, blockSize)) active |= 1u << i;
         for (int n = 0; n < blockSize; ++n) outputs[i][n] = scratch[n].value;
     }
+    return active;
 }
 } // namespace optisynth

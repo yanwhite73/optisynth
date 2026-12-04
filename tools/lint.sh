@@ -7,9 +7,9 @@ cd "$(dirname "$0")/.."
 INC=(-I. -DTEST -Ithird_party/mutable -Ithird_party/4ms/enosc -Ithird_party/4ms/enosc/src -Ithird_party/4ms/enosc/lib/easiglib)
 WARN=(-std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wdouble-promotion -Wimplicit-fallthrough -Wunused)
 # Headers are checked through one translation unit; sources directly.
-HEADERS=(src/modular/carillon.h src/modular/murmur.h src/modular/murmur_engine.h src/modular/warps_module.h src/modular/marbles_module.h src/modular/tides_module.h)
-SOURCES=(src/modular/murmur_engine.cpp src/modular/tides_module.cpp)
-PATTERN='src/modular/(carillon|murmur|warps|marbles|tides)[^:/]*:[0-9]+:[0-9]+: (warning|error)'
+HEADERS=(src/modular/carillon.h src/modular/murmur.h src/modular/murmur_engine.h src/modular/warps_module.h src/modular/marbles_module.h src/modular/tides_module.h src/modular/spans_module.h src/modular/spans_engine.h)
+SOURCES=(src/modular/murmur_engine.cpp src/modular/tides_module.cpp src/modular/spans_module.cpp)
+PATTERN='src/modular/(carillon|murmur|warps|marbles|tides|spans)[^:/]*:[0-9]+:[0-9]+: (warning|error)'
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 for h in "${HEADERS[@]}"; do printf '#include "%s"\n' "$h"; done > "$work/headers.cpp"
 status=0; findings=0

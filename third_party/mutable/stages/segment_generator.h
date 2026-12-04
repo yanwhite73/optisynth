@@ -111,6 +111,17 @@ class SegmentGenerator {
   }
   
   void Init(stmlib::HysteresisQuantizer2* step_quantizer);
+  void set_random_state(uint32_t* state) { random_state_ = state; }
+ private:
+  uint32_t local_state_ = 0x21u;
+  uint32_t* random_state_ = &local_state_;
+  float NextRandom() {
+    *random_state_ = *random_state_ * 1664525u + 1013904223u;
+    const float value = static_cast<float>(*random_state_) / 4294967296.0f;
+    return value < 1.0f ? value : 0x1.fffffep-1f;
+  }
+ public:
+
   
   typedef void (SegmentGenerator::*ProcessFn)(
       const stmlib::GateFlags* gate_flags, Output* out, size_t size);

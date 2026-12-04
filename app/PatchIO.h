@@ -110,6 +110,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {68,1796383496,{"Twill / Ring-mod percussion","Percussion","Drums ring-modulate Twill's internal sine oscillator, turning skins into metal. Press Play seq. Turn Algorithm towards the multiplier and XOR, Timbre for the drive, and Oscillator pitch to retune the metal.",{"ring-mod","percussion","metallic","techno"}},"panel"},
         {69,1796383496,{"Twill / Vocoded chords","Texture","The drums speak through a Carillon noise chord: Twill's 20-band vocoder imposes the drums' rhythm and colour on the chord. Press Play seq. Timbre shifts the formants; Algorithm fully up freezes them.",{"vocoder","chords","rhythmic","evolving"}},"panel"},
         {72,1796396400,{"Estuary / Four soundings","Drone","Four pitches from one cycling slope form a stereo chord. Shift selects the interval set. A second Estuary slowly changes the waveform.",{"drone","chord","stereo","sustained"}},"panel"},
+        {74,1796399200,{"Spans / Held and released","Pad","Press Play seq. A bowed-string phrase alternates long holds with short responses. Spans columns 3–6 shape the bow envelope while column 1 slowly changes the string colour.",{"bowed","strings","swell"}},"panel"},
+        {75,1796399201,{"Spans / Three-step lantern","Ostinato","Press Play seq. Three pitches cycle across a syncopated gate rhythm at 79 BPM. Column 6 sets the pluck decay. The dotted echo answers in the gaps.",{"ostinato","syncopated","dotted-echoes"}},"panel"},
         {73,1796396401,{"Estuary / Lantern steps","Sequence","Press Play seq. A sparse 79 BPM mallet line with dotted echoes. Four phases from Estuary move the strike colour, decay, echo return and wet mix.",{"sequence","mallet","dotted-echoes","sparse"}},"panel"},
         {70,1796386654,{"Agate / Generative bells","Sequence","Agate's random gates and scale notes play two Weft voices: a modal bell on t1 and an inharmonic string on t3. Deja vu keeps an eight-step loop that slowly changes. Turn Deja vu towards 12 o'clock to lock the loop, down to set it free.",{"generative","random","bells","pentatonic"}},"panel"},
         {71,1796386654,{"Agate / Wandering chord","Drone","Agate's smooth random voltages turn and spread a Carillon noise chord: no two passes alike. Steps shapes the movement from glides to jumps; Rate sets the pace.",{"random","drone","evolving","resonator"}},"panel"},
@@ -532,6 +534,53 @@ inline RackDocument grainStarter(int which,float) {
 }
 // Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
 // Request 268: Agate, the open Marbles random sampler.
+inline RackDocument spansStarter(int which) {
+    RackDocument d;
+    auto score=std::make_shared<PerformanceData>();
+    for(auto& track:score->tracks)for(auto& bank:track.patterns)for(auto& s:bank.steps)s.on=false;
+    auto& phrase=score->tracks[0].patterns[0];
+    phrase.scale=0;
+    if(which==74){
+        d.tempo=69;d.gain=.33f;
+        phrase.last=7;phrase.division=4;
+        for(auto [at,pitch,gate]:std::initializer_list<std::tuple<int,int,float>>{
+            {0,50,.94f},{1,57,.28f},{2,60,.83f},{4,55,.85f},{5,58,.36f},{6,53,.68f},{7,52,.26f}}){
+            auto& s=phrase.steps[at];s.on=true;s.pitch=pitch;s.gate=gate;
+        }
+        d.graph.nodes={{"phrase","seq.performance",{},score},
+            {"bow","mod.segments",{{"loop1",1},{"slider1",.05f},{"pot1",.47f},{"slider3",.49f},{"pot3",.34f},
+                {"slider4",.4f},{"pot4",.53f},{"type5",2},{"loop5",1},{"slider5",.61f},{"slider6",.50f},{"pot6",.53f}}},
+            {"strings","osc.macro",{{"model",6},{"keys",1},{"timbre",.38f},{"timbre_amt",.68f},{"harmonics",.34f},{"morph",.35f}}},
+            {"amp","utility.vca",{}},{"pair","utility.stereo",{}},{"room","fx.reverb",{{"mix",.18f},{"time_s",3},{"damping",.62f}}}};
+        d.graph.connections={{{"phrase","t1_notes"},{"strings","notes"}},{{"phrase","t1_gate"},{"bow","gate3"}},
+            {{"bow","out1"},{"strings","timbre"}},{{"bow","out3"},{"amp","gain"}},{{"strings","out"},{"amp","in"}},
+            {{"amp","out"},{"pair","left"}},{{"amp","out"},{"pair","right"}},{{"pair","out"},{"room","in"}}};
+        d.graph.outputs={{"room","out"}};
+        d.panel={"ivory",{{"BOW ENVELOPE",{{"bow","slider3","Attack"},{"bow","slider4","Decay"},{"bow","slider5","Sustain"},{"bow","slider6","Release"}}},
+                          {"STRINGS",{{"bow","slider1","Colour rate"},{"strings","timbre","Timbre"},{"room","mix","Room"}}}}};
+    }else{
+        d.tempo=79;d.gain=.48f;
+        phrase.last=15;phrase.division=2;
+        for(int at:{0,1,3,4,6,8,9,12,14}){
+            auto& s=phrase.steps[at];s.on=true;s.gate=.2f;
+        }
+        d.graph.nodes={{"clock","seq.performance",{},score},
+            {"steps","mod.segments",{{"type1",2},{"slider1",0},{"pot1",0},{"type2",1},{"type3",1},{"type4",1},
+                {"slider2",0},{"slider3",7.f/96},{"slider4",10.f/96},{"pot2",0},{"pot3",0},{"pot4",.08f},
+                {"slider5",.15f},{"pot5",.42f},{"slider6",.40f},{"pot6",.45f}}},
+            {"reed","osc.macro",{{"model",12},{"frequency",.417f},{"harmonics",.26f},{"timbre",.29f},{"morph",.27f}}},
+            {"pluck","utility.vca",{}},{"pair","utility.stereo",{}},
+            {"echo","fx.delay",{{"time_l_ms",379.75f},{"time_r_ms",569.62f},{"mix",.25f},{"feedback",.29f},{"highpass_hz",275},{"lowpass_hz",3200}}}};
+        d.graph.connections={{{"clock","t1_gate"},{"steps","gate1"}},{{"clock","t1_gate"},{"steps","gate5"}},
+            {{"steps","out1"},{"reed","v_oct"}},{{"steps","out5"},{"pluck","gain"}},{{"reed","out"},{"pluck","in"}},
+            {{"pluck","out"},{"pair","left"}},{{"pluck","out"},{"pair","right"}},{{"pair","out"},{"echo","in"}}};
+        d.graph.outputs={{"echo","out"}};
+        d.panel={"slate",{{"PITCH LOOP",{{"steps","slider2","First pitch"},{"steps","slider3","Second pitch"},{"steps","slider4","Third pitch"}}},
+                          {"ARTICULATION",{{"steps","slider5","Attack"},{"steps","slider6","Decay"},{"reed","timbre","Reed colour"},{"echo","mix","Echo"}}}}};
+    }
+    return d;
+}
+
 inline RackDocument estuaryStarter(int which){
     RackDocument d;
     d.tempo=79;
@@ -744,6 +793,7 @@ inline RackDocument starterDocument(int which,float gain) {
     if(which==62||which==63)return carillonStarter(which);
     if(which==64||which==65)return murmurStarter(which);
     if(which==68||which==69)return warpsStarter(which);
+    if(which==74||which==75)return spansStarter(which);
     if(which==72||which==73)return estuaryStarter(which);
     if(which==70||which==71)return marblesStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);

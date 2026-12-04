@@ -27,7 +27,25 @@ INTERPOLATE = b'inline float Interpolate(const float* table, float index, float 
 # shift, which is undefined before C++20 (UBSan, six-operator FM). Shifting the same bits as unsigned
 # gives the identical two's-complement result.
 POW2FAST = b'  r.w += x_integral << 23;'
+# Stages draws its random choices from one generator shared by its six columns.
+# Keep the original LCG and give each board its own state for concurrent rack renders.
+STAGES_INIT = b'  void Init(stmlib::HysteresisQuantizer2* step_quantizer);'
+STAGES_RANDOM = b"""  void set_random_state(uint32_t* state) { random_state_ = state; }
+ private:
+  uint32_t local_state_ = 0x21u;
+  uint32_t* random_state_ = &local_state_;
+  float NextRandom() {
+    *random_state_ = *random_state_ * 1664525u + 1013904223u;
+    const float value = static_cast<float>(*random_state_) / 4294967296.0f;
+    return value < 1.0f ? value : 0x1.fffffep-1f;
+  }
+ public:
+"""
 ADAPTATIONS = {
+    'stages/segment_generator.h': lambda data: data.replace(
+        STAGES_INIT, STAGES_INIT + b'\n' + STAGES_RANDOM) if data.count(STAGES_INIT) == 1 else None,
+    'stages/segment_generator.cc': lambda data: data.replace(
+        b'Random::GetFloat()', b'NextRandom()') if data.count(b'Random::GetFloat()') == 3 else None,
     # Firmware fills a global member-function table in Init. Separate rack instances can
     # prepare while others render. Give each generator its own table.
     'tides2/poly_slope_generator.h': lambda data: data.replace(

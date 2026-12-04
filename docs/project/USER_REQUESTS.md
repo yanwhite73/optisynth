@@ -2724,3 +2724,9 @@ make a start on the next one
 ```
 
 Stages follows Estuary in the module programme.
+
+## 288 — Bring Spans into the rack and make presets
+
+```text
+ok continue, and make presets
+```

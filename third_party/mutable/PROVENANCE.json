@@ -1237,7 +1237,8 @@
     },
     {
       "path": "stages/segment_generator.cc",
-      "sha256": "d797186d20bc69f0d757ed36d5b2dd8c9ee43843bccc214ef96db82cb9e3f558"
+      "source_sha256": "d797186d20bc69f0d757ed36d5b2dd8c9ee43843bccc214ef96db82cb9e3f558",
+      "sha256": "5820430ce9d6fc5b8d737d614a384d7bdd91d88a60caf95d2bd1ce0c22364882"
     },
     {
       "path": "stages/resources.cc",
@@ -1245,7 +1246,8 @@
     },
     {
       "path": "stages/segment_generator.h",
-      "sha256": "bc54f7d503e13eda7cd984046df3cfa69cf64ab71583c1196a9c12b8c3f19b3c"
+      "source_sha256": "bc54f7d503e13eda7cd984046df3cfa69cf64ab71583c1196a9c12b8c3f19b3c",
+      "sha256": "b92b93d9b5ca7888b69e88807f0f479f5354540c267ae367e64d97b4b59b47e0"
     },
     {
       "path": "stages/resources.h",

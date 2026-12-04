@@ -30,7 +30,7 @@ public:
     SpansEngine();
     ~SpansEngine();
     void configure(const Layout& layout);
-    void process(const Controls& controls, const Gates& gates, Outputs& outputs);
+    unsigned process(const Controls& controls, const Gates& gates, Outputs& outputs);
 
 private:
     struct Board;
