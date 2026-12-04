@@ -2590,3 +2590,11 @@ What remains in open source world?
 ```
 
 Yan has no access to the closed reference devices (Mimeophon, StarLab, Sealegs, Cosmic Debris, Erbe-Verb). Models built from their manuals cannot be checked, so the programme prefers open-source code, where the code is the specification. The verified open-source list is in [REPEATER_AND_DEEP_SPACE.md](../research/modules/REPEATER_AND_DEEP_SPACE.md#open-source-that-remains-4-december).
+
+## 268 — Continue with Mutable Instruments: Warps, Marbles and Tides 2
+
+```text
+I think I'd like to contonue with mutable instruments - the first 3 esp.
+```
+
+From the open-source list in request 267, the first three Mutable modules: **Warps** (meta-modulator), **Marbles** (random sampler) and **Tides 2** (tidal modulator). Each is a faithful port of the MIT STM32 firmware from `pichenettes/eurorack`, as Weft, Halo, Aether and Mala were. Then the remaining Mutable STM32 modules.
