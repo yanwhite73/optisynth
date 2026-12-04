@@ -109,6 +109,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {67,1796385601,{"Optidrummer / Wood into wire","Drums","A dry kick and a pair of claves mark the first two bars. In B the echo tom sends the last stroke of a double into the delay.",{"dub","claves","delay","drum-machine"}},"modular"},
         {68,1796383496,{"Twill / Ring-mod percussion","Percussion","Drums ring-modulate Twill's internal sine oscillator, turning skins into metal. Press Play seq. Turn Algorithm towards the multiplier and XOR, Timbre for the drive, and Oscillator pitch to retune the metal.",{"ring-mod","percussion","metallic","techno"}},"panel"},
         {69,1796383496,{"Twill / Vocoded chords","Texture","The drums speak through a Carillon noise chord: Twill's 20-band vocoder imposes the drums' rhythm and colour on the chord. Press Play seq. Timbre shifts the formants; Algorithm fully up freezes them.",{"vocoder","chords","rhythmic","evolving"}},"panel"},
+        {70,1796386654,{"Agate / Generative bells","Sequence","Agate's random gates and scale notes play two Weft voices: a modal bell on t1 and an inharmonic string on t3. Deja vu keeps an eight-step loop that slowly changes. Turn Deja vu towards 12 o'clock to lock the loop, down to set it free.",{"generative","random","bells","pentatonic"}},"panel"},
+        {71,1796386654,{"Agate / Wandering chord","Drone","Agate's smooth random voltages turn and spread a Carillon noise chord: no two passes alike. Steps shapes the movement from glides to jumps; Rate sets the pace.",{"random","drone","evolving","resonator"}},"panel"},
         {64,1796302800,{"Murmur / Hypnotic FM bass","Bass","A Memory loom line plays a two-oscillator FM bass from the open Ensemble Oscillator design. Press Play seq. Each note knocks the Cross FM, fold and feedback open and lets them settle; two slow tempo-locked waves keep the tone moving. Try Knock > Cross FM, FM ratio and Glide.",{"fm","bass","hypnotic","sequence","evolving"}},"panel"},
         {65,1796302800,{"Murmur / Ensemble drone","Drone","Ten sine oscillators on a scale, cross-modulating each other through Chebyshev warping, with no note needed. Slow waves move the FM and the spread, so the cluster shifts between chord and timbre. Turn Spread, Cross FM and Warp.",{"fm","drone","evolving","chords"}},"panel"},
         {62,1796250000,{"Carillon / Struck chords","Percussion","Organic drift's drums strike six tuned bands, as the manual's marimba-and-gong patch: each hit rings a chord. Press Play seq. A slow wave turns the Rotation control and moves the chord around the ring at the Morph speed; Res (Q) runs from wood block to bell.",{"resonator","chords","percussion","evolving"}},"panel"},
@@ -527,6 +529,37 @@ inline RackDocument grainStarter(int which,float) {
     return d;
 }
 // Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
+// Request 268: Agate, the open Marbles random sampler.
+inline RackDocument marblesStarter(int which){
+    RackDocument d;
+    if(which==70){
+        d.gain=.8f;d.tempo=120;
+        d.graph.nodes={{"agate","mod.random_sampler",{{"rate",.5f},{"jitter",.08f},{"t_deja_vu",1},{"x_deja_vu",1},{"deja_vu",.3f},
+                {"length",.7f},{"spread",.45f},{"steps",.8f},{"scale",2},{"x_range",0}}},
+            {"bell","osc.macro",{{"model",20},{"harmonics",.4f},{"timbre",.45f},{"morph",.6f},{"decay",.6f},{"lpg_colour",.5f}}},
+            {"string","osc.macro",{{"model",19},{"frequency",.375f},{"harmonics",.3f},{"timbre",.4f},{"morph",.5f},{"decay",.7f},{"lpg_colour",.6f}}},
+            {"blend","utility.mix",{{"gain_a",.8f},{"gain_b",.6f}}},{"pair","utility.stereo",{}},
+            {"space","fx.reverb",{{"mix",.3f},{"time_s",5},{"damping",.4f}}}};
+        d.graph.connections={{{"agate","x1"},{"bell","v_oct"}},{{"agate","t1"},{"bell","trig"}},
+            {{"agate","x3"},{"string","v_oct"}},{{"agate","t3"},{"string","trig"}},
+            {{"bell","out"},{"blend","a"}},{{"string","out"},{"blend","b"}},
+            {{"blend","out"},{"pair","left"}},{{"blend","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
+        d.graph.outputs={{"space","out"}};
+        d.panel={"ivory",{{"AGATE",{{"agate","rate","Rate"},{"agate","deja_vu","Deja vu"},{"agate","spread","Spread"},{"agate","steps","Steps"}}},
+            {"VOICES",{{"bell","timbre","Bell timbre"},{"string","decay","String decay"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
+        return d;
+    }
+    // The Noise chord (factory 63) with Agate's smooth random voltages in place of its two LFOs.
+    d.gain=.42f;d.tempo=80;
+    d.graph.nodes={{"bells","resonator.carillon",{{"res",.8f},{"morph",.85f},{"spread",.2f},{"bank",9},{"scale",4},{"position",10},
+                {"level1",.7f},{"level2",.65f},{"level3",.75f},{"level4",.6f},{"level5",.6f},{"level6",.5f}}},
+        {"agate","mod.random_sampler",{{"rate",.3f},{"t_range",0},{"spread",.5f},{"steps",.15f},{"x_range",2},{"y_spread",.6f}}}};
+    d.graph.modulations={{{"agate","x1"},{"bells","position"},.3f},{{"agate","y"},{"bells","spread"},.15f}};
+    d.graph.outputs={{"bells","out"}};
+    d.panel={"slate",{{"DRONE",{{"bells","res","Res (Q)"},{"bells","morph","Morph"}}},
+        {"AGATE",{{"agate","rate","Rate"},{"agate","steps","Steps"},{"agate","spread","Spread"}}}}};
+    return d;
+}
 // Request 268: Twill, the open Warps meta-modulator.
 inline RackDocument warpsStarter(int which){
     RackDocument d;
@@ -672,6 +705,7 @@ inline RackDocument starterDocument(int which,float gain) {
     if(which==62||which==63)return carillonStarter(which);
     if(which==64||which==65)return murmurStarter(which);
     if(which==68||which==69)return warpsStarter(which);
+    if(which==70||which==71)return marblesStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
     if(which==49){
         RackDocument d;d.gain=.84f;d.tempo=98;

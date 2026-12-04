@@ -6,6 +6,7 @@
 #include "carillon.h"
 #include "murmur.h"
 #include "warps_module.h"
+#include "marbles_module.h"
 #include "granular_tape.h"
 #include "physical_resonator.h"
 #include "texture_clouds.h"
@@ -595,6 +596,7 @@ std::vector<Panel> analogPanels() {
     p.push_back(carillon::definition());   // request 245
     p.push_back(murmur::definition());     // requests 253-254
     p.push_back(warps_host::definition()); // request 268
+    p.push_back(marbles_host::definition());
     p.push_back({"fx.prism_tank", "Prism tank", "Modulated stereo reverb with pitch feedback and a clocked echo", "effect", {
         {"mix","Mix","",0,1,.38f}, {"size","Size","",0,1,.65f}, {"decay","Regeneration","",0,1.18f,.82f},
         {"diffusion","Diffusion","",0,1,.75f}, {"tone","Damping tilt","",-1,1,-.24f},
@@ -658,6 +660,8 @@ void analogPorts(const std::string& id, ModuleType& type) {
         murmur::ports(type);
     } else if (id == "fx.meta_modulator") {
         warps_host::ports(type);
+    } else if (id == "mod.random_sampler") {
+        marbles_host::ports(type);
     } else if (id == "fx.dual_loop") {
         type.inputs = {{"in",SignalType::Audio,false,2},{"a",SignalType::Audio},{"b",SignalType::Audio},{"ping",SignalType::Control}};
         type.outputs = {{"out",SignalType::Audio,false,2},{"wet_a",SignalType::Audio},{"wet_b",SignalType::Audio}};
@@ -738,6 +742,7 @@ std::unique_ptr<AudioModule> makeAnalog(const NodeSpec& n, const PrepareContext&
     if (id == "resonator.carillon") return std::make_unique<carillon::Module>(n);
     if (id == "osc.murmur") return std::make_unique<murmur::Module>(n);
     if (id == "fx.meta_modulator") return std::make_unique<warps_host::Module>(n);
+    if (id == "mod.random_sampler") return std::make_unique<marbles_host::Module>(n);
     if (id == "fx.dual_loop") return std::make_unique<DualDelay>(n);
     if (id == "fx.prism_tank") return std::make_unique<PrismTank>(n);
     if (id == "fx.reverb") return std::make_unique<Fx>(n, "reverb");

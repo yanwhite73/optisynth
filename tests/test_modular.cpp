@@ -2,6 +2,7 @@
 #include "../src/modular/rack.h"
 #include "../src/modular/murmur.h"   // outside the anonymous namespace below (request 254)
 #include "../src/modular/warps_module.h"   // outside the anonymous namespace (request 268)
+#include "../src/modular/marbles_module.h"
 #include <cstdio>
 #include <cstdlib>
 #include <chrono>
@@ -47,6 +48,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "carillon_checks.h"
 #include "murmur_checks.h"
 #include "warps_checks.h"
+#include "marbles_checks.h"
 #include "prism_checks.h"
 #include "granular_tape_checks.h"
 #include "physical_resonator_checks.h"
@@ -186,6 +188,7 @@ int main(int argc,char** argv){try {
     carillonChecks();
     murmurChecks();
     warpsChecks();
+    marblesChecks();
     prismChecks();
     granularTapeChecks();
     physicalResonatorChecks();
