@@ -2710,3 +2710,9 @@ ok continue
 ```
 
 Resume the confirmed shared Restart defect from request 246.
+
+## 281 — Resume the Mutable priority list
+
+```text
+contoue with the mutable clones, claude had the list of priorities
+```

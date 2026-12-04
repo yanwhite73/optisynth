@@ -220,6 +220,9 @@ inline const std::vector<SocketLink>& socketLinks(){
         {"osc.macro","fm","fm_amt",true},{"osc.macro","timbre","timbre_amt",true},{"osc.macro","morph","morph_amt",true},
         {"fx.granular_tape","time","time_amt",true},{"fx.granular_tape","size","size_amt",true},
         {"fx.granular_tape","shape","shape_amt",true},{"fx.granular_tape","pitch","pitch_amt",true},
+        {"mod.poly_slope","fm","fm_amt",true},{"mod.poly_slope","shape","shape_amt",false},
+        {"mod.poly_slope","slope","slope_amt",false},{"mod.poly_slope","smooth","smooth_amt",false},
+        {"mod.poly_slope","shift","shift_amt",false},
         {"analog.vco","fm","fm_depth",false},{"analog.vco","pwm","pwm_depth",false},
         {"analog.filter","fm","fm_depth",false},{"analog.filter","mod","env_octaves",false},
         {"analog.polymod","osc","osc_amount",false},{"analog.polymod","env","env_amount",false}};
@@ -637,6 +640,8 @@ public:
             if(n.type=="resonator.carillon" && (k=="odds_mode"||k=="evens_mode"))continue;   // 135|1 and 246|6 switches, request 245
             // Request 268: Agate's reset mode changes what the Jitter and Steps inputs do; it is wiring, not sound.
             if(n.type=="mod.random_sampler" && k=="reset_mode")continue;
+            if(n.type=="mod.poly_slope" && k=="mode" && !socketPatched(d.graph,n.id,"trig")
+                && !socketPatched(d.graph,n.id,"clock") && !socketPatched(d.graph,n.id,"clk_audio"))continue;
             out.push_back(&p);
         }
         return out;

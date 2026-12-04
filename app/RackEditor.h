@@ -1948,6 +1948,13 @@ public:
             carillonChecks(directory);
             murmurChecks(directory);
             warpsChecks(directory);
+            for(int id:{72,73}){
+                auto patch=factoryDocument(id,RackDocument{}.gain);
+                const auto heard=rollListen(patch);
+                if(!heard.finite || heard.rms<.008 || heard.peak>=.99)
+                    throw std::runtime_error("Estuary factory "+std::to_string(id)+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+                std::printf("Estuary factory %d: rms %.4f peak %.4f\n",id,heard.rms,heard.peak);
+            }
             marblesChecks(directory);
         }
         TextEditor typingField;
@@ -2012,6 +2019,7 @@ public:
                 if(density==44){
                     auto image=test.createComponentSnapshot(test.getLocalBounds());
                     FileOutputStream stream(directory.getChildFile(String(spec.type)+"-faceplate.png"));
+                    stream.setPosition(0);stream.truncate();
                     require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Faceplate preview");
                 }
             }
@@ -2037,6 +2045,7 @@ public:
                 if(density==44){
                     auto image=test.createComponentSnapshot(test.getLocalBounds());
                     FileOutputStream stream(directory.getChildFile(String(spec.type)+"-faceplate.png"));
+                    stream.setPosition(0);stream.truncate();
                     require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Custom faceplate preview");
                 }
             }
@@ -2334,7 +2343,7 @@ public:
         {std::set<int> starters;
             for(const auto& f:factoryPresets()){starters.insert(f.starter);
                 require(std::find(presetCategories().begin(),presetCategories().end(),f.info.category)!=presetCategories().end()&&!f.info.tags.empty()&&!f.info.description.empty(),("Factory metadata complete for "+f.info.name+" ("+f.info.category+")").c_str());
-                for(const auto& t:f.info.tags)require(normaliseTag(t)==t,"Factory tags normalised");}
+                for(const auto& t:f.info.tags)if(normaliseTag(t)!=t)throw std::runtime_error("Factory tag normalised: "+f.info.name+" / "+t);}
             require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42)&&starters.count(45)&&starters.count(46)&&starters.count(47)&&starters.count(48),"Factory catalogue lists every starter once");}
         {
             const auto newest=std::max_element(factoryPresets().begin(),factoryPresets().end(),[](const FactoryPreset& a,const FactoryPreset& b){return a.updatedSeconds<b.updatedSeconds;});

@@ -109,6 +109,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {67,1796385601,{"Optidrummer / Wood into wire","Drums","A dry kick and a pair of claves mark the first two bars. In B the echo tom sends the last stroke of a double into the delay.",{"dub","claves","delay","drum-machine"}},"modular"},
         {68,1796383496,{"Twill / Ring-mod percussion","Percussion","Drums ring-modulate Twill's internal sine oscillator, turning skins into metal. Press Play seq. Turn Algorithm towards the multiplier and XOR, Timbre for the drive, and Oscillator pitch to retune the metal.",{"ring-mod","percussion","metallic","techno"}},"panel"},
         {69,1796383496,{"Twill / Vocoded chords","Texture","The drums speak through a Carillon noise chord: Twill's 20-band vocoder imposes the drums' rhythm and colour on the chord. Press Play seq. Timbre shifts the formants; Algorithm fully up freezes them.",{"vocoder","chords","rhythmic","evolving"}},"panel"},
+        {72,1796396400,{"Estuary / Four soundings","Drone","Four pitches from one cycling slope form a stereo chord. Shift selects the interval set. A second Estuary slowly changes the waveform.",{"drone","chord","stereo","sustained"}},"panel"},
+        {73,1796396401,{"Estuary / Lantern steps","Sequence","Press Play seq. A sparse 79 BPM mallet line with dotted echoes. Four phases from Estuary move the strike colour, decay, echo return and wet mix.",{"sequence","mallet","dotted-echoes","sparse"}},"panel"},
         {70,1796386654,{"Agate / Generative bells","Sequence","Agate's random gates and scale notes play two Weft voices: a modal bell on t1 and an inharmonic string on t3. Deja vu keeps an eight-step loop that slowly changes. Turn Deja vu towards 12 o'clock to lock the loop, down to set it free.",{"generative","random","bells","pentatonic"}},"panel"},
         {71,1796386654,{"Agate / Wandering chord","Drone","Agate's smooth random voltages turn and spread a Carillon noise chord: no two passes alike. Steps shapes the movement from glides to jumps; Rate sets the pace.",{"random","drone","evolving","resonator"}},"panel"},
         {64,1796302800,{"Murmur / Hypnotic FM bass","Bass","A Memory loom line plays a two-oscillator FM bass from the open Ensemble Oscillator design. Press Play seq. Each note knocks the Cross FM, fold and feedback open and lets them settle; two slow tempo-locked waves keep the tone moving. Try Knock > Cross FM, FM ratio and Glide.",{"fm","bass","hypnotic","sequence","evolving"}},"panel"},
@@ -530,6 +532,43 @@ inline RackDocument grainStarter(int which,float) {
 }
 // Request 231: Optidrummer, one starter per factory kit (55 Organic drift … 60 Teentaal).
 // Request 268: Agate, the open Marbles random sampler.
+inline RackDocument estuaryStarter(int which){
+    RackDocument d;
+    d.tempo=79;
+    NodeSpec movement{"movement","mod.poly_slope",{{"range",0},{"output",2},{"shift",.88f},{"frequency",-5},{"shape",.42f},{"smoothness",.34f}}};
+    if(which==72){
+        d.gain=.14f;
+        d.graph.nodes={movement,{"chord","mod.poly_slope",{{"range",2},{"output",3},{"frequency",2},{"shift",.69f},{"shape",.46f},{"smoothness",.36f},{"shape_amt",.65f},{"slope_amt",.68f}}},
+                       {"left","utility.mix",{{"gain_a",.55f},{"gain_b",.36f}}},{"right","utility.mix",{{"gain_a",.46f},{"gain_b",.42f}}},
+                       {"stereo","utility.stereo",{}},{"space","fx.reverb",{{"time_s",4.2f},{"mix",.16f},{"damping",.55f}}}};
+        d.graph.connections={{{"chord","out1"},{"left","a"}},{{"chord","out3"},{"left","b"}},{{"chord","out2"},{"right","a"}},{{"chord","out4"},{"right","b"}},
+                             {{"left","out"},{"stereo","left"}},{{"right","out"},{"stereo","right"}},{{"stereo","out"},{"space","in"}},
+                             {{"movement","cv1"},{"chord","shape"}},{{"movement","cv3"},{"chord","slope"}}};
+        d.graph.outputs={{"space","out"}};
+        d.panel={"ivory",{{"CHORD",{{"chord","shift","Intervals"},{"chord","frequency","Pitch"},{"chord","smoothness","Smoothness"},{"chord","shape","Shape"}}},
+                          {"MOVEMENT",{{"movement","frequency","Rate"},{"movement","shift","Phase spread"},{"chord","shape_amt","Shape depth"},{"space","mix","Space"}}}}};
+    }else{
+        d.gain=.55f;
+        auto score=std::make_shared<PerformanceData>();
+        for(auto& track:score->tracks)for(auto& bank:track.patterns)for(auto& step:bank.steps)step.on=false;
+        auto& line=score->tracks[0].patterns[0];line.last=15;line.division=2;line.scale=0;
+        for(auto [at,pitch,velocity]:std::initializer_list<std::tuple<int,int,float>>{
+            {0,50,.93f},{3,62,.57f},{6,57,.8f},{8,53,.72f},{11,65,.46f},{14,60,.63f}}){
+            auto& s=line.steps[at];s.on=true;s.pitch=pitch;s.velocity=velocity;s.gate=.30f;
+        }
+        d.graph.nodes={movement,{"sequence","seq.performance",{},score},
+            {"mallet","osc.macro",{{"model",20},{"timbre",.36f},{"morph",.4f},{"harmonics",.34f},{"decay",.42f},{"lpg_colour",.52f}}},
+            {"pair","utility.stereo",{}},{"echo","fx.delay",{{"time_l_ms",379.75f},{"time_r_ms",569.62f},{"mix",.22f},{"feedback",.25f},{"highpass_hz",260},{"lowpass_hz",3700}}}};
+        d.graph.connections={{{"sequence","t1_notes"},{"mallet","notes"}},{{"mallet","out"},{"pair","left"}},{{"mallet","out"},{"pair","right"}},{{"pair","out"},{"echo","in"}}};
+        d.graph.modulations={{{"movement","cv1"},{"mallet","timbre"},.12f},{{"movement","cv2"},{"mallet","decay"},.08f},
+                             {{"movement","cv3"},{"echo","feedback"},.05f},{{"movement","cv4"},{"echo","mix"},.05f}};
+        d.graph.outputs={{"echo","out"}};
+        d.panel={"slate",{{"ESTUARY",{{"movement","frequency","Rate"},{"movement","shift","Phase spread"},{"movement","slope","Slope"}}},
+                          {"MALLET AND ECHO",{{"mallet","timbre","Timbre"},{"mallet","decay","Decay"},{"echo","mix","Echo"}}}}};
+    }
+    return d;
+}
+
 inline RackDocument marblesStarter(int which){
     RackDocument d;
     if(which==70){
@@ -705,6 +744,7 @@ inline RackDocument starterDocument(int which,float gain) {
     if(which==62||which==63)return carillonStarter(which);
     if(which==64||which==65)return murmurStarter(which);
     if(which==68||which==69)return warpsStarter(which);
+    if(which==72||which==73)return estuaryStarter(which);
     if(which==70||which==71)return marblesStarter(which);
     if(which>=52&&which<=54)return grainStarter(which,gain);
     if(which==49){

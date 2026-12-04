@@ -28,6 +28,14 @@ INTERPOLATE = b'inline float Interpolate(const float* table, float index, float 
 # gives the identical two's-complement result.
 POW2FAST = b'  r.w += x_integral << 23;'
 ADAPTATIONS = {
+    # Firmware fills a global member-function table in Init. Separate rack instances can
+    # prepare while others render. Give each generator its own table.
+    'tides2/poly_slope_generator.h': lambda data: data.replace(
+        b'  static RenderFn render_fn_table_', b'  RenderFn render_fn_table_')
+        if data.count(b'  static RenderFn render_fn_table_') == 1 else None,
+    'tides2/poly_slope_generator.cc': lambda data: data.replace(
+        b'PolySlopeGenerator::RenderFn PolySlopeGenerator::render_fn_table_[RAMP_MODE_LAST][\n    OUTPUT_MODE_LAST][RANGE_LAST];', b'')
+        if data.count(b'PolySlopeGenerator::RenderFn PolySlopeGenerator::render_fn_table_') == 1 else None,
     'stmlib/dsp/dsp.h': lambda data: data.replace(
         INTERPOLATE, INTERPOLATE + b'\n  if (index_fractional == 0.0f) return a;  // Exact table entries need no neighbour.')
         if data.count(INTERPOLATE) == 1 else None,
