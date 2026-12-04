@@ -12,6 +12,7 @@ struct ClockFrame {
     double beat = 0, tempo = 120, barStart = 0, beatsPerBar = 4;
     unsigned changes = ClockNone;
     bool playing = false;
+    uint64_t seekRevision = 0; // Persists for layers that slept through a seek.
 };
 
 // Audio-thread-owned local transport. Commands must be delivered by the owner;
@@ -31,7 +32,7 @@ private:
     void changed(unsigned reason) noexcept;
     double rate_, bpm_=120, anchorBeat_=0, barLength_=4;
     double loopStart_=0, loopEnd_=4;
-    uint64_t sample_=0, anchorSample_=0, revision_=0;
+    uint64_t sample_=0, anchorSample_=0, revision_=0, seekRevision_=0;
     unsigned changes_=ClockNone;
     bool playing_=false, looping_=false;
 };

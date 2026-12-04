@@ -62,6 +62,62 @@ static void playerLayerChecks() {
         check(solo[2] < 1e-6 && solo[3] > 1e-3, "Soloing B silences A");
         p.mix(1).solo = false;
     }
+    // Restart must align a layer loaded halfway between two sixteenths, including
+    // when the player suspended that layer before the restart.
+    for(const std::string type : {"seq.probability", "seq.orbit"}) {
+        Player player;
+        player.tempo=120;
+        player.playing=true;
+        const bool orbit=type=="seq.orbit";
+        auto addLayer=[&](int layer){
+            auto graph=instrumentPatch("osc.sine","spectral.adsr","filter.bypass",true,false);
+            graph.nodes.push_back({"sequence",type,{}});
+            const Endpoint notes{"sequence",orbit?"all_notes":"notes"};
+            graph.connections.push_back({notes,{"source","notes"}});
+            graph.connections.push_back({notes,{"envelope","notes"}});
+            auto runtime=std::make_unique<Runtime>(graph);
+            auto state=runtime->controls("sequence")->referenceSequence;
+            player.publish(layer,std::move(runtime));
+            return state;
+        };
+        auto advance=[&](int samples){
+            std::array<float,480> left{},right{};
+            while(samples>0){
+                const int count=std::min(samples,480);
+                player.render(left.data(),right.data(),count);
+                samples-=count;
+            }
+        };
+        auto a=addLayer(0);
+        advance(33000);
+        auto b=addLayer(1);
+        auto headsAre=[&](int first,int second){
+            for(int ring=0;ring<(orbit?4:1);++ring)
+                if(a->heads[ring]!=first || b->heads[ring]!=second)return false;
+            return true;
+        };
+        advance(1);
+        check(headsAre(5,0),"Live layer starts its own first step on load");
+        player.restart();
+        advance(3001);
+        check(headsAre(0,0),"Restart aligns late layers through the midpoint of the first step");
+        advance(3000);
+        check(headsAre(1,1),"Both layers cross the next sixteenth together");
+        b->reset++;
+        advance(1000);
+        check(headsAre(1,0),"The local reset still addresses one layer");
+        player.selectedOnly=true;
+        advance(24000);
+        check(!player.mix(1).running.load(),"Second layer is asleep for a stopped restart");
+        player.playing=false;
+        player.restart();
+        advance(100);
+        player.playing=true;
+        advance(3000);
+        player.selectedOnly=false;
+        advance(3001);
+        check(headsAre(1,1),"Waking after a stopped restart joins the shared sixteenth");
+    }
     {   // Keys reach the selected layer, and others only with their Keys switch on.
         Player p; p.setLayerGain(1, .7f);
         p.publish(0, std::make_unique<Runtime>(rackPreset(0)));

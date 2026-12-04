@@ -39,7 +39,7 @@ bool SampleClock::meter(int numerator,int denominator) noexcept {
 }
 bool SampleClock::seek(double beat) noexcept {
     if(!validBeat(beat))return false;
-    anchor(beat);changed(ClockSeek);return true;
+    anchor(beat);changed(ClockSeek);seekRevision_=revision_;return true;
 }
 bool SampleClock::loop(bool enabled,double start,double end) noexcept {
     if(enabled&&(!validBeat(start)||!validBeat(end)||end-start<1./64))return false;
@@ -55,7 +55,7 @@ ClockFrame SampleClock::next() noexcept {
         beat=loopStart_+std::fmod(beat-loopStart_,loopEnd_-loopStart_);
         anchor(beat);changed(ClockLoop);
     }
-    const ClockFrame frame{sample_,revision_,beat,bpm_,std::floor(beat/barLength_)*barLength_,barLength_,changes_,playing_};
+    const ClockFrame frame{sample_,revision_,beat,bpm_,std::floor(beat/barLength_)*barLength_,barLength_,changes_,playing_,seekRevision_};
     changes_=ClockNone;++sample_;return frame;
 }
 bool GridClock::division(double beats) noexcept {

@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.91 — Shared Restart for Multi sequencers
+
+A late-loaded Probability grid or Orbit now returns to the same downbeat as the other layers when you press Restart. See [layer launch and restart behaviour](../architecture/LAYERS.md#restarting-a-multi-in-0091).
+
 ## 0.0.90 — Editing knobs in a scrolled rack
 
 Turning a knob on a partially visible module selects that module while keeping the knob under the pointer. Choosing a module through navigation still scrolls it into view. [Knob drag regression](../../build/reviews/knob-scroll-0.0.90/knob-scroll.txt)
@@ -1387,6 +1391,6 @@ is open on Sample into resonator with audio initially off; existing user instanc
 preserved. All 83 parent Optispectral source hashes and 23 vendored Mutable files
 remain unchanged. Receipt: `../verification/sample_build_receipt.json`.
 
-### Open Multi timing issue (request 246, 0.0.76)
+### Multi layer launches (request 246)
 
-Two matching Probability layers started half a sixteenth apart and kept that offset across Restart. Align the global Restart with each sequencer's local origin, and distinguish joining at the current song position from launching step one on the next bar. Check both live loading and Stop/Play against a straight drum anchor. [Observed behaviour and reproduction](../architecture/LAYERS.md#sequence-downbeats-in-0076)
+The confirmed Probability and Orbit Restart defect is addressed in 0.0.91. Loading a layer during playback still takes effect immediately. A selectable launch on the next bar remains a separate open design item. [Reproduction and current behaviour](../architecture/LAYERS.md#sequence-downbeats-in-0076)

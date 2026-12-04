@@ -2702,3 +2702,11 @@ halo/open strings nown sounds different too. Has something changed in the code t
 ```text
 maybe I am wrong
 ```
+
+## 280 — Continue the open queue
+
+```text
+ok continue
+```
+
+Resume the confirmed shared Restart defect from request 246.

@@ -51,6 +51,12 @@ Layer loads are immediate. Optidrummer schedules against the shared beat positio
 
 In an offline test using the release objects, two identical sixteenth-note Probability patches ran at 120 BPM. Layer B joined at 1.375 quarter notes from the start. A showed step 6 and B showed step 1. On the next shared sixteenth A showed step 7 and B still showed step 1. Restart returned the transport to zero, but B retained its local origin and reached step 12 an eighth of a quarter note later while A remained on step 1. The shared Restart tooltip promises a common beat one, so retaining this offset is a defect. A fresh load of both layers with the transport stopped at zero avoids the offset. [Measured playheads](../../build/reviews/multi-sync-246/transport.txt)
 
+### Restarting a Multi in 0.0.91
+
+Press **Restart** to return Probability and all four Orbit rings to the shared downbeat, including a layer loaded between steps. Restart while stopped sets up the same downbeat for Play. A layer suspended in single-patch mode also follows the restarted grid when Multi resumes.
+
+Loading either sequencer during playback still starts it immediately. Its own reset button can deliberately offset it against another layer. Use the header Restart to bring them back together. Stop then Play alone pauses and resumes the transport. A next-bar launch option for loading a layer remains open.
+
 ### Quick inserts in 0.0.77
 
 In **Multi → Mix**, each loaded A–D strip has two independent switches. **Low cut** is a stereo 12 dB/octave high-pass filter with a 20–2,000 Hz cutoff, initially 80 Hz. **Compressor** is stereo-linked at 3:1, with a 10 ms attack, 120 ms release and unity makeup. Lower the threshold from its initial −18 dB to compress more. The reduction readout shows how much gain the compressor takes off.

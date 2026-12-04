@@ -47,6 +47,15 @@ struct ReferenceModule:AudioModule {
         for(size_t i=0;i<spec.parameters.size();++i)controls->values[i]=spec.parameters[i].initial;
         for(const auto& saved:n.parameters){const auto it=std::find_if(spec.parameters.begin(),spec.parameters.end(),[&](const Parameter& v){return v.id==saved.first;});if(it==spec.parameters.end()||!std::isfinite(saved.second)||saved.second<it->minimum||saved.second>it->maximum)throw std::invalid_argument("Invalid reference sequencer parameter");controls->values[size_t(it-spec.parameters.begin())]=saved.second;}
     }
+    double origin=0;
+    uint64_t lastSeek=0;
+    bool clockSeen=false;
+    void updateOrigin(const ClockFrame& time,bool localRestart) noexcept {
+        if(clockSeen && time.seekRevision!=lastSeek)origin=0;
+        else if(localRestart)origin=time.beat;
+        clockSeen=true;
+        lastSeek=time.seekRevision;
+    }
     void read(const AudioBlock& b) noexcept{for(size_t k=0;k<spec.parameters.size();++k){const auto& d=spec.parameters[k];float v=b.parameters?b.parameters[k]:controls->values[k].load();v=std::isfinite(v)?std::clamp(v,d.minimum,d.maximum):d.initial;p[k]=d.step>=1?std::round(v):v;}}
 };
 class Probability final:public ReferenceModule {
@@ -58,7 +67,9 @@ public:
         const double division=sequenceDivision(int(p[PrDivision]));
         for(int i=0;i<b.frames;++i){const auto& time=b.clock[i];auto release=[&]{if(held){b.events->push({uint32_t(i),1,held,NoteEventKind::Off,pitch,0});held=0;}};
             const uint64_t request=display.reset.load();
-            if(request!=reset||first!=oldFirst||last!=oldLast||int(p[PrSeed])!=oldSeed){release();pending=0;origin=time.beat;grid=GridClock{};reset=request;oldFirst=first;oldLast=last;oldSeed=int(p[PrSeed]);}
+            const bool localRestart=request!=reset||first!=oldFirst||last!=oldLast||int(p[PrSeed])!=oldSeed;
+            updateOrigin(time,localRestart);
+            if(localRestart){release();pending=0;grid=GridClock{};reset=request;oldFirst=first;oldLast=last;oldSeed=int(p[PrSeed]);}
             grid.division(division);auto local=time;local.beat=time.beat-origin;const auto pulse=grid.consume(local);
             if(pulse.reset){release();pending=0;rng=uint32_t(p[PrSeed]);count=0;for(auto& row:display.outcomes)row=-2;}
             if(!time.playing||p[PrEnabled]<.5f){release();pending=0;display.heads[0]=-1;controls->playhead=-1;display.fired[0]=false;}
@@ -84,7 +95,7 @@ public:
     }
 private:
     GridClock grid;uint32_t rng=1;uint64_t identity=0,held=0,count=0,reset=0;int pitch=48,nextPitch=48,pending=0,oldFirst=-1,oldLast=-1,oldSeed=-1;
-    double origin=0,nextBeat=0,offBeat=0,interval=0,duration=0;float velocity=.8f;
+    double nextBeat=0,offBeat=0,interval=0,duration=0;float velocity=.8f;
 };
 class Orbit final:public ReferenceModule {
     struct Ring {GridClock grid;uint64_t held=0,identity=0;uint32_t random=1;int pitch=48,nextPitch=48,pending=0;double next=0,off=0,interval=0,duration=0;float velocity=.8f,accent=0;};
@@ -93,7 +104,8 @@ public:
     void process(const AudioBlock& b) noexcept override{
         if(!b.clock||!b.eventOutputs)return;read(b);auto& display=*controls->referenceSequence;
         const bool solo=p[orbitIndex(0,OrSolo)]>.5f||p[orbitIndex(1,OrSolo)]>.5f||p[orbitIndex(2,OrSolo)]>.5f||p[orbitIndex(3,OrSolo)]>.5f;
-        for(int i=0;i<b.frames;++i){const auto& time=b.clock[i];const auto request=display.reset.load();const bool resetAll=request!=reset||seed!=int(p[OrSeed]);if(resetAll){reset=request;seed=int(p[OrSeed]);origin=time.beat;}
+        for(int i=0;i<b.frames;++i){const auto& time=b.clock[i];const auto request=display.reset.load();const bool resetAll=request!=reset||seed!=int(p[OrSeed]);updateOrigin(time,resetAll);
+            if(resetAll){reset=request;seed=int(p[OrSeed]);}
             for(int r=0;r<4;++r){auto& ring=rings[r];auto* bus=b.eventOutputs[r*3];auto* all=b.eventOutputs[12];if(!bus)continue;
                 auto emit=[&](NoteEventKind kind){const NoteEvent e{uint32_t(i),uint32_t(r+1),ring.held,kind,ring.pitch,kind==NoteEventKind::On?ring.velocity:0};bus->push(e);if(all)all->push(e);};
                 auto release=[&]{if(ring.held){emit(NoteEventKind::Off);ring.held=0;}};
@@ -115,7 +127,7 @@ public:
             }
         }
     }
-private:std::array<Ring,4> rings;uint64_t reset=0;int seed=-1;double origin=0;
+private:std::array<Ring,4> rings;uint64_t reset=0;int seed=-1;
 };
 }
 std::unique_ptr<AudioModule> makeReferenceSequencer(const NodeSpec& n){if(n.type=="seq.probability")return std::make_unique<Probability>(n);return std::make_unique<Orbit>(n);}
