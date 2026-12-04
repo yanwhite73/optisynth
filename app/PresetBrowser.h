@@ -31,7 +31,7 @@ public:
     std::function<void()> favouritesChanged;
     PresetFilter filter;
 
-    PresetBrowser(Preferences& preferences,juce::File libraryFolder):prefs(preferences),library(std::move(libraryFolder)){
+    PresetBrowser(Preferences& preferences,juce::File libraryFolder,bool scanOnOpen=true):prefs(preferences),library(std::move(libraryFolder)){
         setWantsKeyboardFocus(true);
         for(auto* c:std::initializer_list<juce::Component*>{&collections,&categories,&search,&clearFilters,&table,&title,&meta,&description,&loadButton,&favouriteButton,
             &nameLabel,&nameEdit,&categoryLabel,&categoryBox,&tagsLabel,&tagsEdit,&notesLabel,&notesEdit,&panelToggle,&patchesTab,&multisTab,&apply,&cancel,&note,&saveNew,
@@ -102,7 +102,8 @@ public:
             }
         }else for(const auto& key:prefs.list("favourites"))favourites[key.toStdString()]=1;
         setSortOrder(std::clamp(int(prefs.number("presetSortColumn",6)),0,6),prefs.flag("presetSortAscending",false));
-        rescan();
+        multisTab.setEnabled(scanOnOpen);
+        if(scanOnOpen)rescan();
     }
     ~PresetBrowser() override {table.setModel(nullptr);collections.setModel(nullptr);categories.setModel(nullptr);}
     std::function<void()> requestSaveForm;
@@ -119,7 +120,9 @@ public:
         table.getHeader().setSortColumnId(column,ascending);
         sortOrderChanged(column,ascending);
     }
+    void ensureScanned(){if(!scanned)rescan();}
     void rescan(){
+        scanned=true;
         problems.clear();entries=scanPresets(folders(),&problems);
         folderLabel.setText("Presets: "+library.getFullPathName()+(folders().size()>1?"  +"+String(int(folders().size())-1)+" folder(s)":"")+(problems.empty()?"":"  |  "+String(int(problems.size()))+" unreadable file(s)"),dontSendNotification);
         folderLabel.setTooltip(problems.empty()?String():String(joinLines(problems)));
@@ -311,6 +314,7 @@ private:
     std::vector<std::unique_ptr<TextButton>> tagChips;
     Label title,meta,description,note,nameLabel,categoryLabel,tagsLabel,notesLabel,folderLabel;
     TextButton loadButton{"Load"},favouriteButton{starOff+" Favourite"},apply{"Save details"},cancel{"Cancel"},saveNew{"Save current sound..."};
+    bool scanned=false;
     TextEditor nameEdit,tagsEdit,notesEdit;ComboBox categoryBox;ToggleButton panelToggle;TextButton patchesTab{"Patches"},multisTab{"Multis"};
     String patchTarget;   // request 242: the layer a patch loads into, when Multi is on
     static constexpr int kNewCategory=1000;

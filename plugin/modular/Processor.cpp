@@ -1,6 +1,6 @@
 #include <JuceHeader.h>
 #include "../../src/drum/drum_kits.h"
-#include "../../app/PatchIO.h"
+#include "../../app/RackEditor.h"
 #include "../../src/modular/player.h"
 
 namespace {
@@ -8,12 +8,13 @@ using namespace juce;
 using namespace optisynth;
 constexpr int maxPatchBytes = 2 * 1024 * 1024;
 
-class ModularInstrument final : public AudioProcessor, private Timer {
+class ModularInstrument final : public AudioProcessor, public HostedRack, private Timer {
 public:
     ModularInstrument() : AudioProcessor(BusesProperties().withOutput("Main", AudioChannelSet::stereo(), true)) {
         const auto resources = File::getSpecialLocation(File::currentApplicationFile).getChildFile("Contents/Resources/Optidrummer");
         setDrumSampleFolder(resources.getFullPathName().toStdString());
         install(factoryDocument(0, RackDocument{}.gain));
+        state.preset="factory:0";
         startTimerHz(20);
     }
 
@@ -50,7 +51,18 @@ public:
     void processBlock(AudioBuffer<float>& audio, MidiBuffer& midi) override {
         ScopedNoDenormals quiet;
         const int frames = audio.getNumSamples();
+        blocks.fetch_add(1,std::memory_order_relaxed);
         updateTransport(frames);
+        {
+            const auto read = uiKeys.read(uiKeys.getNumReady());
+            read.forEach([this](int index) {
+                const auto input = keyEvents[size_t(index)];
+                if(input.note < 0)clearKeys();
+                else handle(input.velocity > 0 ? MidiMessage::noteOn(1,input.note,input.velocity)
+                                               : MidiMessage::noteOff(1,input.note));
+            });
+        }
+        if(keyOverflow.exchange(false))clearKeys();
         int cursor = 0;
         auto renderTo = [&](int end) {
             if (end <= cursor) return;
@@ -66,8 +78,15 @@ public:
         midi.clear();
     }
     void getStateInformation(MemoryBlock& out) override {
-        const ScopedLock guard(stateLock);
-        out.replaceAll(saved.toRawUTF8(), saved.getNumBytesAsUTF8());
+        String text;
+        RackDocument doc;
+        {
+            const ScopedLock guard(stateLock);
+            text=unavailableState;
+            if(text.isEmpty())doc=state.document;
+        }
+        if(text.isEmpty())text=JSON::toString(rackJSON(doc),true);
+        out.replaceAll(text.toRawUTF8(),text.getNumBytesAsUTF8());
     }
     void setStateInformation(const void* bytes, int size) override {
         try {
@@ -75,46 +94,82 @@ public:
             auto text = String::fromUTF8(static_cast<const char*>(bytes), size);
             auto doc = readRack(JSON::parse(text));
             try {
-                install(std::move(doc));
+                install(doc);
             } catch (const std::exception& e) {
                 // Preserve a valid session document even if its external WAV is offline.
                 const ScopedLock guard(stateLock);
                 player.clearLayer(0);
-                saved = std::move(text);
-                statusText = "Patch unavailable: " + String(e.what());
+                state={};
+                state.document=std::move(doc);
+                state.error="Patch unavailable: " + String(e.what());
+                unavailableState=std::move(text);
+                state.revision=++generation;
             }
         } catch (const std::exception& e) { showError(e.what()); }
     }
-    void loadFile(const File& file) {
-        try {
-            if (!file.existsAsFile() || file.getSize() > maxPatchBytes) throw std::invalid_argument("Cannot read this patch file");
-            auto doc = readRack(JSON::parse(file));
-            if (doc.info.name.empty()) doc.info.name = file.getFileNameWithoutExtension().toStdString();
-            install(std::move(doc));
-            updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
-        } catch (const std::exception& e) { showError(e.what()); }
-    }
-    String status() const {
+    Player& engine() override { return player; }
+    uint64_t revision() const override { return generation.load(); }
+    Snapshot snapshot() override {
         const ScopedLock guard(stateLock);
-        return statusText;
+        return state;
+    }
+    uint64_t audioBlocks() const override { return blocks.load(std::memory_order_relaxed); }
+    double hostBpm() const override { return currentBpm.load(std::memory_order_relaxed); }
+    void keyboardNote(int note,float velocity) override {
+        auto slot=uiKeys.write(1);
+        if(slot.blockSize1+slot.blockSize2==0)keyOverflow=true;
+        else slot.forEach([&](int index){keyEvents[size_t(index)]={note,velocity};});
+    }
+    void edit(uint64_t generationSeen,const RackDocument& doc,const std::string& preset,bool edited) override {
+        const ScopedLock guard(stateLock);
+        if(state.revision!=generationSeen || unavailableState.isNotEmpty())return;
+        state.document=doc;
+        state.preset=preset;
+        state.edited=edited;
+        patchTempo=doc.tempo;
+        player.gain=doc.gain;
+        notifyHost=true;
+    }
+    bool publish(uint64_t generationSeen,const RackDocument& doc,const Handles& handles,
+                 std::shared_ptr<RouteControls> routes,std::unique_ptr<Runtime> runtime,bool movement) override {
+        const ScopedLock guard(stateLock);
+        if(state.revision!=generationSeen)return false;
+        state.document=doc;
+        state.handles=handles;
+        state.routes=std::move(routes);
+        state.active=int(runtime->activeModules());
+        player.gain=doc.gain;
+        patchTempo=doc.tempo;
+        state.error.clear();
+        unavailableState.clear();
+        player.publish(std::move(runtime),movement);
+        return true;
     }
 private:
-    void timerCallback() override { player.collect(); }
+    void timerCallback() override {
+        player.collect();
+        if(notifyHost.exchange(false))updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+    }
     void install(RackDocument doc) {
         prepareSamples(doc);
-        auto runtime = std::make_unique<Runtime>(doc.graph, sampleBank(doc), doc.spectral);
-        auto text = JSON::toString(rackJSON(doc), true);
-        if (text.getNumBytesAsUTF8() > maxPatchBytes) throw std::invalid_argument("Patch exceeds host state limit");
+        auto runtime=std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral);
+        Snapshot next;
+        for(const auto& n:doc.graph.nodes)next.handles[n.id]=runtime->controls(n.id);
+        next.routes=runtime->routeControls();
+        next.active=int(runtime->activeModules());
+        next.document=std::move(doc);
         const ScopedLock guard(stateLock);
+        player.gain=next.document.gain;
+        patchTempo=next.document.tempo;
         player.publish(std::move(runtime));
-        player.gain = doc.gain;
-        patchTempo = doc.tempo;
-        saved = std::move(text);
-        statusText = String(doc.info.name.empty() ? "Untitled patch" : doc.info.name);
+        unavailableState.clear();
+        next.revision=++generation;
+        state=std::move(next);
     }
     void showError(const String& message) {
         const ScopedLock guard(stateLock);
-        statusText = "Patch load failed: " + message;
+        state.error="Patch load failed: "+message;
+        state.revision=++generation;
     }
     void updateTransport(int frames) {
         auto* head = getPlayHead();
@@ -133,6 +188,7 @@ private:
                 expectedBeat = *beat + (running ? frames * beatPerSample : 0);
             } else expectedBeat.reset();
         } else expectedBeat.reset();
+        currentBpm=bpm;
         player.hostTransport(running, bpm, beats, unit, seek);
         wasPlaying = running;
     }
@@ -173,7 +229,14 @@ private:
     Player player;
     OutputConverter converter;
     CriticalSection stateLock;
-    String saved, statusText;
+    Snapshot state;
+    String unavailableState;
+    std::atomic<uint64_t> generation{0},blocks{0};
+    std::atomic<double> currentBpm{120};
+    std::atomic<bool> notifyHost{false},keyOverflow{false};
+    struct KeyEvent {int note;float velocity;};
+    std::array<KeyEvent,256> keyEvents{};
+    AbstractFifo uiKeys{int(keyEvents.size())};
     std::atomic<float> patchTempo{120};
     double hostRate = 48000;
     std::optional<double> expectedBeat;
@@ -184,34 +247,26 @@ private:
     bool wasPlaying = false, sustain = false;
 };
 
-class RackLoader final : public AudioProcessorEditor, private Timer {
+class InstrumentEditor final : public AudioProcessorEditor {
 public:
-    explicit RackLoader(ModularInstrument& p) : AudioProcessorEditor(p), instrument(p) {
-        addAndMakeVisible(label);
-        addAndMakeVisible(open);
-        open.onClick = [this] {
-            chooser = std::make_unique<FileChooser>("Open an Optisynth rack", File::getSpecialLocation(File::userMusicDirectory).getChildFile("Optisynth/Presets"), "*.optisynth");
-            chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
-                [safe=Component::SafePointer<RackLoader>(this)](const FileChooser& picker) {
-                    if (safe && picker.getResult() != File{}) safe->instrument.loadFile(picker.getResult());
-                });
-        };
-        setSize(450, 90);
-        timerCallback();
-        startTimerHz(4);
+    explicit InstrumentEditor(ModularInstrument& processor) : AudioProcessorEditor(processor),
+        rack(File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Application Support/Optisynth/VST3.settings"),
+             File::getSpecialLocation(File::userMusicDirectory).getChildFile("Optisynth/Presets"),&processor) {
+        addAndMakeVisible(rack);
+        setResizable(true,true);
+        setResizeLimits(760,540,2560,1600);
+        const auto* display=Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        const auto area=display ? display->userArea : Rectangle<int>(0,0,1280,900);
+        setSize(std::clamp(area.getWidth()-60,760,1320),std::clamp(area.getHeight()-100,540,840));
     }
     void resized() override {
-        auto area=getLocalBounds().reduced(12);
-        open.setBounds(area.removeFromRight(110).withSizeKeepingCentre(110,32));
-        label.setBounds(area);
+        const float scale=std::min({1.f,getWidth()/1120.f,getHeight()/800.f});
+        rack.setTransform(AffineTransform::scale(scale));
+        rack.setBounds(0,0,roundToInt(getWidth()/scale),roundToInt(getHeight()/scale));
     }
 private:
-    void timerCallback() override { label.setText(instrument.status(), dontSendNotification); }
-    ModularInstrument& instrument;
-    Label label;
-    TextButton open{"Open patch…"};
-    std::unique_ptr<FileChooser> chooser;
+    RackSynth rack;
 };
-AudioProcessorEditor* ModularInstrument::createEditor() { return new RackLoader(*this); }
+AudioProcessorEditor* ModularInstrument::createEditor() { return new InstrumentEditor(*this); }
 }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ModularInstrument(); }

@@ -633,7 +633,7 @@ private:
 class DrumWindow final : public juce::DocumentWindow {
 public:
     explicit DrumWindow(DrumEditor* editor)
-        : DocumentWindow("Optisynth " + juce::JUCEApplication::getInstance()->getApplicationVersion() + " / Optidrummer",
+        : DocumentWindow("Optisynth " + juce::String(ProjectInfo::versionString) + " / Optidrummer",
                          drumui::bg(), DocumentWindow::closeButton) {
         setUsingNativeTitleBar(true); setContentOwned(editor, true); setResizable(true, false);
         setResizeLimits(1180, 760, 1900, 1300); centreWithSize(1280, 860);

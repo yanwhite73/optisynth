@@ -28,7 +28,7 @@ FILES = (
     'optisynth/app/Main.cpp', 'optisynth/app/OptisynthApp.jucer',
     'optisynth/third_party/mutable/LICENSE-stmlib', 'optisynth/third_party/4ms/dld/LICENSE',
 )
-SUFFIXES = {'.h', '.cpp', '.cc', '.py', '.sh', '.md', '.json', '.optisynth', '.png', '.inc'}
+SUFFIXES = {'.h', '.cpp', '.cc', '.mm', '.py', '.sh', '.md', '.json', '.optisynth', '.png', '.inc'}
 
 
 def digest(data):

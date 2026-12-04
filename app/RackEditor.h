@@ -1,5 +1,6 @@
 #pragma once
 #include "Panel.h"
+#include "HostedRack.h"
 #include "PatchIO.h"
 #include "VariationPanel.h"
 #include "ModuleDiceEditor.h"
@@ -60,7 +61,9 @@ struct PresetDisplay final : Button {
 class RackSynth : public AudioAppComponent, private Timer,
                         private MidiKeyboardState::Listener, private ListBoxModel, private MidiInputCallback {
 public:
-    RackSynth(const File& settingsFile,const File& libraryFolder) : prefs(settingsFile), browser(prefs,libraryFolder),
+    RackSynth(const File& settingsFile,const File& libraryFolder, HostedRack* host=nullptr)
+        : hosted(host), prefs(settingsFile), browser(prefs,libraryFolder,host==nullptr),
+          ownPlayer(host?nullptr:std::make_unique<Player>()), player(host?host->engine():*ownPlayer),
         keyboard(keys,MidiKeyboardComponent::horizontalKeyboard), rack("Modules",this) {
         setWantsKeyboardFocus(true);setSize(1440,940);
         for(auto* c:std::initializer_list<juce::Component*>{&rack,&editor,&add,&remove,&audio,&silence,&gain,&keyboard,&output,&routes,&status,&keyboardHelp,&rackView,&focusMode,&matrixButton,&play,&restart,&tempo,&position,&dspMeter,&outputLabel,&viewHint,
@@ -76,8 +79,8 @@ public:
         };
         addAndMakeVisible(cablesButton);
         cablesButton.setClickingTogglesState(true);
-        player.masterOutput.store(float(std::clamp(prefs.number("masterOutput",1),0.,1.)));
-        player.masterDynamicsEnabled.store(prefs.number("masterDynamics",1)!=0);
+        if(!hosted){player.masterOutput.store(float(std::clamp(prefs.number("masterOutput",1),0.,1.)));
+        player.masterDynamicsEnabled.store(prefs.number("masterDynamics",1)!=0);}
         hardware.showCables=prefs.number("showRackCables",1)!=0;
         cablesButton.setToggleState(hardware.showCables,dontSendNotification);
         cablesButton.setColour(TextButton::buttonOnColourId,teal);
@@ -136,7 +139,7 @@ public:
         multiButton.onClick=[this]{setMultiMode(!multiMode);};addAndMakeVisible(multiButton);
         layers[0].used=true;
         // Request 236: back up the preset library once a day.
-        presetBackupLibrary()=browser.libraryFolder();backupPresetLibrary();
+        presetBackupLibrary()=browser.libraryFolder();if(!hosted)backupPresetLibrary();
         variationButton.onClick=[this]{showVariations(selected);};
         // Request 184: icons, a Browse button, one settings menu, and a browser that closes when you click away.
         {
@@ -229,7 +232,7 @@ public:
         gain.setTooltip("Selected patch volume");
         gain.setScrollWheelEnabled(false);gain.setSliderStyle(Slider::LinearHorizontal);gain.setRange(0,1,.001);gain.setValue(document.gain);
         gain.setTextBoxStyle(Slider::TextBoxRight,false,55,24);gain.setColour(Slider::trackColourId,teal);
-        gain.onValueChange=[this]{cancelLoading();document.gain=float(gain.getValue());player.gain.store(document.gain);};
+        gain.onValueChange=[this]{cancelLoading();document.gain=float(gain.getValue());if(hosted)recordHostEdit();else player.gain.store(document.gain);};
         keyboard.setAvailableRange(24,96);keyboard.setLowestVisibleKey(24);keyboard.setOctaveForMiddleC(4);keyboard.clearKeyMappings();
         keys.addListener(this);
         routes.setMultiLine(true);routes.setReadOnly(true);routes.setScrollbarsShown(true);
@@ -237,11 +240,20 @@ public:
         routes.setColour(TextEditor::outlineColourId,Colours::transparentBlack);routes.setFont(font(12));
         status.setFont(font(12.5f));status.setColour(Label::textColourId,paper);status.setMinimumHorizontalScale(1.f);
         keyboardHelp.setFont(font(12));keyboardHelp.setColour(Label::textColourId,paper.withAlpha(.8f));
-        loadFactory(0);
-        setMultiMode(prefs.number("multiMode",0)!=0);   // request 241: remember the option
+        if(hosted){
+            for(auto* button:{&audio,&restart,&play,&multiButton})button->setEnabled(false);
+            audio.setTooltip("Audio is supplied by the host");
+            play.setTooltip("Use the host transport");
+            multiButton.setTooltip("One rack per instrument track");
+            tempo.setEnabled(false);
+            syncHostedRack();
+        }else{
+            loadFactory(0);
+            setMultiMode(prefs.number("multiMode",0)!=0);
+        }   // request 241: remember the option
         startTimerHz(60);
     }
-    ~RackSynth() override {if(rollWorker)rollWorker->removeAllJobs(false,-1);Desktop::getInstance().removeGlobalMouseListener(&clickAway);stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
+    ~RackSynth() override {if(hosted)keys.allNotesOff(1);if(rollWorker)rollWorker->removeAllJobs(false,-1);Desktop::getInstance().removeGlobalMouseListener(&clickAway);stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
     void prepareToPlay(int,double rate) override {converter.prepare(rate);}
     void releaseResources() override {}
     void showSampleDemo(){loadFactory(4);}
@@ -268,7 +280,7 @@ public:
             g.setColour(Colour(0xff24282b));g.fillRoundedRectangle(r,6);g.setColour(Colour(0xff30363a));g.drawRoundedRectangle(r,6,1);};
         well(prevPreset,savePreset);well(play,position);well(audio,silence);
         g.setColour(paper);g.setFont(font(narrow?19.f:23.f));g.drawText("OPTISYNTH",24,rowOne-4,170,26,Justification::centredLeft);
-        g.setFont(font(10.5f));g.setColour(teal);g.drawText("MODULAR  /  "+JUCEApplication::getInstance()->getApplicationVersion(),25,rowOne+21,170,14,Justification::centredLeft);
+        g.setFont(font(10.5f));g.setColour(teal);g.drawText("MODULAR  /  "+String(ProjectInfo::versionString),25,rowOne+21,170,14,Justification::centredLeft);
         const int right=getWidth()-324,top=bodyTop();
         g.setColour(paper);g.setFont(font(12));
         if(currentView!="panel" && !flow.isVisible()){
@@ -353,9 +365,9 @@ public:
             if(key==KeyPress::leftKey){stepPreset(-1);return true;}
             if(key==KeyPress::rightKey){stepPreset(1);return true;}
         }
-        if(!key.getModifiers().isCommandDown())return !browser.isVisible() && optiui::handlesPlayingKey(key);
+        if(!key.getModifiers().isCommandDown())return !hosted && !browser.isVisible() && optiui::handlesPlayingKey(key);
         const int code=key.getKeyCode();
-        if(code=='S'||code=='s'){showSaveForm();return true;}
+        if(code=='S'||code=='s'){if(hosted)return false;showSaveForm();return true;}
         if(browser.isVisible()||flow.isVisible())return false;
         if(code=='='||code=='+'){setDensity(stepDensity(1));return true;}
         if(code=='-'||code=='_'){setDensity(stepDensity(-1));return true;}
@@ -3460,8 +3472,35 @@ public:
     }
 private:
     struct InputRow { Label label;ComboBox choice;std::vector<Endpoint> ports; };
+    HostedRack* hosted;
+    uint64_t hostRevision=0;
+    bool bindingHost=false;
+    void recordHostEdit(){
+        if(hosted && !bindingHost)hosted->edit(hostRevision,document,presetKey,presetDirty);
+    }
+    void syncHostedRack(){
+        if(hostRevision==hosted->revision())return;
+        const ScopedValueSetter<bool> binding(bindingHost,true);
+        cancelLoading();
+        closeOutputMixer();
+        auto state=hosted->snapshot();
+        document=std::move(state.document);
+        handles=std::move(state.handles);
+        routeHandles=std::move(state.routes);
+        activeCount=state.active;
+        presetKey=state.preset;
+        presetDirty=state.edited;
+        hostRevision=state.revision;
+        gain.setValue(document.gain,dontSendNotification);
+        refresh({});
+        applyViewPolicy();
+        if(matrixWindow)matrixWindow->refresh(document);
+        if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
+        updatePresetDisplay();
+        message(state.error.isEmpty()?String("Ready - play from the track or the keyboard"):state.error,state.error.isNotEmpty());
+    }
     Preferences prefs;PresetBrowser browser;
-    Player player;OutputConverter converter;RackDocument document{rackPreset(0),.25f};
+    std::unique_ptr<Player> ownPlayer;Player& player;OutputConverter converter;RackDocument document{rackPreset(0),.25f};
     double* timedPublication=nullptr;
     SampleLoader sampleLoader;bool loading=false;
     std::shared_ptr<RouteControls> routeHandles;
@@ -3570,14 +3609,14 @@ private:
         menu.addItem(30,"Keep the current sequence when loading",true,browser.keepCurrentSequence());
         menu.addItem(31,"Show the preset library folder");
         menu.addSectionHeader("Layers A to D");
-        menu.addItem(50,"Save multi to a file (every layer and the mixer)...");
-        menu.addItem(51,"Open a multi file...");
+        menu.addItem(50,"Save multi to a file (every layer and the mixer)...",!hosted);
+        menu.addItem(51,"Open a multi file...",!hosted);
         menu.addSectionHeader("Backups");
         menu.addItem(52,"Back up presets now");
         menu.addItem(53,"Show preset backups");
         menu.addSectionHeader("Audio");
-        menu.addItem(41,"Master compressor / limiter",true,player.masterDynamicsEnabled.load());
-        menu.addItem(40,"Audio and MIDI devices...");
+        menu.addItem(41,"Master compressor / limiter",!hosted,player.masterDynamicsEnabled.load());
+        menu.addItem(40,"Audio and MIDI devices...",!hosted);
         menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&viewMenu),[safe=SafePointer<RackSynth>(this)](int result){if(safe)safe->applySetting(result);});
     }
     void applySetting(int result){
@@ -3632,7 +3671,7 @@ private:
     void loadPreset(const PresetEntry& e){
         if(e.multi){if(openSet(e.file))message("Opened multi "+String(e.info.name));return;}   // request 240
         if(e.factory())loadFactory(e.starter);else loadUserFile(e.file);}
-    void stepPreset(int delta){if(const auto* e=browser.step(multiMode?multiKey:presetKey,delta,multiMode)){const auto copy=*e;loadPreset(copy);}}
+    void stepPreset(int delta){browser.ensureScanned();if(const auto* e=browser.step(multiMode?multiKey:presetKey,delta,multiMode)){const auto copy=*e;loadPreset(copy);}}
     void updatePatchTarget(){browser.setPatchTarget(multiMode?String::charToString(juce_wchar('A'+layer)):String());}
     // Request 240: every layer as a multi in the library's Multis folder.
     std::string saveMultiToLibrary(const PresetInfo& info,bool overwrite){
@@ -3665,7 +3704,7 @@ private:
     void setView(const std::string& view,bool byHand){
         pinchDistance=0;
         if(byHand)flowButton.setToggleState(false,dontSendNotification);
-        currentView=view=="panel"?"panel":"modular";if(byHand)document.view=currentView;
+        currentView=view=="panel"?"panel":"modular";if(byHand){document.view=currentView;recordHostEdit();}
         panelViewButton.setToggleState(currentView=="panel",dontSendNotification);modularViewButton.setToggleState(currentView!="panel",dontSendNotification);
         if(status.getText().startsWith("Ready"))message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");
         resized();repaint();
@@ -3846,7 +3885,7 @@ private:
             if(generating){
                 if(!outcome.doc)return "Could not generate a playable patch: "+String(outcome.lastReason);
                 if(!running)toggleAudio();
-                if(!running)return "Could not open audio output. Choose an output in Settings > Audio and MIDI devices.";
+                if(!hosted&&!running)return "Could not open audio output. Choose an output in Settings > Audio and MIDI devices.";
                 outcome.result=std::string(sequenced?(player.playing.load()?"Sequence playing: ":"Sequence preview / Play seq to loop: "):"Keyboard patch / play keys: ")+outcome.result;
             }
             if(!outcome.doc){
@@ -4040,6 +4079,7 @@ private:
         return *slider;
     }
     void updatePresetDisplay(){
+        recordHostEdit();
         presetDisplay.title=document.info.name.empty()?"Untitled patch":String(document.info.name);presetDisplay.modified=presetDirty;
         String detail=document.info.category.empty()?String("No category"):String(document.info.category);
         for(size_t i=0;i<document.info.tags.size()&&i<4;++i)detail+="  /  "+String(document.info.tags[i]);
@@ -4128,7 +4168,7 @@ private:
             else if(action==3&&c>0)std::swap(row[c],row[c-1]);
             else if(action==4&&c+1<row.size())std::swap(row[c],row[c+1]);
             else if(action==5)rows.clear();
-            document.rows=rows;if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+            document.rows=rows;if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
             arrangeRack();if(auto* p=hardware.find(id))rackView.setViewPosition(rackView.getViewPositionX(),std::max(0,p->getY()-8));
             return;
         }
@@ -4172,7 +4212,7 @@ private:
         synthPanel.setValue(id,key,value);
         if(key=="pulse" || key=="saw" || key=="triangle" || key=="level")
             if(auto* card=hardware.find(id))updateVcoActivity(*card);
-        if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+        if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
         auto handle=handles.find(id);if(handle!=handles.end()&&handle->second){
             auto node=std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const NodeSpec& n){return n.id==id;});
             if(node!=document.graph.nodes.end()){const auto& ps=panel(node->type).parameters;for(size_t i=0;i<ps.size();++i)if(ps[i].id==key)handle->second->values[i]=value;}
@@ -4310,7 +4350,7 @@ private:
         if(routeHandles)routeHandles->amounts[size_t(index)]=route.effectiveAmount();
         if(flow.isVisible())flow.updateDepth(index,depth);
         if(auto* card=hardware.find(route.destination.node))updateVcoActivity(*card);
-        if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+        if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
         rebindMovement();
     }
     void bypassMovement(const MovementLink& link,bool on){
@@ -4320,7 +4360,7 @@ private:
         route.bypassed=on;
         if(matrixWindow&&matrixWindow->isVisible())matrixWindow->refresh(document);
         if(routeHandles)routeHandles->amounts[size_t(link.route)]=route.effectiveAmount();
-        if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+        if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
         rebindMovement();
     }
     void removeMovement(MovementView view,const Endpoint& dest,const MovementLink& link){
@@ -4431,14 +4471,14 @@ private:
     void bindSequencePanel(ModulePanel& panel){
         if(panel.current=="seq.chord_arp")panel.saveArp.onClick=[this,id=panel.instance]{saveArpTake(id);};
         const auto playAction=[this]{if(!running)toggleAudio();if(running){player.cancelAudition();player.playing.store(!player.playing.load());updateTransport();}};
-        if(panel.referenceSequence){auto* view=panel.referenceSequence.get();view->getTempo=[this]{return double(document.tempo);};view->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;}
-        if(panel.sequence){panel.sequence->getTempo=[this]{return double(document.tempo);};panel.sequence->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};panel.sequence->onPlay=playAction;panel.sequence->onRestart=[this]{player.restart();};}
+        if(panel.referenceSequence){auto* view=panel.referenceSequence.get();view->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};view->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;}
+        if(panel.sequence){panel.sequence->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};panel.sequence->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};panel.sequence->onPlay=playAction;panel.sequence->onRestart=[this]{if(!hosted)player.restart();};}
         if(panel.performance){const auto id=panel.instance;auto* view=panel.performance.get();
             for(const auto& n:document.graph.nodes)if(n.id==id)view->setData(n.performance?*n.performance:defaultPerformance());
-            view->getTempo=[this]{return double(document.tempo);};view->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;view->onRestart=[this]{player.restart();};
+            view->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};view->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;view->onRestart=[this]{if(!hosted)player.restart();};
             view->dataChanged=[this,id](const PerformanceData& data){cancelLoading();validatePerformance(data);auto saved=std::make_shared<const PerformanceData>(data);
                 for(auto& n:document.graph.nodes)if(n.id==id)n.performance=saved;
-                if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+                if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
                 if(auto handle=handles[id])if(handle->performance)handle->performance->publish(data);
                 if(auto* p=hardware.find(id))if(p->performance)p->performance->setData(data);
                 if(editor.instance==id&&editor.performance)editor.performance->setData(data);
@@ -4449,10 +4489,10 @@ private:
                 int kit=0;for(const auto& p:n.parameters)if(p.first=="kit")kit=int(std::lround(p.second));
                 view->setData(n.drum?*n.drum:*drumFactoryArrangement(kit));
             }
-            view->getTempo=[this]{return double(document.tempo);};view->changeTempo=[this](double value){tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;
+            view->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};view->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;
             view->dataChanged=[this,id](const drum::Arrangement& data){cancelLoading();drum::validate(data);auto saved=std::make_shared<const drum::Arrangement>(data);
                 for(auto& n:document.graph.nodes)if(n.id==id)n.drum=saved;
-                if(!presetDirty){presetDirty=true;updatePresetDisplay();}
+                if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
                 publishDrumPattern(id,data);
             };
             view->strokePath=[this,id](int lane,int stroke,int strength)->String{
@@ -4599,9 +4639,9 @@ private:
         if(outputMixBox){closeOutputMixer();return;}
         auto safe=SafePointer<RackSynth>(this);
         auto popup=std::make_unique<optiui::OutputMixer>([safe]{return safe?safe->player.peak.load():0.f;});
-        popup->heading("MASTER OUTPUT");
+        if(!hosted){popup->heading("MASTER OUTPUT");
         popup->channel("All layers (after master dynamics)","master",player.masterOutput.load(),1,false,
-            [safe](float level,bool save){if(safe){safe->player.masterOutput=level;if(save)safe->prefs.set("masterOutput",level);}});
+            [safe](float level,bool save){if(safe){safe->player.masterOutput=level;if(save)safe->prefs.set("masterOutput",level);}});}
         const auto binding=routeHandles;
         const auto& graph=document.graph;
         if(binding && !binding->listenPoints.empty())popup->listenAfter(binding);
@@ -4687,6 +4727,7 @@ private:
         }catch(const std::exception& e){message(String("Set not saved: ")+e.what(),true);return false;}
     }
     bool openSet(const File& file){
+        if(hosted){message("Load one patch per instrument track",true);return false;}
         try{
             const auto root=JSON::parse(file.loadFileAsString());
             if(root["format"].toString()!="optisynth-set"||int(root["version"])!=1)throw std::runtime_error("Not an Optisynth multi");
@@ -4897,7 +4938,16 @@ private:
         }
         std::map<std::string,std::shared_ptr<Controls>> controls;for(const auto& n:next.graph.nodes)controls[n.id]=runtime->controls(n.id);
         routeHandles=runtime->routeControls();document=std::move(next);handles=std::move(controls);activeCount=int(runtime->activeModules());
-        player.gain.store(document.gain);gain.setValue(document.gain,dontSendNotification);player.publish(std::move(runtime),movementEdit);
+        if(hosted){
+            if(!hosted->publish(hostRevision,document,handles,routeHandles,std::move(runtime),movementEdit)){
+                syncHostedRack();
+                return;
+            }
+        }else{
+            player.gain.store(document.gain);
+            player.publish(std::move(runtime),movementEdit);
+        }
+        gain.setValue(document.gain,dontSendNotification);
         if(timedPublication)*timedPublication=Time::getMillisecondCounterHiRes();
         player.tempo.store(document.tempo);tempo.setValue(document.tempo,dontSendNotification);
         if(!presetLoad.empty()){presetKey=presetLoad;presetDirty=false;}else presetDirty=true;
@@ -5083,6 +5133,7 @@ private:
         });
     }
     void toggleAudio() {
+        if(hosted)return;
         if(running){stopAudio();return;}
         setAudioChannels(0,2);const auto* outputDevice=deviceManager.getCurrentAudioDevice();
         running=outputDevice && !outputDevice->getActiveOutputChannels().isZero();
@@ -5096,6 +5147,7 @@ private:
     void stopAudio() {player.playing.store(false);updateTransport();deviceManager.removeMidiInputDeviceCallback({},this);sustained.clear();sustain=false;typing.release([this](int n){keys.noteOff(1,n,0);});keys.allNotesOff(1);held.clear();player.note(48,false);player.releaseAll();shutdownAudio();running=false;updateTransport();message("Audio stopped");}
     // Request 210: Silence is a panic. Sequencers stop and every note is released; the device stays open.
     void silenceNotes(){
+        if(hosted){keys.allNotesOff(1);hosted->keyboardNote(-1,0);return;}
         player.playing.store(false);player.cancelAudition();sustained.clear();sustain=false;
         typing.release([this](int n){keys.noteOff(1,n,0);});keys.allNotesOff(1);held.clear();player.note(48,false);player.releaseAll();
         updateTransport();message(running?"Silenced: sequencers stopped and every note released. Audio stays on.":"Silenced: sequencers stopped and every note released.");
@@ -5113,18 +5165,20 @@ private:
         const double beat=std::max(0.0,player.beat.load());
         position.setText(String(int(beat/4)+1)+"."+String(int(std::fmod(beat,4.0))+1)+"."+String(int(std::fmod(beat,1.0)*4)+1),dontSendNotification);
         // Request 211: on only while the device delivers callbacks; stalled if they stop for half a second.
-        const double now=Time::getMillisecondCounterHiRes();const auto count=callbacks.load(std::memory_order_relaxed);
+        const double now=Time::getMillisecondCounterHiRes();const auto count=hosted?hosted->audioBlocks():callbacks.load(std::memory_order_relaxed);
         if(count!=lastCallbacks){lastCallbacks=count;lastCallbackAt=now;}
-        const bool flowing=running&&now-lastCallbackAt<500;
+        const bool flowing=(hosted||running)&&count>0&&now-lastCallbackAt<500;
+        if(hosted)tempo.setValue(hosted->hostBpm(),dontSendNotification);
         audio.setToggleState(running,dontSendNotification);
-        audio.setButtonText(!running?"Audio off":flowing?"Audio on":"Audio stalled");
+        audio.setButtonText(hosted?"Host audio":!running?"Audio off":flowing?"Audio on":"Audio stalled");
         audio.setColour(TextButton::textColourOnId,flowing?paper:Colour(0xffffb180));
         dspMeter.set(flowing,player.load.load());
     }
     void handleNoteOn(MidiKeyboardState*,int,int note,float velocity) override {
+        if(hosted){hosted->keyboardNote(note,velocity);return;}
         // Request 218: the first note played starts audio, as Play seq does (not in offline checks).
         if(!running&&!offlineChecks&&!audioStarting){audioStarting=true;toggleAudio();audioStarting=false;}held.erase(std::remove(held.begin(),held.end(),note),held.end());held.push_back(note);player.note(note,true);player.noteEvent(note,velocity,true);}
-    void handleNoteOff(MidiKeyboardState*,int,int note,float) override {held.erase(std::remove(held.begin(),held.end(),note),held.end());player.note(held.empty()?note:held.back(),!held.empty());player.noteEvent(note,0,false);}
+    void handleNoteOff(MidiKeyboardState*,int,int note,float) override {if(hosted){hosted->keyboardNote(note,0);return;}held.erase(std::remove(held.begin(),held.end(),note),held.end());player.note(held.empty()?note:held.back(),!held.empty());player.noteEvent(note,0,false);}
     // MIDI thread: continuous controls go straight to atomics; notes are forwarded to the
     // message thread so the on-screen keyboard, mono and voice paths stay consistent.
     void handleIncomingMidiMessage(MidiInput*,const MidiMessage& m) override {
@@ -5157,12 +5211,18 @@ private:
         }
     }
     void timerCallback() override {
+        if(hosted)syncHostedRack();
         player.collect();collectSamples();collectRoll();
         if((++movementFrame&1)==0){tickMovement();tickMixerMeters();}
         if(openReferenceWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->referenceSequence){card->referenceSequence->openEditor();openReferenceWhenReady=false;}}
         if(openPatternWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->sequence){card->sequence->openPerformanceEditor();openPatternWhenReady=false;}}
         if(openPerformanceWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->performance){card->performance->openEditor();openPerformanceWhenReady=false;}}
         updateTransport();
+        if(hosted){
+            keyboardHelp.setText("Play from the track or click the keyboard",dontSendNotification);
+            MidiBuffer discard;keys.processNextMidiBuffer(discard,0,1,false);
+            return;
+        }
         auto* focus=juce::Component::getCurrentlyFocusedComponent();
         bool noteFocus=hasKeyboardFocus(true)||(editor.sequence&&editor.sequence->performanceHasFocus());
         for(const auto& card:hardware.modules)noteFocus|=card->sequence&&card->sequence->performanceHasFocus();

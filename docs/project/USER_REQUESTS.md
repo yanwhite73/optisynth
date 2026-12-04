@@ -2797,3 +2797,17 @@ The screenshot shows the Spans panel in Held and released, with compressed contr
 ```text
 copy it in the right folder please so ableton can detect it
 ```
+
+## 291 — Spinning beach ball on load
+
+```text
+hmm spinning beach ball on load
+```
+
+## 293 — Hosted editor shown in Live
+
+```text
+[Image #1] is this a joke?
+```
+
+The screenshot shows the two-control plug-in window and a garbled Open patch label.

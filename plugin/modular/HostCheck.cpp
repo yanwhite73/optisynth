@@ -2,6 +2,7 @@
 #include <JuceHeader.h>
 #include <iostream>
 using namespace juce;
+void checkHostWindow(AudioPluginInstance&,const File&,std::function<var()>,std::function<void()>);
 namespace {
 void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
 class Transport final : public AudioPlayHead {
@@ -80,7 +81,7 @@ double rms(const std::vector<float>& x) {
 int main(int argc,char** argv) {
     ScopedJuceInitialiser_GUI gui;
     try {
-        check(argc==3,"Arguments: VST3 bundle and sequenced .optisynth fixture");
+        check(argc==3 || argc==4,"Arguments: VST3 bundle and sequenced .optisynth fixture");
         const auto bundle=File::getCurrentWorkingDirectory().getChildFile(argv[1]);
         const auto patch=File::getCurrentWorkingDirectory().getChildFile(argv[2]).loadFileAsString();
         check(!patch.isEmpty(),"Fixture missing");
@@ -88,6 +89,18 @@ int main(int argc,char** argv) {
         OwnedArray<PluginDescription> types;
         format.findAllTypesForFile(types,bundle.getFullPathName());
         check(types.size()==1 && types[0]->name=="Optisynth" && types[0]->isInstrument,"Wrong VST3 identity");
+        if(argc==4){
+            Session editor(format,*types[0],48000);
+            checkHostWindow(*editor.rack,File::getCurrentWorkingDirectory().getChildFile(argv[3]),
+                [&]{return JSON::parse(rackState(*editor.rack));},[&]{editor.state(patchState(patch));});
+            MemoryBlock edited;
+            editor.rack->getStateInformation(edited);
+            Session reopened(format,*types[0],48000);
+            reopened.state(edited);
+            const auto sounding=editor.play(48000,true);
+            check(rms(sounding)>.0001 && sounding==reopened.play(48000,true),
+                  "Edited track audio changed across a fresh host session");
+        }
         for(double rate:{44100.,48000.,96000.}) {
             Session keys(format,*types[0],rate), track(format,*types[0],rate);
             auto input=keys.play(12000,false,true);
