@@ -1076,6 +1076,122 @@
     {
       "path": "warps/dsp/sample_rate_conversion_filters.h",
       "sha256": "892a5e7e5679b99b8d3fe1af9e7e23a129715c94db7f9439bbe07b84a7e45060"
+    },
+    {
+      "path": "marbles/random/t_generator.cc",
+      "sha256": "997e3a6872601f8894b0995cb282c692dd637f83f7cef360f342158d52e8d60a"
+    },
+    {
+      "path": "marbles/random/x_y_generator.cc",
+      "sha256": "92b81a1cc2792a869b61548fea6575eeba374885d7abd3bfce04812966348924"
+    },
+    {
+      "path": "marbles/random/output_channel.cc",
+      "sha256": "9de92f55030d59da41f3591645d1f9307e6c1ec0fda7e31a2177f8e2cce535a4"
+    },
+    {
+      "path": "marbles/random/lag_processor.cc",
+      "sha256": "b4f0facdf2a76f1097b7141c67f3d10bf12091c4e11a61ca12ecb2e1b0c33177"
+    },
+    {
+      "path": "marbles/random/quantizer.cc",
+      "sha256": "8bd64efb272706184f55823fc8b27ca05940c2b484eeb31e1c0e843dde4e1e76"
+    },
+    {
+      "path": "marbles/random/discrete_distribution_quantizer.cc",
+      "sha256": "385dc124c8e7999c9e911bf312bdd1a1dcd89cbb5d787f3d14a169c7eeeda9e8"
+    },
+    {
+      "path": "marbles/ramp/ramp_extractor.cc",
+      "sha256": "641e3e73201ff1e4082bafc41bdfcf94abb30eda7fef01c958cc93a7e60454b7"
+    },
+    {
+      "path": "marbles/resources.cc",
+      "sha256": "a0505384886dccc07bdd03c929fb80464278a306da45074425b120e71438b759"
+    },
+    {
+      "path": "marbles/cv_reader_channel.h",
+      "sha256": "6b8d761a75a620022221f79450a8510960e07b0d78a4f783314310b5f7f47b7d"
+    },
+    {
+      "path": "marbles/clock_self_patching_detector.h",
+      "sha256": "28df4c630cd9577805f6eb8abe97cccbac9999a5b84fafa418ee85cfcaaf7c30"
+    },
+    {
+      "path": "marbles/note_filter.h",
+      "sha256": "764994b5da31f71c291f9bfcd99f1690a0ddd62bd9573677710275866c8b40c1"
+    },
+    {
+      "path": "marbles/random/t_generator.h",
+      "sha256": "f0351107105e565c6891725b349644178eae5cf663b66f7eb94817ef3a170a49"
+    },
+    {
+      "path": "marbles/resources.h",
+      "sha256": "114f6d0be1b1860105d36ad3d21e205a1966482d8172c6ea84c899f46592e225"
+    },
+    {
+      "path": "marbles/random/x_y_generator.h",
+      "sha256": "ff8025e808023e80ec55d88a69ada48f974d06626083b37063d16d10f7647974"
+    },
+    {
+      "path": "marbles/random/output_channel.h",
+      "sha256": "d007cd150c451a26e1efcd53f807d50c6e234c155e79827edc0a7586db1f40be"
+    },
+    {
+      "path": "marbles/random/distributions.h",
+      "sha256": "b2bc8da3d507c584076363872d56c53bac40fdbbb4ac729e418912acc1bd1173"
+    },
+    {
+      "path": "marbles/random/random_sequence.h",
+      "sha256": "3fbf59649d3cd8ebad3bfa4120d29afffd8ca5f7c13e4ce05bafadfb7c49d55c"
+    },
+    {
+      "path": "marbles/random/lag_processor.h",
+      "sha256": "7afd708761f67a6258fdec5b9564a0f0770c3c8e49c807767c72a56b4e51ef96"
+    },
+    {
+      "path": "marbles/random/quantizer.h",
+      "sha256": "cb4f9adfd0ff5da7723a82673b1cba488b63fdc3b57856d51ba5b4d261ef912b"
+    },
+    {
+      "path": "marbles/random/discrete_distribution_quantizer.h",
+      "sha256": "311df9d8e01ea4c5abd537a17a85420b994d3e091f49e271fe55f3123e310657"
+    },
+    {
+      "path": "marbles/ramp/ramp_extractor.h",
+      "sha256": "84eb158bdb83e789a80edb7366687e26d55b83296a5f6cd65ebc7db858dd2c53"
+    },
+    {
+      "path": "marbles/ramp/ramp.h",
+      "sha256": "14649b9eeed75f9a51f6832a3cb73dd483ab8610f4397159e3aa9836d4db1105"
+    },
+    {
+      "path": "marbles/io_buffer.h",
+      "sha256": "b2aad8dfb470c6e092af3afae474c9c9a6d176344317e4834418402c15bd0441"
+    },
+    {
+      "path": "marbles/ramp/ramp_divider.h",
+      "sha256": "adb2e739813434d9a3e575b802bb517369410fa4399f86706701a3b1f842b7e1"
+    },
+    {
+      "path": "marbles/ramp/ramp_generator.h",
+      "sha256": "b25bfe0743fcd422fd14aa5fe5756fec6e173e1c04e9c7000d89afa7b6dc4a55"
+    },
+    {
+      "path": "marbles/ramp/slave_ramp.h",
+      "sha256": "e8975a367bbeaaf3fd3e644d428c8337aa09e62eba8224cde4cc14d4c4c10ddd"
+    },
+    {
+      "path": "marbles/random/random_stream.h",
+      "sha256": "9b30ef41d9b5877c1fb3eaa46ef53cca904291eeb133ae05f6ef13d5b35e3f61"
+    },
+    {
+      "path": "stmlib/utils/ring_buffer.h",
+      "sha256": "77f43d8f61ca3235e2f47577e224e489aafa20403f3c7640f868652429236e1f"
+    },
+    {
+      "path": "marbles/random/random_generator.h",
+      "sha256": "5f6c3977fdaaef5aefb11dd644b621829014ac4cd5eeda35a7b677175e4a543d"
     }
   ]
 }
