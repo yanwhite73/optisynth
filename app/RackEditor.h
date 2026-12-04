@@ -18,6 +18,7 @@
 #include "MultiSaveDialog.h"
 #include <chrono>
 #include <fstream>
+#include <future>
 
 namespace {
 // Request 210: DSP load of the rendered audio, shown only while device callbacks arrive.
@@ -240,7 +241,7 @@ public:
         setMultiMode(prefs.number("multiMode",0)!=0);   // request 241: remember the option
         startTimerHz(60);
     }
-    ~RackSynth() override {Desktop::getInstance().removeGlobalMouseListener(&clickAway);stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
+    ~RackSynth() override {if(rollWorker)rollWorker->removeAllJobs(false,-1);Desktop::getInstance().removeGlobalMouseListener(&clickAway);stopTimer();deviceManager.removeMidiInputDeviceCallback({},this);shutdownAudio();keys.removeListener(this);rack.setModel(nullptr);rackView.setViewedComponent(nullptr,false);}
     void prepareToPlay(int,double rate) override {converter.prepare(rate);}
     void releaseResources() override {}
     void showSampleDemo(){loadFactory(4);}
@@ -594,7 +595,7 @@ public:
             RollSettings settings;settings.controlsMin=settings.controlsMax=6;settings.families[kSequencers].chance=100;
             auto original=rackJSON(document);
             const auto old=document.graph.nodes.front().drum;
-            const auto result=rollPatch(Roll::module,"drums",settings);
+            const auto result=rollForCheck(Roll::module,"drums",settings);
             require(rollUndo.has_value() && document.graph.nodes.front().drum!=old,"module die rolls the arrangement: "+result.toStdString());
             const auto& rolled=*document.graph.nodes.front().drum;
             require(handles.at("drums")->drum->consume()==rolled,"rolled arrangement reached the audio engine");
@@ -938,7 +939,7 @@ public:
         selectLayer(1);drain();
         require(layer==1&&player.selectedLayer()==1&&player.mix(0).loaded&&!player.mix(1).loaded&&layers[0].used&&layerEmpty()&&hardware.modules.empty(),
                 "B starts empty and silent while A keeps playing (request 239)");
-        require(rollPatch(Roll::patch,"")=="This layer is empty","an empty layer refuses a roll");
+        require(rollForCheck(Roll::patch,"")=="This layer is empty","an empty layer refuses a roll");
         showSaveForm();   // request 241: with Multi on, Save opens the Save multi dialog
         require(multiSaveDialog()!=nullptr&&!browser.isVisible()&&!saveToLibrary(document.info,false,true).empty(),"with Multi on, Save saves a multi; an empty layer is never saved as a patch");
         if(multiDialog){multiDialog->setVisible(false);delete multiDialog.getComponent();}
@@ -1112,7 +1113,7 @@ public:
                 if(b->getButtonText().contains("random module")&&b->isVisible())oldButton=true;}
             require(varyPatch&&!oldButton,"One Vary patch button");
             RollSettings one;one.routesMin=one.routesMax=2;
-            rollPatch(Roll::modulation,"",one);drain();
+            rollForCheck(Roll::modulation,"",one);drain();
             require(variations->lastChanges().addedCount()>=1&&variations->lastChanges().linkCount()>=int(document.graph.connections.size()),
                     "The change list shows the new movements among the active connections");
             {FileOutputStream stream(directory.getChildFile("roll-changes.png"));stream.setPosition(0);stream.truncate();
@@ -1130,14 +1131,14 @@ public:
                 return w;};
             require(loadFactory(42),"Routing fixture loads");drain();
             showVariations("halo");showMatrix();
-            RollSettings routes;routes.routesMin=routes.routesMax=3;rollPatch(Roll::modulation,"",routes);drain();
+            RollSettings routes;routes.routesMin=routes.routesMax=3;rollForCheck(Roll::modulation,"",routes);drain();
             // Request 215: the open matrix follows the roll; the mini matrix marks the new routes.
             require(matrixWindow->editor->routeRows()==int(document.graph.modulations.size())&&matrixWindow->cables->cableCount()==int(document.graph.connections.size()),
                     "The open Matrix window shows the routes a roll added");
             require(variations&&variations->lastChanges().addedCount()>=3,"Last roll marks the added routes");
             {
                 RollSettings keep;keep.share=true;keep.amount=50;
-                rollPatch(Roll::patch,"",keep);drain();
+                rollForCheck(Roll::patch,"",keep);drain();
                 const auto& last=variations->lastChanges();
                 require(!last.changedRouting()&&last.keptCount()==last.linkCount()&&last.linkCount()==int(document.graph.connections.size()+document.graph.modulations.size()),
                         "After Vary patch, Last roll shows every connection as active and says routing is unchanged");
@@ -1152,7 +1153,7 @@ public:
             require(std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),[](const Modulation& m){return PatchVariation::rollMovement(m.source.node);})>=1,"Routing fixture has rolled routes");
             for(int i=0;i<6;++i){
                 RollSettings keep;keep.share=true;keep.amount=60;keep.modulesMin=1;keep.modulesMax=RollSettings::kAllModules;keep.varyRoutes=false;
-                const auto before=wiring(document);rollPatch(Roll::patch,"",keep);drain();
+                const auto before=wiring(document);rollForCheck(Roll::patch,"",keep);drain();
                 require(wiring(document)==before,"Vary patch without its routing option keeps every cable, route and roll-made LFO");
             }
             bool rerouted=false,liveKnobsChanged=false;
@@ -1161,7 +1162,7 @@ public:
                 const auto generated=[&]{return std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),[](const Modulation& m){return PatchVariation::rollMovement(m.source.node);});};
                 const auto count=generated();const auto before=wiring(document);
                 const auto previous=document.graph;
-                rollPatch(Roll::patch,"",reroute);drain();
+                rollForCheck(Roll::patch,"",reroute);drain();
                 require(generated()==count,"Vary patch with routing rerolls as many routes");
                 rerouted|=wiring(document)!=before;
                 Runtime expected(document.graph,sampleBank(document),document.spectral);
@@ -1300,6 +1301,37 @@ public:
         }
         require(directory.getChildFile("cv-cable-check.txt").replaceWithText(
             "PASS: idle amount knobs excluded and re-enabled by a cable, CV cables into free control sockets with amount turned up, checked cable heard, silent-movement repair, 0% dice minimum, bypassed die.\n"),"Write CV cable receipt");
+    }
+    bool generatedPatchReady() const {return !loading&&!pendingRoll.valid()&&rollUndo&&rollUndo->generated;}
+    void rollResponsivenessCheck(const File& directory){
+        if(!loadFactory(70))throw std::runtime_error("Could not open Agate for the roll latency check");
+        using Clock=std::chrono::steady_clock;
+        auto elapsed=[](Clock::time_point start){return std::chrono::duration<double,std::milli>(Clock::now()-start).count();};
+        RollSettings settings;settings.amount=58;settings.modulesMin=8;settings.modulesMax=9;
+        settings.share=true;settings.shareMin=10;settings.shareMax=100;settings.modelChance=38;
+        settings.routesMin=12;settings.routesMax=16;settings.varyRoutes=true;settings.evenDevices=true;
+        settings.rateMin=.03f;settings.rateMax=.5f;settings.depthMin=5;settings.depthMax=13;
+        PatchVariation baseline(271);
+        auto start=Clock::now();
+        rollChecked(baseline,document,Roll::patch,"",settings,registry);
+        const auto synchronous=elapsed(start);
+        variation=PatchVariation(271);
+        start=Clock::now();
+        rollPatch(Roll::patch,"",settings);
+        const auto dispatch=elapsed(start);
+        if(!pendingRoll.valid())throw std::runtime_error("The roll did not return to the editor before publication");
+        const auto duplicate=rollPatch(Roll::patch,"",settings);
+        if(duplicate!="Checking the current roll...")throw std::runtime_error("Unexpected response to a second roll: "+duplicate.toStdString());
+        // A knob remains editable while the offline audition runs. Its value must survive the worker.
+        setParameter("agate","spread",.32f);
+        if(!waitForRollCheck().contains("discarded")||std::abs(nodeParameter(document.graph,"agate","spread",0)-.32f)>.0001f)
+            throw std::runtime_error("A completed roll overwrote an intervening edit");
+        const auto completion=elapsed(start);
+        if(!directory.getChildFile("randomise-latency.txt").replaceWithText(
+            "Agate / Generative bells, 8 to 9 modules, 12 to 16 routes. Synchronous audition: "+String(synchronous,2)+
+            " ms. Editor dispatch: "+String(dispatch,2)+" ms. Worker and stale-result check: "+String(completion,2)+
+            " ms. Duplicate clicks coalesced; intervening knob edit retained.\n"))
+            throw std::runtime_error("Could not write Randomise timing receipt");
     }
     void rollRangeChecks(const File& directory){
         auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
@@ -1519,7 +1551,7 @@ public:
                 require(loadFactory(preset),"Level-check fixture loads");drain();
                 const auto baseline=probe(document);
                 for(int i=0;i<5;++i){
-                    const auto result=rollPatch(Roll::patch,"",bold);drain();
+                    const auto result=rollForCheck(Roll::patch,"",bold);drain();
                     if(!rollUndo)continue;   // a refused roll changes nothing
                     require(result.contains("level"),"A roll reports its level change");
                     const auto after=probe(document);
@@ -1612,12 +1644,12 @@ public:
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Family ranges capture");}
             button("Sources").setToggleState(false,sendNotificationSync);
             button("Resonators").setToggleState(false,sendNotificationSync);
-            button("Generate new patch").onClick();
+            button("Generate new patch").onClick();waitForRollCheck();
             require(!rollUndo && JSON::toString(rackJSON(document))==original,"Incompatible family selection leaves the sounding patch intact");
             button("Resonators").setToggleState(true,sendNotificationSync);
             ScopedValueSetter<bool> simulatedOutput(running,true);
             prepareToPlay(480,48000);
-            button("Generate new patch").onClick();drain();
+            button("Generate new patch").onClick();waitForRollCheck();drain();
             require(rollUndo && presetKey.empty() && document.info.tags==std::vector<std::string>{"generated"},"Generate installs an unsaved patch");
             require(std::none_of(document.graph.nodes.begin(),document.graph.nodes.end(),[](const NodeSpec& n){return rollFamily(n.type)==kEffects;}),"Generation respects excluded family");
             AudioBuffer<float> outputBlock(2,480);
@@ -1665,7 +1697,7 @@ public:
             const auto position=hardware.getLocalPoint(&card->rollButton,card->rollButton.getLocalBounds().getCentre());
             rackView.setViewPosition(std::max(0,position.x-100),card->getY());
             const auto visibleArea=rackView.getViewPosition();const auto selectedBefore=selected;
-            clickVisibleDie(card->rollButton);
+            clickVisibleDie(card->rollButton);waitForRollCheck();
             require(rackView.getViewPosition()==visibleArea && selected==selectedBefore,"Module die keeps the rack and current selection in place");
             if(!rollUndo || moved(before,document,"aether")==0)throw std::runtime_error("Module click failed: "+status.getText().toStdString());
             const auto& params=panel("resonator.modal_synth").parameters;
@@ -1732,7 +1764,7 @@ public:
             }
             auto closeEditor=[&]{auto* box=diceEditor->findParentComponentOfClass<CallOutBox>();box->exitModalState(0);box->setVisible(false);};
             closeEditor();
-            clickVisibleDie(*die);
+            clickVisibleDie(*die);waitForRollCheck();
             const auto shape=nodeParameter(document.graph,"voice","shape",.4f);
             require(shape!=.4f && std::abs(synthPanel.control("voice","shape")->slider.getValue()-shape)<.001,
                     "One-control roll changes the knob on the clicked section");
@@ -1768,7 +1800,7 @@ public:
             }
             if(auto* row=variations->moduleRow("aether"))vary=&row->die;
             require(vary && vary->isShowing() && back && !back->isEnabled(),"Variation controls and initial undo state");
-            clickVisibleDie(*vary);require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
+            clickVisibleDie(*vary);waitForRollCheck();require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
             {
                 FileOutputStream stream(directory.getChildFile("variation-panel.png"));
                 stream.setPosition(0);stream.truncate();
@@ -1781,7 +1813,7 @@ public:
             for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::modulation,Roll::chain}){
                 const auto count=document.graph.nodes.size();
                 variation=PatchVariation(uint32_t(216+int(mode)));
-                const auto result=rollPatch(mode,"aether",fixed);
+                const auto result=rollForCheck(mode,"aether",fixed);
                 if(!rollUndo)throw std::runtime_error("Aether variation mode "+std::to_string(int(mode))+": "+result.toStdString());
                 require(handles.at("sequence")==sequenceHandle,"Variation retained the playing sequencer");
                 require(JSON::toString(rackJSON(document),true)!=original,"Roll changed saved sound");
@@ -1802,7 +1834,7 @@ public:
             cableFixture.graph.connections.push_back({{"aether","out"},{"sum","a"}});
             cableFixture.graph.outputs={{"sum","out"}};
             require(commit(std::move(cableFixture),"sum"),"Open audio cable fixture");
-            rollPatch(Roll::cable,"",fixed);
+            rollForCheck(Roll::cable,"",fixed);
             require(rollUndo && document.graph.connections.size()==rollUndo->before.graph.connections.size()+1,"Compatible audio cable added");
             undoRoll();
             // Exercise both mono and stereo inserts and the entire offered count range.
@@ -1817,6 +1849,7 @@ public:
             }
             require(directory.getChildFile("variation-check.txt").replaceWithText("PASS: module, patch, range, modulation, audio cable, mono/stereo chains 1 through 8, live controls, sequencer continuity, recall and undo.\n"),"Write variation receipt");
             rollRangeChecks(directory);
+            rollResponsivenessCheck(directory);
             cvCableChecks(directory);
             patchMatrixChecks(directory);
             rollClarityChecks(directory);
@@ -2101,7 +2134,7 @@ public:
         {
             const auto exact=JSON::toString(rackJSON(document),true);
             RollSettings one;one.routesMin=one.routesMax=1;
-            rollPatch(Roll::modulation,"",one);require(loading,"Spectral routing roll uses its worker");
+            rollForCheck(Roll::modulation,"",one);require(loading,"Spectral routing roll uses its worker");
             drain();require(rollUndo && document.graph.modulations.size()==2,"Background roll installed with undo");
             undoRoll();require(loading,"Spectral roll undo uses its worker");drain();
             require(!rollUndo && JSON::toString(rackJSON(document),true)==exact,"Background undo restores the exact embedded patch");
@@ -3515,6 +3548,10 @@ private:
     Component::SafePointer<ModuleDiceEditor> diceEditor;
     struct RollUndo {RackDocument before,after; bool structural,dirty;std::string previousKey;bool generated;};
     std::optional<RollUndo> rollUndo;
+    uint64_t rollRevision=0;
+    std::unique_ptr<ThreadPool> rollWorker;
+    std::future<RollOutcome> pendingRoll;
+    std::function<String(RollOutcome)> acceptRoll;
     std::function<void()> pendingRollComplete;
     PatchVariation variation{uint32_t(Random::getSystemRandom().nextInt())};
 
@@ -3569,24 +3606,73 @@ private:
     // The roll's level check lives with the roll (PatchVariation.h) so the audit uses the same rule.
     struct Loudness { double rms=0; float peak=0; };
     static Loudness probe(const RackDocument& d){const auto l=rollListen(d);return {l.rms,l.finite?l.peak:99.f};}
+    // Used by the isolated native checks while their message loop is occupied by snapshots.
+    String waitForRollCheck(){
+        if(!pendingRoll.valid())return {};
+        if(pendingRoll.wait_for(std::chrono::seconds(30))!=std::future_status::ready)
+            throw std::runtime_error("Randomise worker timed out");
+        return collectRoll();
+    }
+    String rollForCheck(Roll mode,const std::string& id){return rollForCheck(mode,id,rollSettings());}
+    String rollForCheck(Roll mode,const std::string& id,const RollSettings& settings){
+        auto result=rollPatch(mode,id,settings);
+        return pendingRoll.valid()?waitForRollCheck():result;
+    }
     String rollPatch(Roll mode,const std::string& id){return rollPatch(mode,id,rollSettings());}
     String rollPatch(Roll mode,const std::string& id,const RollSettings& settings,const std::vector<std::string>& displayed={}){
         if(layerEmpty()){message("This layer is empty: load a preset before rolling.",true);return "This layer is empty";}
         if(loading)return "Wait for the patch to finish loading";
+        if(pendingRoll.valid())return "Checking the current roll...";
+        auto original=std::make_shared<const RackDocument>(document);
+        auto generator=std::make_shared<PatchVariation>(variation);
+        auto work=std::make_shared<std::packaged_task<RollOutcome()>>(
+            [original,generator,mode,id,settings,displayed]{
+                const auto registry=moduleRegistry();
+                if(mode!=Roll::newPatch)
+                    return rollChecked(*generator,*original,mode,id,settings,registry,displayed);
+                auto fresh=generateChecked(*generator,settings,registry);
+                RollOutcome out;
+                out.doc=std::move(fresh.doc);
+                out.lastReason=std::move(fresh.lastReason);
+                out.result=fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
+                return out;
+            });
+        if(!rollWorker)rollWorker=std::make_unique<ThreadPool>(ThreadPool::Options()
+            .withThreadName("Optisynth patch audition").withNumberOfThreads(1).withThreadStackSizeBytes(8*1024*1024)
+            .withDesiredThreadPriority(Thread::Priority::low));
+        pendingRoll=work->get_future();
+        acceptRoll=[this,original,generator,mode,id,settings,revision=rollRevision,target=layer,key=presetKey](RollOutcome outcome){
+            variation=*generator;
+            if(loading||revision!=rollRevision||target!=layer||key!=presetKey||
+               JSON::toString(rackJSON(document),true)!=JSON::toString(rackJSON(*original),true))
+                return String("Roll discarded because the patch changed.");
+            return publishRoll(mode,id,settings,std::move(outcome));
+        };
+        rollWorker->addJob([work]{(*work)();});
+        const String progress="Checking the new sound...";
+        message(progress);
+        return progress;
+    }
+    String collectRoll(){
+        if(!pendingRoll.valid()||pendingRoll.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return {};
+        auto publish=std::exchange(acceptRoll,{});
+        String result;
+        try{result=publish(pendingRoll.get());}
+        catch(const std::exception& e){result=e.what();message(result,true);}
+        if(variations)variations->setFeedback(result);
+        if(status.getText()=="Checking the new sound...")message(result);
+        return result;
+    }
+    String publishRoll(Roll mode,const std::string& id,const RollSettings& settings,RollOutcome outcome){
         try{
-            // Level check (request 185): up to ten draws, easing a bold Amount after five refusals.
             const bool generating=mode==Roll::newPatch;
-            bool sequenced=false;
-            RollOutcome outcome;
+            const bool sequenced=generating&&outcome.doc&&hasClockedPattern(*outcome.doc);
             if(generating){
-                auto fresh=generateChecked(variation,settings,registry);
-                if(!fresh.doc)return "Could not generate a playable patch: "+String(fresh.lastReason);
-                sequenced=hasClockedPattern(*fresh.doc);
+                if(!outcome.doc)return "Could not generate a playable patch: "+String(outcome.lastReason);
                 if(!running)toggleAudio();
                 if(!running)return "Could not open audio output. Choose an output in Settings > Audio and MIDI devices.";
-                outcome.result=std::string(sequenced?(player.playing.load()?"Sequence playing: ":"Sequence preview / Play seq to loop: "):"Keyboard patch / play keys: ")+fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
-                outcome.doc=std::move(fresh.doc);
-            }else outcome=rollChecked(variation,document,mode,id,settings,registry,displayed);
+                outcome.result=std::string(sequenced?(player.playing.load()?"Sequence playing: ":"Sequence preview / Play seq to loop: "):"Keyboard patch / play keys: ")+outcome.result;
+            }
             if(!outcome.doc){
                 const String refusal=outcome.lastReason=="variation within the original patch's take-to-take range"
                     ?String("Kept current patch. Try a wider Amount or include another sound module.")
@@ -3624,7 +3710,7 @@ private:
             }else applyRollValues(next);
             auto finish=[this,before=std::move(before),structural,dirty,result,generating,sequenced,previousKey]() mutable {
                 if(generating){player.auditionGenerated(sequenced);presetKey.clear();updatePresetDisplay();}
-                if(variations)variations->showChanges(before,document);   // request 205: what this roll changed
+                if(variations){variations->showChanges(before,document);variations->setFeedback(result);}   // request 205: what this roll changed
                 rollUndo=RollUndo{std::move(before),document,structural,dirty,previousKey,generating};
                 if(variations){variations->setUndoEnabled(true);if(structural)variations->showModules(document,selected);}
                 message(result);
@@ -4645,7 +4731,7 @@ private:
         message(currentView=="panel"?"Ready - play the keyboard and shape the sound on the panel":"Ready - select a module to edit");updatePresetDisplay();
         updateLayerButtons();
     }
-    void cancelLoading(){pendingReplacementMessage.clear();if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
+    void cancelLoading(){++rollRevision;pendingReplacementMessage.clear();if(loading){pendingRollComplete={};pendingMovementEditor.reset();pendingMovement=false;sampleLoader.cancel();loading=false;pendingPreset.clear();message("Pending patch load cancelled by edit");}}
     void collectSamples(){if(auto r=sampleLoader.take()){
         auto completedRoll=std::exchange(pendingRollComplete,{});
         loading=false;if(!r->error.empty())message(String("Patch unchanged: ")+r->error,true);
@@ -4893,7 +4979,7 @@ private:
         }
     }
     void timerCallback() override {
-        player.collect();collectSamples();
+        player.collect();collectSamples();collectRoll();
         if((++movementFrame&1)==0){tickMovement();tickMixerMeters();}
         if(openReferenceWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->referenceSequence){card->referenceSequence->openEditor();openReferenceWhenReady=false;}}
         if(openPatternWhenReady&&!loading){if(auto* card=hardware.find("sequence"))if(card->sequence){card->sequence->openPerformanceEditor();openPatternWhenReady=false;}}

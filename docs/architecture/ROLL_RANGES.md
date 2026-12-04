@@ -152,3 +152,7 @@ The Sequencers switch and Chance govern pattern edits on a selected drum machine
 Chain insertion draws uniformly among compatible processors at the chosen cable. Sequencers and envelopes retain their slot probabilities and already draw uniformly within a slot. In Vary, the existing rules first determine the count and any LFO selections; each remaining place goes to an eligible unlocked non-LFO module instance, without replacement. Movement generation, rate and depth continue to use the LFO controls.
 
 Generate tries up to three arrangements with its first voice. Each remaining attempt can draw a fresh voice, within the existing twelve-attempt budget. The measured distribution of accepted patches can therefore differ from the initial odds.
+
+## Auditioning a roll while the editor is open
+
+The Randomise drawer and module dice send one audition at a time to a low-priority worker. The worker tests a copy of the rack using the same generated-patch, level and variation rules as the offline audit. The current patch keeps playing. A second click while checking leaves the first roll in progress. The editor publishes an accepted roll on its timer. Changing the patch, a control, a lock or the selected layer before publication discards the result. Undo becomes available after the roll is installed.

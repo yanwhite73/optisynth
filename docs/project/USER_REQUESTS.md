@@ -2648,3 +2648,27 @@ Presets 70 and 71 share a timestamp, which likely breaks the "Newest factory rev
 ```text
 the app is becoming a bit slow on randomize
 ```
+
+## 272 — Character of distortion on rolls
+
+```text
+a lot of rolls produce distortion with current settings. Is that digital distortion or emulated?
+```
+
+## 273 — Why few musical rolls today?
+
+```text
+hm hardly any musical rolls today, wondering why that is
+```
+
+## 274 — Three-star favourites
+
+```text
+add a feature for up to 3 stars, and sort faves by 3 stars at the top by default
+```
+
+## 275 — Even devices usually enabled
+
+```text
+Most of the time I have the new checkbox checked ("One concrete reason is that Generate is drawing a full rack every time. Your saved range is 8–9 modules, but Generate currently caps the budget at eight, so it always aims for eight before adding movement. All families are at 100% chance, and it requests 12–16 movement routes. With Even devices now off and Sources and Resonators equally weighted, half of initial voice draws go to Halo or Aether. Generate checks that the result plays at a usable level. It doesn’t assess whether a delayed line has room between notes, whether a drone holds together, or what you’ve favourited. There’s no daily seed. Those settings explain why a run of busy or similar patches is plausible, though I can’t establish what changed since yesterday.")
+```

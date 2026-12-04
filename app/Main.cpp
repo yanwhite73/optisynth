@@ -33,7 +33,26 @@ public:
 class App final : public JUCEApplication {
 public:
     const String getApplicationName() override {return "Optisynth";}
-    const String getApplicationVersion() override {return "0.0.86";}
+    const String getApplicationVersion() override {return "0.0.87";}
+    void awaitGeneratedOutput(GenerationOutputCheck* check,double deadline){
+        if(!check->generatedPatchReady()){
+            if(Time::getMillisecondCounterHiRes()>=deadline){
+                std::fprintf(stderr,"Generated patch was not ready within 30 seconds\n");
+                setApplicationReturnValue(1);quit();return;
+            }
+            Timer::callAfterDelay(50,[this,check,deadline]{awaitGeneratedOutput(check,deadline);});
+            return;
+        }
+        // Exclude device startup, the previous rack and its 5 ms crossfade.
+        Timer::callAfterDelay(200,[check]{check->metering.store(true);});
+        Timer::callAfterDelay(3100,[this,check]{
+            auto* device=check->deviceManager.getCurrentAudioDevice();
+            std::printf("Generate from audio off: device %s, %d callbacks, peak %.5f (muted after measurement)\n",
+                device?device->getName().toRawUTF8():"unavailable",check->callbacks.load(),check->highest.load());
+            if(!device || !check->callbacks.load() || check->highest.load()<.005f)setApplicationReturnValue(1);
+            quit();
+        });
+    }
     void initialise(const String& args) override {
         // Native checks keep their settings and preset library inside the snapshot folder,
         // starting empty each run; the user's own files are never touched.
@@ -65,15 +84,7 @@ public:
                 if(auto* roll=check->button(*check,"Randomise"))roll->onClick();
                 if(auto* generate=check->button(*check,"Generate new patch"))generate->onClick();
                 else {std::fprintf(stderr,"Generate button unavailable\n");setApplicationReturnValue(1);quit();return;}
-                // Exclude device startup, the previous rack and its 5 ms crossfade.
-                Timer::callAfterDelay(200,[check]{check->metering.store(true);});
-                Timer::callAfterDelay(3100,[this,check]{
-                    auto* device=check->deviceManager.getCurrentAudioDevice();
-                    std::printf("Generate from audio off: device %s, %d callbacks, peak %.5f (muted after measurement)\n",
-                        device?device->getName().toRawUTF8():"unavailable",check->callbacks.load(),check->highest.load());
-                    if(!device || !check->callbacks.load() || check->highest.load()<.005f)setApplicationReturnValue(1);
-                    quit();
-                });
+                awaitGeneratedOutput(check,Time::getMillisecondCounterHiRes()+30000.);
             });
             return;
         }

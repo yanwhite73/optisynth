@@ -202,6 +202,7 @@ public:
         }
         g.setColour(optiui::theme::line);g.drawHorizontalLine(toolsTab.getToggleState()?565:487,16.f,float(getWidth()-16));
     }
+    void setFeedback(const juce::String& text){feedback.setText(text,juce::dontSendNotification);}
     void setUndoEnabled(bool enabled){restore.setEnabled(enabled);}
     void showChanges(const optisynth::RackDocument& before,const optisynth::RackDocument& after){changes.show(before,after);resized();}
     void clearChanges(const juce::String& note){changes.clear(note);resized();}

@@ -10,6 +10,10 @@ and the current status. It is not cancelled by later requests (request 136).
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.87 — Randomise responsiveness
+
+Generate, Vary and module dice now audition their candidates on a background worker. The patch keeps playing and controls stay editable. Editing the patch while its roll is being checked takes precedence. The checked result and Undo appear when the new sound is installed. [Native latency check](../../build/reviews/randomise-0.0.87/randomise-latency.txt)
+
 ## 0.0.86 — Agate random sampler
 
 In Browse, search **Agate**. **Generative bells** (Sequence) uses two sets of gates and pentatonic pitches to play a bell and a string. **Wandering chord** (Drone) moves a Carillon chord with two slow control signals. Agate is also available in Add module. [Port, controls and checks](../research/modules/WARPS_MARBLES_TIDES.md#marbles-random-sampler)
