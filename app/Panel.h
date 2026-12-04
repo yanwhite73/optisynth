@@ -43,6 +43,7 @@ Colour panelColour(const std::string& id) {
     if(id=="resonator.modal_synth")return Colour(0xffe3e0d8);   // Aether: off-white
     if(id=="resonator.carillon")return Colour(0xff2c2f33);       // Carillon: dark slate, so the ring lights read
     if(id=="osc.murmur")return Colour(0xffd8d3e2);               // Murmur: pale lilac (requests 253-254)
+    if(id=="mod.random_sampler")return Colour(0xffe3dccd);       // Agate: pale stone (request 268)
     if(id=="fx.meta_modulator")return Colour(0xffcfd6dc);                 // Twill: pale blue-grey (request 268)
     if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
@@ -433,7 +434,9 @@ struct Jack : Button {
         g.setColour(Colour(0xff16181a));g.fillEllipse(cx-10,cy-10,20,20);
         g.setColour(over||down?Colour(0xfff0c76c):Colour(0xffc2c3bd));g.drawEllipse(cx-8.5f,cy-8.5f,17,17,2.4f);
         g.setColour(connected?(port.type==SignalType::Control?Colour(0xfff0c76c):teal):Colour(0xff080a0c));g.fillEllipse(cx-4,cy-4,8,8);
-        g.setColour(output?(text==ink?paper:ink):text);g.setFont(font(text::jack));g.drawFittedText(String(port.id).replaceCharacter('_',' ').toUpperCase(),0,23,getWidth(),13,Justification::centred,1,.8f);
+        auto legend=String(port.id).replaceCharacter('_',' ').toUpperCase();
+        if(port.id=="t_clock"||port.id=="x_clock")legend=legend.substring(0,1)+" CLK";
+        g.setColour(output?(text==ink?paper:ink):text);g.setFont(font(text::jack));g.drawFittedText(legend,0,23,getWidth(),13,Justification::centred,1,.8f);
         if(output){Path arrow;arrow.addTriangle(cx+10,9,cx+10,15,cx+14,12);g.fillPath(arrow);}
     }
 };
@@ -603,6 +606,11 @@ inline const Faceplate* faceplate(const std::string& type) {
                          {"Pitch memory",95,{"root","scale","spread","pitch_drift","pitch_take"}}}},
         {"analog.dual_lpg",{{"Gate opening",145,{"a_control","b_control"}},{"Damping",95,{"a_damp","b_damp"}},
                              {"Key strike",70,{"a_keys","b_keys"}}}},
+        // Request 268: Agate, laid out as the hardware: t on the left, deja vu in the middle, X on the right,
+        // then the button states and the settings the hardware reaches by holding a button.
+        {"mod.random_sampler",{{"t",95,{"rate","t_bias","jitter"}},{"Deja vu",95,{"deja_vu","length"}},{"X",95,{"spread","x_bias","steps"}},
+                               {"t modes",65,{"t_model","t_range","t_deja_vu","reset_mode"}},{"X modes",65,{"x_deja_vu","x_mode","x_range","x_external","scale"}},
+                               {"Gates and Y (hold a button on the hardware)",70,{"gate_length","gate_random","y_rate","y_spread","y_bias","y_steps"}}}},
         // Request 268: Twill, laid out as the hardware: Algorithm large, Timbre, the two levels, then the button's states.
         {"fx.meta_modulator",{{"Algorithm",140,{"algorithm","timbre"}},{"Levels",95,{"level1","level2"}},{"Oscillator and mode",70,{"oscillator","mode"}}}},
         // Requests 253-254: Murmur. The hardware's controls first, then Optisynth's voice section.

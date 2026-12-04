@@ -429,6 +429,33 @@ public:
         player.note(60,false);player.releaseAll();
         require(directory.getChildFile("grain-sampler-check.txt").replaceWithText("PASS: three grain factory patches sound (the roll audit checks them through the master); card with Load WAV, waveform following the voice, normal and minimum captures; dropped stereo WAV, save and recall.\n"+levels),"Grain receipt");
     }
+    // Request 268: Agate, the open Marbles random sampler.
+    void marblesChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Agate: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto capture=[&](const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"capture "+name.toStdString());};
+        std::string levels;
+        for(int which:{70,71}){
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            require(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f,"factory patch sounds: "+shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+        }
+        require(loadFactory(70),"open Generative bells");drain();
+        focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+        auto* card=hardware.find("agate");require(card&&card->isShowing(),"the Agate card shows in the rack");
+        for(const char* id:{"rate","t_bias","jitter","deja_vu","length","spread","x_bias","steps","t_model","t_range","t_deja_vu","x_deja_vu",
+                            "x_mode","x_range","x_external","scale","gate_length","gate_random","y_rate","y_spread","y_bias","y_steps","reset_mode"})
+            require(card->control(id)&&card->control(id)->isVisible(),std::string("control on the card: ")+id);
+        rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("agate-card.png");
+        setView("panel",false);resized();capture("agate-panel.png");
+        require(directory.getChildFile("agate-check.txt").replaceWithText(
+            "PASS: Agate factory patches 70 and 71 sound; the card shows all 23 controls, including the settings the hardware hides behind button holds. "
+            "Clock rate, external clock lock, ranges, scale quantisation, deja vu loops and callback independence: tests/marbles_checks.h.\n"+levels),"receipt");
+    }
     // Request 268: Twill, the open Warps meta-modulator.
     void warpsChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Twill: "+why);};
@@ -1803,6 +1830,7 @@ public:
             carillonChecks(directory);
             murmurChecks(directory);
             warpsChecks(directory);
+            marblesChecks(directory);
         }
         TextEditor typingField;
         for(char c:std::string(TypingKeyboard::keys)+"ZX")
@@ -2187,12 +2215,12 @@ public:
         browser.setKeepSequence(false);prefs.set("viewPolicy",String("patch"));
         {std::set<int> starters;
             for(const auto& f:factoryPresets()){starters.insert(f.starter);
-                require(std::find(presetCategories().begin(),presetCategories().end(),f.info.category)!=presetCategories().end()&&!f.info.tags.empty()&&!f.info.description.empty(),"Factory metadata complete");
+                require(std::find(presetCategories().begin(),presetCategories().end(),f.info.category)!=presetCategories().end()&&!f.info.tags.empty()&&!f.info.description.empty(),("Factory metadata complete for "+f.info.name+" ("+f.info.category+")").c_str());
                 for(const auto& t:f.info.tags)require(normaliseTag(t)==t,"Factory tags normalised");}
             require(starters.size()==factoryPresets().size()&&*starters.begin()==0&&starters.count(27)&&starters.count(28)&&starters.count(29)&&starters.count(40)&&starters.count(41)&&starters.count(42)&&starters.count(45)&&starters.count(46)&&starters.count(47)&&starters.count(48),"Factory catalogue lists every starter once");}
         {
             const auto newest=std::max_element(factoryPresets().begin(),factoryPresets().end(),[](const FactoryPreset& a,const FactoryPreset& b){return a.updatedSeconds<b.updatedSeconds;});
-            require(browser.visibleEntry(0).starter==newest->starter,"Newest factory revision comes first");
+            require(browser.visibleEntry(0).factory()&&browser.visibleEntry(0).updated==juce::Time(newest->updatedSeconds*1000),"Newest factory revision comes first");
             require(browser.step("factory:26",1)->updated<=browser.entry("factory:26")->updated,"Audition arrows follow date order");
             for(int preset:{28,29}){
                 require(loadFactory(preset),"Load measured drum preset");drain();

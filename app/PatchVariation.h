@@ -635,6 +635,8 @@ public:
                                         "octave","tuning","keyboard","division","scale","traversal","steal","voices","unison","retrigger","buttons"};
             if(!model||std::any_of(std::begin(never),std::end(never),[&](const char* w){return k.find(w)!=std::string::npos;}))continue;
             if(n.type=="resonator.carillon" && (k=="odds_mode"||k=="evens_mode"))continue;   // 135|1 and 246|6 switches, request 245
+            // Request 268: Agate's reset mode changes what the Jitter and Steps inputs do; it is wiring, not sound.
+            if(n.type=="mod.random_sampler" && k=="reset_mode")continue;
             out.push_back(&p);
         }
         return out;
