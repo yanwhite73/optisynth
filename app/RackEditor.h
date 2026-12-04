@@ -223,7 +223,12 @@ public:
         tempo.setColour(Slider::trackColourId,Colours::transparentBlack);tempo.setColour(Slider::textBoxBackgroundColourId,Colour(0xff111416));
         tempo.setColour(Slider::textBoxOutlineColourId,Colour(0xff3c4449));tempo.setColour(Slider::textBoxTextColourId,paper);
         tempo.setTooltip("Tempo: drag sideways to change, click to type");
-        tempo.onValueChange=[this]{cancelLoading();document.tempo=float(tempo.getValue());player.tempo.store(document.tempo);};
+        tempo.onValueChange=[this]{
+            if(hosted && !document.usePatchTempo)return;
+            cancelLoading();
+            document.tempo=float(tempo.getValue());player.tempo.store(document.tempo);
+            if(hosted){presetDirty=true;updatePresetDisplay();}
+        };
         position.setFont(Font(FontOptions(Font::getDefaultMonospacedFontName(),13.f,Font::plain)));position.setColour(Label::textColourId,Colour(0xff8fd0c2));
         position.setJustificationType(Justification::centred);position.setTooltip("Position: bar . beat . sixteenth");
         position.setColour(Label::backgroundColourId,Colour(0xff111416));position.setColour(Label::outlineColourId,Colour(0xff3c4449));
@@ -245,7 +250,17 @@ public:
             audio.setTooltip("Audio is supplied by the host");
             play.setTooltip("Use the host transport");
             multiButton.setTooltip("One rack per instrument track");
-            tempo.setEnabled(false);
+            play.setVisible(false);restart.setVisible(false);
+            addAndMakeVisible(tempoSource);
+            tempoSource.setClickingTogglesState(true);
+            tempoSource.setColour(TextButton::buttonOnColourId,teal);
+            tempoSource.setColour(TextButton::textColourOnId,ink);
+            tempoSource.setTooltip("Use this patch's saved BPM for delays and sequencers. When off, follow the host BPM.");
+            tempoSource.onClick=[this]{
+                cancelLoading();
+                document.usePatchTempo=tempoSource.getToggleState();
+                presetDirty=true;updatePresetDisplay();updateTransport();
+            };
             syncHostedRack();
         }else{
             loadFactory(0);
@@ -278,7 +293,7 @@ public:
             if(!a.isVisible()||!b.isVisible())return;
             const auto r=a.getBounds().getUnion(b.getBounds()).toFloat().expanded(5,4);
             g.setColour(Colour(0xff24282b));g.fillRoundedRectangle(r,6);g.setColour(Colour(0xff30363a));g.drawRoundedRectangle(r,6,1);};
-        well(prevPreset,savePreset);well(play,position);well(audio,silence);
+        well(prevPreset,savePreset);well(hosted?tempoSource:play,position);well(audio,silence);
         g.setColour(paper);g.setFont(font(narrow?19.f:23.f));g.drawText("OPTISYNTH",24,rowOne-4,170,26,Justification::centredLeft);
         g.setFont(font(10.5f));g.setColour(teal);g.drawText("MODULAR  /  "+String(ProjectInfo::versionString),25,rowOne+21,170,14,Justification::centredLeft);
         const int right=getWidth()-324,top=bodyTop();
@@ -326,8 +341,11 @@ public:
         seqWindowButton.setButtonText(narrow?"":"Sequencer");drumWindowButton.setButtonText(narrow?"":"Drums");
         {   // Request 241: the layers and Mix show only with Multi on.
             seqRollButton.setButtonText(narrow?"":"Roll seq");   // icon only at narrow widths, like Browse and Save
-            std::vector<FlexItem> two{fixed(play,100),fixed(restart,34,6),fixed(tempo,116,6),fixed(seqRollButton,narrow?36.f:110.f,6),fixed(position,96,10),
-                fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),fixed(multiButton,narrow?52.f:64.f,12)};
+            std::vector<FlexItem> two;
+            if(hosted)two.push_back(fixed(tempoSource,140));
+            else{two.push_back(fixed(play,100));two.push_back(fixed(restart,34,6));}
+            two.insert(two.end(),{fixed(tempo,116,6),fixed(seqRollButton,narrow?36.f:110.f,6),fixed(position,96,10),
+                fixed(seqWindowButton,narrow?36.f:112.f,10),fixed(drumWindowButton,narrow?36.f:88.f,6),fixed(multiButton,narrow?52.f:64.f,12)});
             for(auto& b:layerButtons)b.setVisible(multiMode);mixButton.setVisible(multiMode);
             if(multiMode){two.push_back(fixed(layerButtons[0],30,4));for(int i=1;i<Player::layerCount;++i)two.push_back(fixed(layerButtons[size_t(i)],30));
                 two.push_back(fixed(mixButton,narrow?44.f:56.f,6));}
@@ -3493,6 +3511,7 @@ private:
         presetKey=state.preset;
         presetDirty=state.edited;
         hostRevision=state.revision;
+        updateTransport();
         gain.setValue(document.gain,dontSendNotification);
         refresh({});
         applyViewPolicy();
@@ -3527,7 +3546,7 @@ private:
     String pendingReplacementMessage;
     std::string currentView="modular",presetKey,pendingPreset;bool pendingMovement=false;bool presetDirty=false;
     Slider gain;TextEditor routes;Label status,keyboardHelp;
-    TextButton play{"Play seq"},restart{"Restart"};Slider tempo;Label position;
+    TextButton play{"Play seq"},restart{"Restart"},tempoSource{"Use patch tempo"};Slider tempo;Label position;
     std::unique_ptr<FileChooser> chooser;
     int movementFrame=0;
     bool refreshing=false,running=false,openPatternWhenReady=false,openPerformanceWhenReady=false,openReferenceWhenReady=false;
@@ -3656,7 +3675,7 @@ private:
         try{
             const auto* entry=browser.entry("factory:"+std::to_string(index));
             if(!entry)throw std::runtime_error("Unknown factory preset");
-            auto next=withCurrentSequence(document,readLibraryPatch(*entry),browser.keepCurrentSequence());
+            auto next=withCurrentSequence(document,readLibraryPatch(*entry),browser.keepCurrentSequence(),hosted!=nullptr);
             return commit(std::move(next),index==25?"gate":index==24?"prism":index==21?"gate":index==22||index==23?"delay":index==15||index==16||index==19||index==20?"filter":index>=8?"sequence":"source","factory:"+std::to_string(index));
         }catch(const std::exception& e){message(e.what(),true);return false;}
     }
@@ -4470,14 +4489,15 @@ private:
             writePresetFile(file,json);browser.rescan();message("Saved "+file.getFileNameWithoutExtension()+" in User library");return file;
         }catch(const std::exception& e){message(e.what(),true);return {};}
     }
+    double displayTempo() const {return hosted && !document.usePatchTempo?hosted->hostBpm():document.tempo;}
     void bindSequencePanel(ModulePanel& panel){
         if(panel.current=="seq.chord_arp")panel.saveArp.onClick=[this,id=panel.instance]{saveArpTake(id);};
         const auto playAction=[this]{if(!running)toggleAudio();if(running){player.cancelAudition();player.playing.store(!player.playing.load());updateTransport();}};
-        if(panel.referenceSequence){auto* view=panel.referenceSequence.get();view->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};view->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;}
-        if(panel.sequence){panel.sequence->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};panel.sequence->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};panel.sequence->onPlay=playAction;panel.sequence->onRestart=[this]{if(!hosted)player.restart();};}
+        if(panel.referenceSequence){auto* view=panel.referenceSequence.get();view->getTempo=[this]{return displayTempo();};view->changeTempo=[this](double value){if(!hosted || document.usePatchTempo)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;}
+        if(panel.sequence){panel.sequence->getTempo=[this]{return displayTempo();};panel.sequence->changeTempo=[this](double value){if(!hosted || document.usePatchTempo)tempo.setValue(value,sendNotificationSync);};panel.sequence->onPlay=playAction;panel.sequence->onRestart=[this]{if(!hosted)player.restart();};}
         if(panel.performance){const auto id=panel.instance;auto* view=panel.performance.get();
             for(const auto& n:document.graph.nodes)if(n.id==id)view->setData(n.performance?*n.performance:defaultPerformance());
-            view->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};view->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;view->onRestart=[this]{if(!hosted)player.restart();};
+            view->getTempo=[this]{return displayTempo();};view->changeTempo=[this](double value){if(!hosted || document.usePatchTempo)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;view->onRestart=[this]{if(!hosted)player.restart();};
             view->dataChanged=[this,id](const PerformanceData& data){cancelLoading();validatePerformance(data);auto saved=std::make_shared<const PerformanceData>(data);
                 for(auto& n:document.graph.nodes)if(n.id==id)n.performance=saved;
                 if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
@@ -4491,7 +4511,7 @@ private:
                 int kit=0;for(const auto& p:n.parameters)if(p.first=="kit")kit=int(std::lround(p.second));
                 view->setData(n.drum?*n.drum:*drumFactoryArrangement(kit));
             }
-            view->getTempo=[this]{return hosted?hosted->hostBpm():double(document.tempo);};view->changeTempo=[this](double value){if(!hosted)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;
+            view->getTempo=[this]{return displayTempo();};view->changeTempo=[this](double value){if(!hosted || document.usePatchTempo)tempo.setValue(value,sendNotificationSync);};view->onPlay=playAction;
             view->dataChanged=[this,id](const drum::Arrangement& data){cancelLoading();drum::validate(data);auto saved=std::make_shared<const drum::Arrangement>(data);
                 for(auto& n:document.graph.nodes)if(n.id==id)n.drum=saved;
                 if(!presetDirty){presetDirty=true;updatePresetDisplay();}else recordHostEdit();
@@ -5170,7 +5190,11 @@ private:
         const double now=Time::getMillisecondCounterHiRes();const auto count=hosted?hosted->audioBlocks():callbacks.load(std::memory_order_relaxed);
         if(count!=lastCallbacks){lastCallbacks=count;lastCallbackAt=now;}
         const bool flowing=(hosted||running)&&count>0&&now-lastCallbackAt<500;
-        if(hosted)tempo.setValue(hosted->hostBpm(),dontSendNotification);
+        if(hosted){
+            tempoSource.setToggleState(document.usePatchTempo,dontSendNotification);
+            tempo.setEnabled(document.usePatchTempo);
+            tempo.setValue(displayTempo(),dontSendNotification);
+        }
         audio.setToggleState(running,dontSendNotification);
         audio.setButtonText(hosted?"Host audio":!running?"Audio off":flowing?"Audio on":"Audio stalled");
         audio.setColour(TextButton::textColourOnId,flowing?paper:Colour(0xffffb180));

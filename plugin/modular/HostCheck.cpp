@@ -103,6 +103,35 @@ double rms(const std::vector<float>& x) {
     for(float y:x)sum+=y*y;
     return std::sqrt(sum/x.size());
 }
+void checkDelayTempo(VST3PluginFormat& format,PluginDescription& type){
+    Session host(format,type,48000),local(format,type,48000);
+    auto rack=JSON::parse(rackState(*host.rack));
+    rack.getDynamicObject()->setProperty("tempo",80);
+    rack["nodes"].getArray()->add(JSON::parse(R"({"id":"echo","type":"fx.dual_loop","parameters":{"a_time":5,"a_feedback":0}})"));
+    rack["connections"].getArray()->add(JSON::parse(R"({"from":{"node":"vca","port":"out"},"to":{"node":"echo","port":"a"}})"));
+    rack.getDynamicObject()->setProperty("outputs",JSON::parse(R"([{"node":"echo","port":"wet_a"}])"));
+    host.state(patchState(JSON::toString(rack)));
+    rack.getDynamicObject()->setProperty("usePatchTempo",true);
+    local.state(patchState(JSON::toString(rack)));
+    auto onset=[](const std::vector<float>& audio){
+        auto it=std::find_if(audio.begin(),audio.end(),[](float x){return std::abs(x)>.0001f;});
+        check(it!=audio.end(),"Delay did not echo the input note");
+        return int(it-audio.begin())/2;
+    };
+    check(JSON::parse(rackState(*host.rack))["outputs"][0]["node"].toString()=="echo","Host delay fixture did not load");
+    check(bool(JSON::parse(rackState(*local.rack))["usePatchTempo"]),"Patch tempo fixture did not load");
+    // Settle the graph crossfade before playing the test note.
+    Session direct(format,type,48000);
+    for(auto* session:{&direct,&host,&local})session->play(4800,false);
+    const int dry=onset(direct.play(4000,false,true));
+    const int hostDelay=onset(host.play(40000,false,true))-dry;
+    const int patchDelay=onset(local.play(40000,false,true))-dry;
+    std::cout<<"Measured quarter-note delays in frames: "<<hostDelay<<" and "<<patchDelay<<" (dry onset "<<dry<<")\n";
+    check(std::abs(hostDelay-24000)<=2 && std::abs(patchDelay-36000)<=2,"Quarter-note echo missed the selected tempo");
+    std::cout<<"PASS Dual looping delay quarter-note echoes at "<<hostDelay/48.<<" ms (120 host BPM) and "
+             <<patchDelay/48.<<" ms (80 patch BPM)\n";
+}
+
 }
 int main(int argc,char** argv) {
     ScopedJuceInitialiser_GUI gui;
@@ -116,6 +145,7 @@ int main(int argc,char** argv) {
         format.findAllTypesForFile(types,bundle.getFullPathName());
         check(types.size()==1 && types[0]->name=="Optisynth" && types[0]->isInstrument,"Wrong VST3 identity");
         checkRatings();
+        checkDelayTempo(format,*types[0]);
         if(argc>=4){
             Session editor(format,*types[0],48000);
             checkHostWindow(*editor.rack,File::getCurrentWorkingDirectory().getChildFile(argv[3]),
@@ -169,6 +199,20 @@ int main(int argc,char** argv) {
         timing.play(48000,true);
         check(rms(timing.play(40000,true))<1.e-5,"Wrapped rest or host tempo failed");
         check(rms(timing.play(16000,true))>.0001,"Step three failed after loop wrap");
+        sparse.getDynamicObject()->setProperty("tempo",120);
+        sparse.getDynamicObject()->setProperty("usePatchTempo",true);
+        Session fixed(format,*types[0],48000),reference(format,*types[0],48000);
+        for(auto* instance:{&fixed,&reference}){
+            instance->state(patchState(JSON::toString(sparse)));
+            instance->sample=48000; // one second from song start: patch beat two
+        }
+        fixed.bpm=60;
+        auto playing=fixed.play(16000,true);
+        check(rms(playing)>.0001 && playing==reference.play(16000,true),"Patch tempo mid-song start failed");
+        fixed.bpm=160;
+        check(fixed.play(48000,true)==reference.play(48000,true),"Host tempo change disturbed patch sequence");
+        fixed.sample=reference.sample=0;
+        check(fixed.play(80000,true)==reference.play(80000,true),"Patch tempo loop recall mismatch");
         const String missing=R"({"format":"optisynth.rack","version":4,"gain":0.25,"tempo":120,
           "nodes":[{"id":"sample","type":"sample.player","parameters":{}}],"connections":[],
           "samples":{"sample":{"path":"/missing-optisynth-host-check/clip.wav","fingerprint":""}},

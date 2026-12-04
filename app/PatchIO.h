@@ -29,6 +29,7 @@ struct RackDocument { GraphSpec graph; float gain=.25f; std::map<std::string,Sam
     std::vector<std::vector<std::string>> rows;   // request 72: rack rows chosen by hand; empty = wrap to the window
     std::set<std::string> rollLocks; // Whole modules or individual controls protected from rolls.
     std::map<std::string,ModuleDiceRange> diceRanges;
+    bool usePatchTempo=false;
 };
 inline SpectralPtr effectiveSpectral(const RackDocument& d,const std::string& id){
     auto state=d.spectral.find(id);if(state==d.spectral.end()||!state->second)return {};
@@ -1133,7 +1134,7 @@ inline bool hasClockedPattern(const RackDocument& patch) {
         return node.type.rfind("seq.", 0) == 0 || node.type == "drum.machine";
     });
 }
-inline RackDocument withCurrentSequence(const RackDocument& current, RackDocument next, bool keepSequence) {
+inline RackDocument withCurrentSequence(const RackDocument& current, RackDocument next, bool keepSequence, bool keepPatchTempo=false) {
     auto isSequence = [](const NodeSpec& n) { return n.type.rfind("seq.", 0) == 0; };
     // Optidrummer (request 231) carries its own sequencer, so its patches load as saved.
     if (!keepSequence || hasClockedPattern(next))
@@ -1163,7 +1164,7 @@ inline RackDocument withCurrentSequence(const RackDocument& current, RackDocumen
     }
     next.graph.nodes.insert(next.graph.nodes.begin(), *seq);
     if(auto it=current.diceRanges.find(seq->id);it!=current.diceRanges.end())next.diceRanges.emplace(*it);
-    next.tempo = current.tempo;
+    if(!keepPatchTempo && !next.usePatchTempo)next.tempo = current.tempo;
     return next;
 }
 inline RackDocument chooseStarter(const RackDocument& current,int index,bool keepSequence){
@@ -1319,6 +1320,7 @@ inline Endpoint readEndpoint(const juce::var& v) {
 }
 inline juce::var rackJSON(const RackDocument& document) {
     auto* root=new juce::DynamicObject;root->setProperty("format","optisynth.rack");root->setProperty("version",6);root->setProperty("gain",document.gain);root->setProperty("tempo",document.tempo);
+    if(document.usePatchTempo)root->setProperty("usePatchTempo",true);
     auto* assets=new juce::DynamicObject;
     for(const auto& s:document.samples){auto* ref=new juce::DynamicObject;ref->setProperty("path",juce::String(s.second.path));ref->setProperty("fingerprint",juce::String(s.second.fingerprint));assets->setProperty(juce::Identifier(s.first),juce::var(ref));}
     root->setProperty("samples",juce::var(assets));
@@ -1418,6 +1420,10 @@ inline RackDocument readRack(const juce::var& value) {
     if(!value.isObject()||!value["version"].isInt()||int(value["version"])<1||int(value["version"])>6)throw std::invalid_argument("Unsupported patch version");
     RackDocument d;d.gain=number(value["gain"]);
     if(int(value["version"])>=4){d.tempo=number(value["tempo"]);if(d.tempo<20||d.tempo>300)throw std::invalid_argument("Tempo outside range");}
+    if(value.hasProperty("usePatchTempo")){
+        if(!value["usePatchTempo"].isBool())throw std::invalid_argument("Invalid patch tempo source");
+        d.usePatchTempo=bool(value["usePatchTempo"]);
+    }
     if(d.gain<0||d.gain>1)throw std::invalid_argument("Output gain outside range");
     if(value["format"].toString()=="optisynth.instrument") {
         if(int(value["version"])!=1)throw std::invalid_argument("Unsupported legacy patch version");

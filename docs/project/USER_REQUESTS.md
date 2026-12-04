@@ -2842,3 +2842,9 @@ Supersedes the role-based proposal in request 294. Eligibility depends on device
 ```text
 my favourites are not present
 ```
+
+## 297 — Use the tempo saved with a patch
+
+```text
+when a patch depends on a tempo, eg with delay times, there should be an option to use patch tempo
+```

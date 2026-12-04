@@ -45,6 +45,7 @@ public:
         clearKeys();
         player.bend = player.wheel = 0;
         expectedBeat.reset();
+        expectedSeconds.reset();
         wasPlaying = false;
     }
     void releaseResources() override { reset(); }
@@ -126,7 +127,7 @@ public:
         state.document=doc;
         state.preset=preset;
         state.edited=edited;
-        patchTempo=doc.tempo;
+        tempoChoice.store({doc.tempo,doc.usePatchTempo});
         player.gain=doc.gain;
         notifyHost=true;
     }
@@ -139,7 +140,7 @@ public:
         state.routes=std::move(routes);
         state.active=int(runtime->activeModules());
         player.gain=doc.gain;
-        patchTempo=doc.tempo;
+        tempoChoice.store({doc.tempo,doc.usePatchTempo});
         state.error.clear();
         unavailableState.clear();
         player.publish(std::move(runtime),movement);
@@ -160,7 +161,7 @@ private:
         next.document=std::move(doc);
         const ScopedLock guard(stateLock);
         player.gain=next.document.gain;
-        patchTempo=next.document.tempo;
+        tempoChoice.store({next.document.tempo,next.document.usePatchTempo});
         player.publish(std::move(runtime));
         unavailableState.clear();
         next.revision=++generation;
@@ -175,21 +176,37 @@ private:
         auto* head = getPlayHead();
         const auto position = head != nullptr ? head->getPosition() : Optional<AudioPlayHead::PositionInfo>{};
         bool running = position && position->getIsPlaying();
-        double bpm = patchTempo.load();
+        const auto choice=tempoChoice.load(std::memory_order_relaxed);
+        double hostTempo=choice.bpm;
         int beats = 4, unit = 4;
         std::optional<double> seek;
-        if (position) {
-            if (auto t = position->getBpm(); t && std::isfinite(*t) && *t >= 1 && *t <= 1000) bpm = *t;
-            if (auto sig = position->getTimeSignature()) { beats = sig->numerator; unit = sig->denominator; }
-            if (auto beat = position->getPpqPosition(); beat && std::isfinite(*beat)) {
-                const double beatPerSample = bpm / (60 * hostRate);
-                if (!expectedBeat || running != wasPlaying || std::abs(*beat - *expectedBeat) > 2 * beatPerSample)
-                    seek = *beat;
-                expectedBeat = *beat + (running ? frames * beatPerSample : 0);
-            } else expectedBeat.reset();
-        } else expectedBeat.reset();
-        currentBpm=bpm;
-        player.hostTransport(running, bpm, beats, unit, seek);
+        std::optional<double> hostBeat,seconds;
+        if(position){
+            if(auto t=position->getBpm();t && std::isfinite(*t) && *t>=1 && *t<=1000)hostTempo=*t;
+            if(auto sig=position->getTimeSignature()){beats=sig->numerator;unit=sig->denominator;}
+            if(auto p=position->getPpqPosition();p && std::isfinite(*p))hostBeat=*p;
+            if(auto sample=position->getTimeInSamples())seconds=double(*sample)/hostRate;
+            else if(auto t=position->getTimeInSeconds();t && std::isfinite(*t))seconds=*t;
+        }
+        const double bpm=choice.usePatch?choice.bpm:hostTempo;
+        const double blockSeconds=running?frames/hostRate:0.;
+        const bool changed=running!=wasPlaying || choice.usePatch!=wasPatchTempo;
+        // In patch mode the local beat advances in seconds at the saved BPM.
+        // Host tempo automation must not drag it back onto the host's PPQ grid.
+        if(choice.usePatch && seconds){
+            if(changed || !expectedSeconds || std::abs(*seconds-*expectedSeconds)>2./hostRate)
+                seek=*seconds*bpm/60.;
+        }else if(hostBeat){
+            if(changed || !expectedBeat || std::abs(*hostBeat-*expectedBeat)>2.*hostTempo/(60.*hostRate))
+                seek=choice.usePatch?*hostBeat*bpm/hostTempo:*hostBeat;
+        }
+        expectedSeconds=seconds;
+        expectedBeat=hostBeat;
+        if(expectedSeconds)*expectedSeconds+=blockSeconds;
+        if(expectedBeat)*expectedBeat+=blockSeconds*hostTempo/60.;
+        currentBpm=hostTempo;
+        player.hostTransport(running,bpm,beats,unit,seek);
+        wasPatchTempo=choice.usePatch;
         wasPlaying = running;
     }
     void clearKeys() {
@@ -237,7 +254,11 @@ private:
     struct KeyEvent {int note;float velocity;};
     std::array<KeyEvent,256> keyEvents{};
     AbstractFifo uiKeys{int(keyEvents.size())};
-    std::atomic<float> patchTempo{120};
+    struct TempoChoice {float bpm; uint32_t usePatch;};
+    static_assert(std::atomic<TempoChoice>::is_always_lock_free);
+    std::atomic<TempoChoice> tempoChoice{TempoChoice{120,0}};
+    std::optional<double> expectedSeconds;
+    bool wasPatchTempo=false;
     double hostRate = 48000;
     std::optional<double> expectedBeat;
     std::array<uint64_t,128> order{};

@@ -103,6 +103,14 @@ void checkHostWindow(juce::AudioPluginInstance& plugin,const juce::File& folder,
             require([browse accessibilityPerformPress],"Browser did not close");
             dispatchFor(.1);
         }
+        id source=window.findControl(@"Use patch tempo");
+        require([source accessibilityPerformPress],"Tempo source button did not accept a press");
+        dispatchFor(.08);
+        require(bool(state()["usePatchTempo"]),"Tempo choice missing from saved rack");
+        id bpm=window.findControl(@"Tempo: drag sideways to change, click to type",NSAccessibilitySliderRole);
+        [bpm setAccessibilityValue:@"87.5"];
+        dispatchFor(.05);
+        require(std::abs(double(state()["tempo"])-87.5)<.01,"Patch BPM edit did not reach the saved rack");
         window.bypassFilter();
         bool bypassed=false;
         const auto editedState=state();
@@ -119,14 +127,17 @@ void checkHostWindow(juce::AudioPluginInstance& plugin,const juce::File& folder,
         Window window(plugin);
         require(double(state()["gain"])==editedGain,"Reopening editor reset rack");
         require(window.findControl(@"Enable filter")!=nil,"Filter bypass did not survive reopening the editor");
+        id source=window.findControl(@"Use patch tempo");
+        require([[source accessibilityValue] isEqual:@"On"] || [[source accessibilityValue] isEqual:@YES],"Tempo source was lost on editor reopen");
         restore();
         dispatchFor(.25);
+        require([[source accessibilityValue] isEqual:@"Off"] || [[source accessibilityValue] isEqual:@NO],"Legacy patch failed to restore host tempo mode");
         window.capture(folder.getChildFile("rack-recalled.png"));
         window.setGain(.33);
         const auto recalled=state();
         require(recalled["nodes"][0]["type"].toString()=="seq.pattern" &&
                 std::abs(double(recalled["gain"])-.33)<.002,"Open editor failed to rebind to restored sequencer");
     }
-    std::cout<<"PASS native editor attachment, resize, filter bypass, gain edit "<<initialGain<<" -> "<<editedGain
+    std::cout<<"PASS native editor attachment, patch tempo selection and BPM recall, resize, filter bypass, gain edit "<<initialGain<<" -> "<<editedGain
              <<", close/reopen and live rack state restore\n";
 }
