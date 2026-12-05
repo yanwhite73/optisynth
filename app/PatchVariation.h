@@ -9,7 +9,7 @@
 #include <random>
 
 namespace optisynth {
-enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch, cv, repair, rerollRoutes };
+enum class Roll { module, patch, subset, modulation, cable, chain, reroll, newPatch, cv, repair, rerollRoutes, deviceRouting };
 
 // Requests 172, 179, 180: Optimystery-style range controls. See docs/architecture/ROLL_RANGES.md.
 enum RollFamily { kSources, kResonators, kFilters, kEnvelopes, kModulation, kEffects, kSequencers, kRollFamilies };
@@ -293,6 +293,7 @@ public:
         }
         s.validate();
         const auto active=compileGraph(d.graph,registry).nodes;
+        if(mode==Roll::deviceRouting)return deviceRouting(d,active,registry,s,focus);
         if(mode==Roll::chain) return chain(d,active,registry,s);
         if(mode==Roll::cable) return cable(d,active,registry);
         if(mode==Roll::reroll) return reroll(d,s);
@@ -386,10 +387,20 @@ public:
         // from the LFO range when there are none. Without it, routing is never touched (request 213).
         std::string routing;
         if(mode==Roll::patch&&s.varyRoutes){
+            std::string sequencer;
+            for(int i:modules)if(isSequencerModule(d.graph.nodes[size_t(i)].type)){
+                sequencer=d.graph.nodes[size_t(i)].id;break;
+            }
             const bool generated=std::any_of(d.graph.modulations.begin(),d.graph.modulations.end(),[&](const Modulation& m){
                 return rollMovement(m.source.node)&&!locked(d,m.source.node)&&!locked(d,m.destination.node,m.destination.port);});
             try{routing=generated?rerollRoutes(d,registry,s):modulation(d,compileGraph(d.graph,registry).nodes,registry,s,true);}
             catch(const std::invalid_argument&){}
+            // Also give a participating score a route from its own outputs.
+            if(!sequencer.empty()){
+                try{const auto edit=deviceRouting(d,compileGraph(d.graph,registry).nodes,registry,s,sequencer);
+                    routing+=(routing.empty()?"":"; ")+edit;}
+                catch(const std::invalid_argument&){}
+            }
         }
         if(!edits&&!models&&!sequences&&routing.empty()) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
         std::string out="Varied "+std::to_string(edits)+" controls across "+std::to_string(modules.size())+" module(s)";
@@ -1241,6 +1252,65 @@ private:
         const auto added=modulation(d,compileGraph(d.graph,registry).nodes,registry,lfo,true);
         return "Rerolled "+std::to_string(count)+(count==1?" route: ":" routes: ")+added;
     }
+    // A routing die edits one edge touching this instance. Existing manual cables,
+    // note data and parameter values stay intact, except for the chosen socket's source.
+    std::string deviceRouting(RackDocument& d,const std::vector<int>& active,const Registry& registry,
+                              const RollSettings& s,const std::string& focus){
+        auto& g=d.graph;
+        const auto voice=voiceNodes(g,registry);
+        std::vector<Connection> cables,movements;
+        for(int i:active){
+            const auto& dest=g.nodes[size_t(i)];
+            if(locked(d,dest.id)||dest.bypassed)continue;
+            const auto& type=definition(registry,dest.type);
+            const auto skip=downstream(g,dest.id);
+            for(const auto& input:type.inputs){
+                const Endpoint target{dest.id,input.id};
+                const auto old=std::find_if(g.connections.begin(),g.connections.end(),[&](const auto& c){return same(c.destination,target);});
+                if(old!=g.connections.end() && (locked(d,old->source.node)||locked(d,old->source.node,old->source.port)))continue;
+                if(locked(d,dest.id,input.id))continue;
+                if(input.type==SignalType::Control){
+                    const auto* link=socketLink(dest.type,input.id);
+                    if(link && locked(d,dest.id,link->amount))continue;
+                    if(!socketHeard(dest,input.id) || (!gateInput(input.id)&&input.id!="v_oct"&&!cvSocket(input)))continue;
+                    for(const auto& src:controlSources(d,registry,s,voice,target,true,false))
+                        if(!locked(d,src.node,src.port) && (src.node==focus||dest.id==focus) && (old==g.connections.end()||!same(src,old->source)))cables.push_back({src,target});
+                }else{
+                    for(const auto& src:g.nodes){
+                        if(src.id!=focus && dest.id!=focus)continue;
+                        if(src.bypassed || locked(d,src.id) || skip.count(src.id) || (voice.count(src.id)&&!voice.count(dest.id)))continue;
+                        for(const auto& out:definition(registry,src.type).outputs){
+                            const Endpoint from{src.id,out.id};
+                            if(out.type==input.type && out.channels==input.channels && scoreOutput(src,out.id)
+                                && !locked(d,src.id,out.id) && (old==g.connections.end() || !same(from,old->source)))
+                                cables.push_back({from,target});
+                        }
+                    }
+                }
+            }
+            if(isSequencerModule(dest.type))continue;
+            auto sources=controlSources(d,registry,s,voice,{dest.id,""},false,false);
+            if(dest.id!=focus)sources.erase(std::remove_if(sources.begin(),sources.end(),[&](const Endpoint& src){
+                return src.node!=focus;
+            }),sources.end());
+            if(sources.empty())continue;
+            for(const auto* param:controls(d,dest)){
+                const Endpoint target{dest.id,param->id};
+                for(const auto& from:sources){
+                    const bool duplicate=std::any_of(g.modulations.begin(),g.modulations.end(),[&](const Modulation& m){
+                        return same(m.source,from)&&same(m.destination,target);
+                    });
+                    if(!duplicate && !locked(d,from.node,from.port))movements.push_back({from,target});
+                }
+            }
+        }
+        if(cables.empty() && movements.empty())throw std::invalid_argument("No compatible new routing for "+focus);
+        const bool wire=movements.empty() || (!cables.empty() && chance(50));
+        const auto edit=pick(wire?cables:movements);
+        if(wire)setRackConnection(g,edit.destination,edit.source);
+        else g.modulations.push_back({edit.source,edit.destination,real(s.depthMin,s.depthMax)*.01f});
+        return edit.source.node+" / "+edit.source.port+" to "+edit.destination.node+" / "+edit.destination.port;
+    }
     std::string cable(RackDocument& d,const std::vector<int>& active,const Registry& registry){
         auto& g=d.graph;
         std::vector<Connection> options;
@@ -1335,8 +1405,8 @@ struct RollOutcome { std::optional<RackDocument> doc; std::string result,lastRea
 inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,Roll mode,const std::string& focus,RollSettings s,const Registry& registry,const std::vector<std::string>& displayed={}){
     RollOutcome out;
     // Request 203: targeted edits must also be heard. Movements and cables are judged over 6 s.
-    const bool targeted=mode==Roll::chain||mode==Roll::cable||mode==Roll::module||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes;
-    const double seconds=mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes?6.0:3.0;
+    const bool targeted=mode==Roll::deviceRouting||mode==Roll::chain||mode==Roll::cable||mode==Roll::module||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes;
+    const double seconds=mode==Roll::deviceRouting||mode==Roll::modulation||mode==Roll::cv||mode==Roll::rerollRoutes?6.0:3.0;
     const auto beforeTake=rollRender(d,seconds);
     const auto& before=beforeTake.loudness;
     std::optional<double> noise;
@@ -1395,7 +1465,7 @@ inline RollOutcome rollChecked(PatchVariation& generator,const RackDocument& d,R
             if(!noise){try{noise=rollDifference(beforeTake.samples,rollRender(d,seconds).samples);}catch(const std::exception&){noise=0;}}
             out.moved=rollDifference(beforeTake.samples,afterTake.samples);
             out.audibilityJudged=*noise<-15;
-            if(!out.audibilityJudged && (mode==Roll::cv || mode==Roll::cable || mode==Roll::chain || mode==Roll::modulation || mode==Roll::rerollRoutes)){
+            if(!out.audibilityJudged && (mode==Roll::deviceRouting || mode==Roll::cv || mode==Roll::cable || mode==Roll::chain || mode==Roll::modulation || mode==Roll::rerollRoutes)){
                 if(reference.empty()){
                     reference=rollProfile(beforeTake);repeat=rollProfile(rollRender(d,seconds));
                     naturalVariation=rollProfileDistance(reference,repeat);

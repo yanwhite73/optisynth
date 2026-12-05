@@ -18,6 +18,10 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## Module routing dice in standalone 0.0.97 and VST3 0.1.5
+
+Use **Route** beside a module under **Randomise → Module & wiring**, or open its menu and choose **Roll this module's routing**. Dice settings can make routing the default for a single module. A sequencer can send notes or active control lanes to a new destination while keeping its score. [Routing dice](../architecture/ROLL_RANGES.md#routing-dice)
+
 ## Compact rack and patching utilities
 
 Modular view stacks LFOs and other small devices at half and third rack heights in automatic rows. Browse **Utilities / Reed current** and press **Play seq** to hear an envelope bring a free-running LFO into the filter cutoff on each note. The same envelope opens the audio VCA. Search Add module for **CV Polarizer** (Modulation) and **Notch Morph VCF** (Filters). [Rack layout](../ui/SYNTH_PANEL_AND_PRESETS.md#compact-rack-cards-request-300) · [Utility design](../research/modules/MODULE_FIDELITY_REVIEW.md#patching-utilities-request-301)

@@ -6,7 +6,7 @@ public:
     using Range=optisynth::ModuleDiceRange;
     using Update=std::function<void(std::optional<Range>)>;
 
-    ModuleDiceEditor(const juce::String& module,Range defaults,std::optional<Range> stored,bool score,Update save)
+    ModuleDiceEditor(const juce::String& module,Range defaults,std::optional<Range> stored,bool score,Update save,bool wire,std::function<void(bool)> chooseWiring)
         : inherited(defaults), sequence(score), change(std::move(save)) {
         label(title,module+" dice",16,9,355,28);
         title.setFont(juce::Font(19.f,juce::Font::bold));
@@ -38,18 +38,26 @@ public:
                 change(values());
             };
         }
+        addAndMakeVisible(routing);
+        routing.setButtonText("Roll routing instead of "+juce::String(score?"score":"controls"));
+        routing.setBounds(16,227,354,28);
+        routing.setToggleState(wire,juce::dontSendNotification);
+        routing.onClick=[this,chooseWiring]{
+            chooseWiring(routing.getToggleState());
+            display(values());
+        };
         display(stored.value_or(defaults));
         custom.onClick=[this]{
             display(inherited);
             change(custom.getToggleState()?std::optional<Range>(values()):std::nullopt);
         };
-        setSize(382,229);
+        setSize(382,266);
     }
     void paint(juce::Graphics& g) override {g.fillAll(juce::Colour(0xff252c30));}
     Range values() const {
         return {int(fields[0].getValue()),int(fields[1].getValue()),int(fields[2].getValue()),int(fields[3].getValue())};
     }
-    juce::ToggleButton custom;
+    juce::ToggleButton custom,routing;
     std::array<juce::Slider,4> fields;
 private:
     Range inherited;
@@ -61,15 +69,17 @@ private:
         l.setColour(juce::Label::textColourId,juce::Colours::whitesmoke);
     }
     void display(Range range){
-        if(sequence){
-            help.setText(custom.getToggleState()?"Amount sets the share of selected score edits to apply.":"This sequencer uses its full Keep-mode roll.",juce::dontSendNotification);
-            for(auto& field:fields)field.setVisible(custom.getToggleState());
-            for(auto* l:{&minimum,&maximum,&amount,&count})l->setVisible(custom.getToggleState());
-        }
+        const bool wire=routing.getToggleState();
+        custom.setEnabled(!wire);
+        if(wire)help.setText("Auditions one cable or modulation for this module.",juce::dontSendNotification);
+        else if(sequence)help.setText(custom.getToggleState()?"Amount sets the share of selected score edits to apply.":"This sequencer uses its full Keep-mode roll.",juce::dontSendNotification);
+        else help.setText("Amount limits how far each selected knob can move.",juce::dontSendNotification);
+        for(auto* l:{&minimum,&maximum,&amount,&count})l->setVisible(!wire && (!sequence||custom.getToggleState()));
         const std::array<int,4> values{range.amountMin,range.amountMax,range.countMin,range.countMax};
         for(size_t i=0;i<fields.size();++i){
             fields[i].setValue(values[i],juce::dontSendNotification);
-            fields[i].setEnabled(custom.getToggleState());
+            fields[i].setVisible(!wire && (!sequence||custom.getToggleState()));
+            fields[i].setEnabled(!wire && custom.getToggleState());
         }
     }
 };

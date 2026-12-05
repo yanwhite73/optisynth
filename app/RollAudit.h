@@ -182,6 +182,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         if(key=="amount")s.amount=value.getIntValue();else if(key=="model")s.modelChance=value.getIntValue();else if(key=="rolls")rolls=value.getIntValue();
         else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
         else if(key=="evenDevices")s.evenDevices=value.getIntValue()!=0;
+        else if(key=="deviceRoutes" || key=="routeDepth"){if(key=="routeDepth")range(s.depthMin,s.depthMax);}
         else if(key=="impact")impact=value.getIntValue()!=0;
         else if(key=="reroute")s.varyRoutes=value.getIntValue()!=0;
         else if(key=="profile"){
@@ -206,6 +207,39 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
     if(extra.isDirectory())for(const auto& file:extra.findChildFiles(juce::File::findFiles,true,"*.optisynth"))
         try{patches.push_back({file.getFileNameWithoutExtension().toStdString(),readRack(juce::JSON::parse(file))});}catch(...){}
+    if(args.contains("deviceRoutes=1")){
+        juce::String csv="patch,module,outcome,connection_or_reason\n";
+        const auto registry=moduleRegistry();
+        int heard=0,tested=0;
+        for(auto& [name,doc]:patches){
+            // Normal preset loading prunes obsolete curated panel entries before publishing.
+            prunePanel(doc);
+            prepareSamples(doc);
+            const auto active=compileGraph(doc.graph,registry).nodes;
+            if(active.empty())continue;
+            auto chosen=active.front();
+            for(int i:active)if(isSequencerModule(doc.graph.nodes[size_t(i)].type)){chosen=i;break;}
+            const auto focus=doc.graph.nodes[size_t(chosen)].id;
+            PatchVariation generator(137+tested++);
+            RollOutcome result;
+            try{result=rollChecked(generator,doc,Roll::deviceRouting,focus,s,registry);}
+            catch(const std::invalid_argument& e){result.lastReason=e.what();}
+            if(result.doc){
+                auto recalled=readRack(rackJSON(*result.doc));prepareSamples(recalled);
+                const auto level=rollListen(recalled);
+                if(!level.finite || level.rms<1.e-5)throw std::runtime_error("Inaudible recalled device routing on "+name);
+                auto originalWiring=*result.doc;originalWiring.graph.connections=doc.graph.connections;
+                originalWiring.graph.modulations=doc.graph.modulations;
+                if(juce::JSON::toString(rackJSON(originalWiring))!=juce::JSON::toString(rackJSON(doc)))
+                    throw std::runtime_error("Routing die changed something besides wiring on "+name);
+                ++heard;
+            }
+            csv<<juce::String(name).replace(","," ")<<","<<focus<<","<<(result.doc?"applied":"retained")<<","
+               <<juce::String(result.doc?result.result:result.lastReason).replace(","," ")<<"\n";
+        }
+        if(!folder.getChildFile("device-routes.csv").replaceWithText(csv) || !heard)throw std::runtime_error("Device routing audit failed");
+        return juce::String(heard)+" audible edits across "+juce::String(tested)+" patches.\n";
+    }
     if(impact)return varyImpactAudit(folder,s,rolls,patches);
     struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0,rawJudged=0,rawInaudible=0,checkedJudged=0,checkedInaudible=0; };
     std::map<std::string,Tally> tally;

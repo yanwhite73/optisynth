@@ -2868,3 +2868,10 @@ also some modules could benefit from a masonry style fitting. lfos are sometimes
 ```text
 a suite of utilities, like those of doepfer, could be used for making more sophisticated patches, vco, vca, adsr, more filters
 ```
+
+## 302 — Module menu text and targeted routing rolls
+
+```text
+[Image #1] garbled text here
+randomize routings doesnt seem to affect it, individual dice doesnt have routings as an option
+```

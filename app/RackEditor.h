@@ -1134,8 +1134,9 @@ public:
         }
         // 5. The panel: clearer labels, one Vary patch, and the change list after a roll.
         {
-            require(loadFactory(42),"Change list fixture loads");drain();
-            showVariations("halo");
+            require(loadFactory(0),"Change list fixture loads");drain();
+            showVariations("source");
+            const ScopedValueSetter<PatchVariation> fixtureDice(variation,PatchVariation(71));
             require(variations&&variations->find("Sound / FX")&&variations->find("Sound / FX")->getTextFromValue(60)=="60 / 40","Sound / FX names the split");
             bool varyPatch=false,oldButton=false;
             for(auto* c:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(c)){
@@ -1143,6 +1144,7 @@ public:
                 if(b->getButtonText().contains("random module")&&b->isVisible())oldButton=true;}
             require(varyPatch&&!oldButton,"One Vary patch button");
             RollSettings one;one.routesMin=one.routesMax=2;
+            one.rateMin=.5f;one.rateMax=2;one.depthMin=35;one.depthMax=60;
             rollForCheck(Roll::modulation,"",one);drain();
             require(variations->lastChanges().addedCount()>=1&&variations->lastChanges().linkCount()>=int(document.graph.connections.size()),
                     "The change list shows the new movements among the active connections");
@@ -1307,8 +1309,10 @@ public:
                 for(size_t k=0;k<l.size();++k)require(std::isfinite(l[k])&&std::isfinite(rr[k]),"A patched CV cable renders finite");
             }
             require(linked>0,"CV cables reach amount-linked sockets");
-            PatchVariation h(43);const auto checked=rollChecked(h,strings,Roll::cv,"",s,registry);
-            require(checked.doc&&(!checked.audibilityJudged||checked.moved>=-36),"A checked CV cable is heard");
+            RackDocument fixedTone;fixedTone.graph.nodes={{"tone","osc.sine",{}}};fixedTone.graph.outputs={{"tone","out"}};
+            s.rateMin=.5f;s.rateMax=2;
+            PatchVariation h(43);const auto checked=rollChecked(h,fixedTone,Roll::cv,"",s,registry);
+            require(checked.doc && checked.audibilityJudged && checked.moved>=-36,"A checked CV cable is heard");
             std::printf("CV cables: %d linked, %d direct; checked cable moved the sound by %.1f dB\n",linked,direct,checked.moved);
         }
         // 3. Silent movements move onto the knob itself; a normalled FM movement stays.
@@ -1321,6 +1325,28 @@ public:
                     &&std::none_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="brightness_amt";})
                     &&std::any_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="fm_amt";}),
                     "Repair moves silent movements and keeps audible ones");
+        }
+        {
+            RackDocument phrase;
+            phrase.graph.nodes={{"sequence","seq.pattern",{{"step1_cv1",.95f},{"step2_cv1",-.9f},{"cv1_length",2}}},
+                                {"tone","osc.variable",{{"shape",.8f},{"pulse_width",.45f}}},
+                                {"colour","mutable.lowpass",{{"cutoff_hz",620},{"env_octaves",3}}}};
+            phrase.graph.connections={{{"sequence","notes"},{"tone","notes"}},{{"tone","out"},{"colour","in"}}};
+            phrase.graph.outputs={{"colour","out"}};
+            require(commit(phrase,"sequence"),"Load score for routing die");
+            document.routingDice.insert("sequence");rollUndo.reset();
+            const ScopedValueSetter<PatchVariation> fixtureDice(variation,PatchVariation(507));
+            rollModule("sequence");waitForRollCheck();
+            require(rollUndo && rollUndo->structural,"Routing die commits an undoable graph edit");
+            const auto& after=rollUndo->after;
+            require(after.graph.nodes.size()==phrase.graph.nodes.size() && after.graph.nodes[0].parameters==phrase.graph.nodes[0].parameters,
+                    "Sequencer die in routing mode preserves the score");
+            bool fromScore=false;
+            for(const auto& c:after.graph.connections)if(c.source.node=="sequence" && c.source.port!="notes")fromScore=true;
+            for(const auto& m:after.graph.modulations)if(m.source.node=="sequence")fromScore=true;
+            require(fromScore && rollDifference(rollRender(phrase).samples,rollRender(after).samples)>-36,
+                    "Targeted die audibly patches the selected sequencer output");
+            undoRoll();
         }
         // 4. A dice range starting at 0% never fails a draw; a bypassed module says so.
         {
@@ -1866,6 +1892,9 @@ public:
             require(diceEditor && diceEditor->isShowing() && !diceEditor->custom.getToggleState() &&
                     diceEditor->values().amountMax==75,"Right-click opens dice settings with inherited values");
             require(document.diceRanges.empty() && played()==before && player.playing.load()==transport,"Opening dice settings preserves playback and the patch");
+            diceEditor->routing.setToggleState(true,sendNotificationSync);
+            require(readRack(rackJSON(document)).routingDice.count("voice") && !diceEditor->custom.isEnabled(),"Routing die selection survives recall");
+            diceEditor->routing.setToggleState(false,sendNotificationSync);
             diceEditor->custom.setToggleState(true,sendNotificationSync);
             for(const auto& field:diceEditor->fields)require(!field.isScrollWheelEnabled(),"Scrolling never edits local dice settings");
             diceEditor->fields[0].setValue(10,sendNotificationSync);
@@ -3982,7 +4011,7 @@ private:
             if(outcome.eased>=0)result+=", Amount eased to "+std::to_string(outcome.eased)+"% to keep it sounding";
             auto accepted=std::move(outcome.doc);
             auto next=std::move(*accepted);
-            const bool structural=generating || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll || mode==Roll::cv || mode==Roll::repair || mode==Roll::rerollRoutes || (mode==Roll::patch&&settings.varyRoutes);
+            const bool structural=generating || mode==Roll::deviceRouting || mode==Roll::chain || mode==Roll::modulation || mode==Roll::cable || mode==Roll::reroll || mode==Roll::cv || mode==Roll::repair || mode==Roll::rerollRoutes || (mode==Roll::patch&&settings.varyRoutes);
             auto before=document;const auto previousKey=presetKey;const bool dirty=presetDirty;
             if(structural){
                 if(!commit(std::move(next),generating?"voice":selected,{},!generating))return status.getText();
@@ -4094,6 +4123,13 @@ private:
                 else safe->document.diceRanges.erase(id);
                 safe->presetDirty=true;
                 safe->updatePresetDisplay();
+            },document.routingDice.count(id)!=0,[safe=SafePointer<RackSynth>(this),id,type](bool wire){
+                if(!safe || safe->modelOf(id)!=type)return;
+                if(wire)safe->document.routingDice.insert(id);else safe->document.routingDice.erase(id);
+                safe->presetDirty=true;safe->updatePresetDisplay();
+                for(auto& card:safe->hardware.modules)if(card->instance==id)safe->bindModuleDice(*card);
+                if(safe->editor.instance==id)safe->bindModuleDice(safe->editor);
+                if(safe->variations)safe->variations->showModules(safe->document,id);
             });
         diceEditor=popup.get();
         CallOutBox::launchAsynchronously(std::move(popup),getLocalArea(anchor,anchor->getLocalBounds()),this);
@@ -4214,13 +4250,13 @@ private:
         size_t r=0,c=0;bool found=false;for(size_t i=0;i<rows.size()&&!found;++i)for(size_t j=0;j<rows[i].size();++j)if(rows[i][j]==id){r=i;c=j;found=true;break;}
         if(!found)return;
         PopupMenu menu;menu.addSectionHeader(String(id)+"  /  rack rows");
-        if(handdrum::isHandDrum(modelOf(id))){menu.addItem(6,"Stroke map…");menu.addSeparator();}
-        menu.addItem(9,"Dice settings…",moduleCanRoll(id));menu.addItem(7,"Randomise this module…");menu.addItem(8,"Lock from Randomise",true,document.rollLocks.count(id)>0);menu.addSeparator();
+        if(handdrum::isHandDrum(modelOf(id))){menu.addItem(6,"Stroke map...");menu.addSeparator();}
+        menu.addItem(9,"Dice settings...",!PatchVariation::locked(document,id) && !moduleBypassed(id));menu.addItem(7,"Randomise this module...");menu.addItem(10,"Roll this module's routing",!PatchVariation::locked(document,id) && !moduleBypassed(id));menu.addItem(8,"Lock from Randomise",true,document.rollLocks.count(id)>0);menu.addSeparator();
         menu.addItem(1,"Start a new row with this module",c>0);
         menu.addItem(2,"Join the row above",c==0&&r>0);
         menu.addItem(3,"Move left",c>0);menu.addItem(4,"Move right",c+1<rows[r].size());
         menu.addSeparator();menu.addItem(5,"Automatic rows (wrap to the window)",true,document.rows.empty());
-        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==9){if(auto* card=safe->hardware.find(id))safe->showDiceSettings(id,&card->rollButton);}else if(result==7)safe->showVariations(id);else if(result==8)safe->toggleRollLock(id);else if(result>0)safe->editRows(id,result);});
+        menu.showMenuAsync(PopupMenu::Options(),[safe=SafePointer<RackSynth>(this),id](int result){if(!safe)return;if(result==10){safe->rollPatch(Roll::deviceRouting,id);}else if(result==9){if(auto* card=safe->hardware.find(id))safe->showDiceSettings(id,&card->rollButton);}else if(result==7)safe->showVariations(id);else if(result==8)safe->toggleRollLock(id);else if(result>0)safe->editRows(id,result);});
     }
     void editRows(const std::string& id,int action){
         auto rows=document.rows.empty()?hardware.shownRows():document.rows;
@@ -4848,11 +4884,12 @@ private:
     }
     bool moduleCanRoll(const std::string& id) const {
         const auto node=std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[&](const auto& n){return n.id==id;});
-        return node!=document.graph.nodes.end() && PatchVariation::canRoll(document,*node);
+        return node!=document.graph.nodes.end() && !node->bypassed && !PatchVariation::locked(document,id) && (document.routingDice.count(id)||PatchVariation::canRoll(document,*node));
     }
     String rollModule(const std::string& id,std::vector<std::string> displayed={}){
         const auto type=modelOf(id);
         if(type.empty()||!moduleCanRoll(id))return "This module has no unlocked controls to roll.";
+        if(document.routingDice.count(id))return rollPatch(Roll::deviceRouting,id);
         if(displayed.empty() && currentView=="panel"){
             PanelLayout scratch;
             for(const auto& section:effectivePanel(document,scratch).sections)
@@ -4878,7 +4915,7 @@ private:
         button.setTitle("Roll "+String(id));
         const bool enabled=moduleCanRoll(id);
         button.setEnabled(enabled);
-        button.setTooltip(enabled?"Roll only "+String(id)+". Right-click or Control-click for dice settings.":PatchVariation::locked(document,id)?"Module locked":"No unlocked rollable controls");
+        button.setTooltip(enabled?(document.routingDice.count(id)?"Roll routing for ":"Roll only ")+String(id)+". Right-click or Control-click for dice settings.":PatchVariation::locked(document,id)?"Module locked":"No unlocked rollable controls");
     }
     void rebuildHardware() {
         hardware.clear();

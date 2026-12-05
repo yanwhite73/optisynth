@@ -30,6 +30,7 @@ struct RackDocument { GraphSpec graph; float gain=.25f; std::map<std::string,Sam
     std::set<std::string> rollLocks; // Whole modules or individual controls protected from rolls.
     std::map<std::string,ModuleDiceRange> diceRanges;
     bool usePatchTempo=false;
+    std::set<std::string> routingDice;
 };
 inline SpectralPtr effectiveSpectral(const RackDocument& d,const std::string& id){
     auto state=d.spectral.find(id);if(state==d.spectral.end()||!state->second)return {};
@@ -1180,6 +1181,7 @@ inline RackDocument withCurrentSequence(const RackDocument& current, RackDocumen
             setRackConnection(next.graph, {node.id, "notes"}, {seq->id, port});
     }
     next.graph.nodes.insert(next.graph.nodes.begin(), *seq);
+    if(current.routingDice.count(seq->id))next.routingDice.insert(seq->id);
     if(auto it=current.diceRanges.find(seq->id);it!=current.diceRanges.end())next.diceRanges.emplace(*it);
     if(!keepPatchTempo && !next.usePatchTempo)next.tempo = current.tempo;
     return next;
@@ -1199,6 +1201,10 @@ inline const NodeSpec* sampleOwner(const GraphSpec& graph,const std::string& key
     return nullptr;
 }
 inline void pruneSampleReferences(RackDocument& d) {
+    for(auto it=d.routingDice.begin();it!=d.routingDice.end();){
+        if(std::none_of(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const auto& n){return n.id==*it;}))it=d.routingDice.erase(it);
+        else ++it;
+    }
     for(auto it=d.diceRanges.begin();it!=d.diceRanges.end();){
         if(std::none_of(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const auto& n){return n.id==it->first;}))it=d.diceRanges.erase(it);
         else ++it;
@@ -1351,6 +1357,7 @@ inline juce::var rackJSON(const RackDocument& document) {
     for(const auto& n:document.graph.nodes) {
         auto* node=new juce::DynamicObject;node->setProperty("id",juce::String(n.id));node->setProperty("type",juce::String(n.type));
         auto* params=new juce::DynamicObject;for(const auto& p:n.parameters)params->setProperty(juce::Identifier(juce::String(p.first)),p.second);
+        if(document.routingDice.count(n.id))node->setProperty("routingDie",true);
         if(auto it=document.diceRanges.find(n.id);it!=document.diceRanges.end()){
             const auto& r=it->second;
             auto* range=new juce::DynamicObject;
@@ -1464,6 +1471,7 @@ inline RackDocument readRack(const juce::var& value) {
         if(!nodes||!links||!outputs||nodes->size()>kMaximumNodes||links->size()>kMaximumConnections||outputs->size()>kMaximumPorts)throw std::invalid_argument("Invalid/oversized rack");
         for(const auto& v:*nodes){
             NodeSpec n{identifier(v["id"]),identifier(v["type"]),{}};
+            if(bool(v["routingDie"]))d.routingDice.insert(n.id);
             if(v.hasProperty("diceRange")){
                 const auto& r=v["diceRange"];
                 for(auto k:{"amountMin","amountMax","countMin","countMax"})
