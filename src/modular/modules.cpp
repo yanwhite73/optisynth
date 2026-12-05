@@ -62,6 +62,12 @@ const std::vector<Panel>& panels() {
             {"spectral.adsr","Spectral ADSR","Four-stage configuration of the Spectral envelope","envelope",{
                 {"attack","Attack","s",0,8,.005f,true}, {"decay","Decay","s",0,12,.6f,true},
                 {"sustain","Sustain","",0,1,.5f}, {"release","Release","s",0,12,1.5f,true}}},
+            {"filter.morph","Notch Morph VCF","Sweep low-pass through notch to high-pass; separate band-pass output","filter",{
+                {"cutoff_hz","Cutoff","Hz",20,18000,900,true},{"resonance","Resonance","Q",.5f,8,.85f,true},
+                {"env_octaves","FM depth","oct",-6,6,2},{"morph","LP to HP","",0,1,0}}},
+            {"mod.polarizer","CV Polarizer","Mix or invert two control signals, scale them with CV, then add an offset","modulator",{
+                {"gain_a","A amount","",-1,1,1},{"gain_b","B amount","",-1,1,1},
+                {"bias","Manual gain","",-1,1,1},{"depth","Gain CV depth","",-1,1,1},{"offset","Offset","",-1,1,0}}},
             {"filter.bypass","No filter","Pass the source through unchanged","filter",{}},
             {"utility.vca","VCA","Audio multiplied by a shared envelope","utility",{}},
             {"utility.mix","Mixer","Sum two independently adjustable audio sources","utility",{
@@ -229,6 +235,37 @@ public:
     }
 private:stmlib::Svf filter;int mode_;
 };
+class NotchMorph final : public Module {
+public:
+    explicit NotchMorph(const NodeSpec& n):Module(n){filter.Init();}
+    void process(const AudioBlock& b) noexcept override {
+        update(b);
+        const float frequency=values[0]*std::exp2(values[2]*b.inputs[1][0]);
+        filter.set_f_q<stmlib::FREQUENCY_ACCURATE>(std::clamp(frequency/48000.f,20.f/48000,.45f),values[1]);
+        for(int i=0;i<b.frames;++i){
+            float low=0,high=0;
+            const float input=b.inputs[0][i];
+            filter.Process<stmlib::FILTER_MODE_LOW_PASS,stmlib::FILTER_MODE_HIGH_PASS>(input,&low,&high);
+            b.outputs[0][i]=low+(high-low)*values[3];
+            b.outputs[1][i]=input-low-high; // Normalized band-pass from the same state update.
+        }
+    }
+private:
+    stmlib::Svf filter;
+};
+
+class CvPolarizer final : public Module {
+public:
+    explicit CvPolarizer(const NodeSpec& n):Module(n){}
+    void process(const AudioBlock& b) noexcept override {
+        update(b);
+        for(int i=0;i<b.frames;++i){
+            const float mix=values[0]*b.inputs[0][i]+values[1]*b.inputs[1][i];
+            b.outputs[0][i]=mix*(values[2]+values[3]*b.inputs[2][i])+values[4];
+        }
+    }
+};
+
 class Modal final : public Module {
 public:
     explicit Modal(const NodeSpec& n) : Module(n) { voice.Init(); }
@@ -509,6 +546,8 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
         if(id=="modal.voice" || id=="modal.resonator")
             for(const auto* cv:{"mat","bright","decay"})type.inputs.push_back({cv,SignalType::Control});
         if (p.family=="filter") type.inputs={{"in",SignalType::Audio,false},{"mod",SignalType::Control,false}};
+        if(id=="filter.morph")type.outputs.push_back({"band",SignalType::Audio});
+        if(id=="mod.polarizer")type.inputs={{"a",SignalType::Control},{"b",SignalType::Control},{"gain",SignalType::Control}};
         if (id=="utility.vca") type.inputs={{"in",SignalType::Audio,false},{"gain",SignalType::Control,false}};
         if (id=="utility.mix") type.inputs={{"a",SignalType::Audio,false},{"b",SignalType::Audio,false}};
         if(isAnalog(id))analogPorts(id,type);
@@ -534,6 +573,8 @@ Registry moduleRegistry(const SampleBank& samples,const SpectralBank& spectral) 
             if(id=="sample.player"){auto it=assets.find(n.id);return std::make_unique<SamplePlayer>(n,it==assets.end()?SamplePtr{}:it->second);}
             if(id=="sample.grain"){auto it=assets.find(n.id);return makeGrainSampler(n,it==assets.end()?SamplePtr{}:it->second,c.voice);}
             if(id=="spectral.engine"){auto it=engines.find(n.id);return makeSpectral(n,it==engines.end()?SpectralPtr{}:it->second);}
+            if(id=="mod.polarizer")return std::make_unique<CvPolarizer>(n);
+            if(id=="filter.morph")return std::make_unique<NotchMorph>(n);
             if(id=="mod.lfo")return std::make_unique<Lfo>(n);
             if(id=="utility.downmix")return std::make_unique<StereoUtility>(n,0);
             if(id=="utility.stereo")return std::make_unique<StereoUtility>(n,1);

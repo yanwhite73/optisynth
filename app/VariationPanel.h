@@ -12,9 +12,9 @@ public:
     struct ModuleRow final : juce::Component {
         std::string id;
         juce::Label moduleName;
-        optiui::ModuleDiceButton die;juce::TextButton lock,bypass,controls{"Protect controls..."};
+        optiui::ModuleDiceButton die;juce::TextButton wire{"Route"},lock,bypass,controls{"Protect controls..."};
         ModuleRow(const std::string& node):id(node){
-            addAndMakeVisible(moduleName);addAndMakeVisible(die);addAndMakeVisible(lock);addAndMakeVisible(bypass);addAndMakeVisible(controls);
+            addAndMakeVisible(moduleName);addAndMakeVisible(die);addAndMakeVisible(wire);addAndMakeVisible(lock);addAndMakeVisible(bypass);addAndMakeVisible(controls);
             optiui::HeaderLook::set(die,optiui::Icon::dice);
             die.setButtonText("Roll");die.setTitle("Roll "+juce::String(id));die.setTooltip("Roll only "+juce::String(id)+". Right-click or Control-click for dice settings.");
         }
@@ -23,6 +23,7 @@ public:
             controls.setBounds(row.removeFromRight(121));row.removeFromRight(8);
             bypass.setBounds(row.removeFromRight(89));row.removeFromRight(5);
             lock.setBounds(row.removeFromRight(89));row.removeFromRight(8);
+            wire.setBounds(row.removeFromRight(55));row.removeFromRight(4);
             die.setBounds(row.removeFromRight(72));row.removeFromRight(8);
             moduleName.setBounds(row);
         }
@@ -45,7 +46,7 @@ public:
         evenDevices.onClick=[this]{settings.evenDevices=evenDevices.getToggleState();changed();};
         addAndMakeVisible(evenDevices);
         varyRoutes.setButtonText("Vary patch rerolls routes too");varyRoutes.setToggleState(settings.varyRoutes,juce::dontSendNotification);
-        varyRoutes.setTooltip("When on, Vary patch also gives the routes made by rolls new targets, or adds routes from the LFO range if there are none. Off: Vary patch changes controls only.");
+        varyRoutes.setTooltip("When on, Vary patch also gives the routes made by rolls new targets, or adds routes from the LFO range if there are none. A participating sequencer can also patch its outputs.");
         varyRoutes.setColour(juce::ToggleButton::textColourId,optiui::theme::text);varyRoutes.setColour(juce::ToggleButton::tickColourId,optiui::theme::accent);
         varyRoutes.onClick=[this]{settings.varyRoutes=varyRoutes.getToggleState();changed();};
         for(auto* c:std::initializer_list<juce::Component*>{&moduleList,&restore,&all,&chain,&wire,&route,&rerollRoutes,&reroll,&varyRoutes,
@@ -158,6 +159,8 @@ public:
                 auto row=std::make_unique<ModuleRow>(n.id);
                 row->die.editSettings=[this,id=n.id,anchor=&row->die]{editDice(id,anchor);};
                 row->die.onClick=[this,id=n.id]{feedback.setText(runAction(optisynth::Roll::module,id),juce::dontSendNotification);};
+                row->wire.setTooltip("Audition one new routing for "+juce::String(n.id));
+                row->wire.onClick=[this,id=n.id]{feedback.setText(runAction(optisynth::Roll::deviceRouting,id),juce::dontSendNotification);};
                 row->lock.onClick=[this,id=n.id]{toggleLock(id);};
                 row->bypass.onClick=[this,id=n.id]{toggleBypass(id);};
                 row->controls.onClick=[this,id=n.id,anchor=&row->controls]{showControls(id,anchor);};
@@ -172,7 +175,9 @@ public:
             optiui::HeaderLook::moduleBypass(row.bypass,n.bypassed,juce::String(n.id));
             row.lock.setButtonText(locked?"Locked":"Unlocked");
             optiui::HeaderLook::moduleLock(row.lock,locked,juce::String(n.id));
-            row.die.setEnabled(optisynth::PatchVariation::canRoll(doc,n));
+            row.wire.setEnabled(!locked && !n.bypassed);
+            row.die.setButtonText(doc.routingDice.count(n.id)?"Routing":"Roll");
+            row.die.setEnabled(!locked && !n.bypassed && (doc.routingDice.count(n.id)||optisynth::PatchVariation::canRoll(doc,n)));
             row.controls.setTooltip("Choose individual controls to protect on "+juce::String(n.id));
             row.controls.setEnabled(!locked);
         }
@@ -280,7 +285,7 @@ private:
     std::vector<std::unique_ptr<ModuleRow>> moduleRows;
     juce::TextButton generate{"Generate new patch"},overview{"Patch"},advanced{"Family weights"},toolsTab{"Module & wiring"};
     juce::TextButton restore{"Undo last roll"},all{"Vary patch"},
-        chain{"Insert processors"},wire{"Connect a free input"},route{"Add routes"},rerollRoutes{"Reroll routes"},reroll{"Reroll rates & depths"},
+        chain{"Insert processors"},wire{"Connect a free input"},route{"Add routes"},rerollRoutes{"Reroll LFO routes"},reroll{"Reroll rates & depths"},
         cv{"Patch a CV cable"},repair{"Fix silent movements"};
     juce::ToggleButton perFamily;
     juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint,cvHint,repairHint;

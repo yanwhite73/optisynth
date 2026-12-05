@@ -171,3 +171,10 @@ Prism tank groups space, echo, pitch/motion and returns. All rack outputs
 use an inverse jack plate and a directional mark. The curated preset front
 panel still groups playing gestures across modules. The modules retain
 their previous DSP and ports. Step 2, the Beads-based processor, is next.
+
+## Patching utilities, request 301
+
+Optisynth already has an Analog VCO with mixed waves and PWM, an audio VCA, analogue and Spectral ADSR envelopes, and individual low-pass, high-pass, band-pass and notch filters. Two additional signal paths are available in **Utilities / Reed current**. Press **Play seq**, set **A amount** on CV Polarizer to zero to hear the fixed cutoff, then turn it negative to reverse the filter sweep.
+
+- **CV Polarizer** takes two bipolar control signals with independent signed gains. The gain input can multiply their sum by an envelope. Offset is applied after multiplication, so it can supply a fixed control signal with both signal inputs empty. This follows Doepfer’s documented uses for voltage-controlled inversion and for mixing control signals. The Optisynth module uses normalized CV and has its own controls and gain range. [A-133 polarizer](https://doepfer.de/A133.htm) and [A-138j mixer](https://doepfer.de/a138j.htm)
+- **Notch Morph VCF** crossfades low-pass and high-pass responses and exposes band-pass at a second socket. The centre setting produces a notch at cutoff. The design takes its output arrangement from the A-106-5. It uses the existing stmlib digital state-variable filter. Analogue overload and component behaviour have not been modelled. [A-106-5 filter](https://doepfer.de/a1065.htm)

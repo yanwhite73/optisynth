@@ -72,6 +72,31 @@ int main(int argc,char** argv){try {
     std::filesystem::create_directories("build/fixtures");
     std::filesystem::create_directories("build/auditions/tests");
     {
+        const auto registry=moduleRegistry();
+        auto prepare=[&](NodeSpec node){
+            auto t=std::find_if(registry.begin(),registry.end(),[&](const auto& entry){return entry.id==node.type;});
+            return t->create(node,{48000,quantum});
+        };
+        auto cv=prepare({"scale","mod.polarizer",{{"gain_a",-1},{"gain_b",.5f},{"bias",.25f},{"depth",.75f},{"offset",.125f}}});
+        float a[]={1,-1,.5f},b[]={.5f,1,-1},gain[]={1,-1,0},out[3]{};
+        const float* inputs[]={a,b,gain};float* outputs[]={out};
+        static_cast<AudioModule&>(*cv).process({3,{},inputs,outputs});
+        check(out[0]==-.625f && out[1]==-.625f && out[2]==-.125f,"Bipolar CV mix, gain modulation and offset");
+        GraphSpec g;
+        g.nodes={{"tone","osc.sine",{}},{"filter","filter.morph",{{"cutoff_hz",130.8128f},{"resonance",1}}}};
+        g.connections={{{"tone","out"},{"filter","in"}}};g.outputs={{"filter","out"}};
+        const auto low=render(g);
+        g.nodes.back().parameters.emplace_back("morph",1);
+        const auto high=render(g);
+        g.nodes.back().parameters.back().second=.5f;
+        const auto notch=render(g);
+        g.outputs={{"filter","band"}};
+        const auto band=render(g);
+        check(energy(band)>10 && energy(notch)<.02*energy(band),"Band and notch separate at cutoff");
+        double error=0;for(size_t i=0;i<low.size();++i)error+=std::abs(notch[i]-.5*(low[i]+high[i]));
+        check(error<.01,"Continuous low-pass to high-pass morph with centred notch");
+    }
+    {
         GraphSpec graph;
         graph.nodes={{"tone","osc.sine",{}},{"pair","utility.stereo",{}},{"room","fx.prism_tank",{}}};
         graph.connections={{{"tone","out"},{"pair","right"}},{{"pair","out"},{"room","in"}}};

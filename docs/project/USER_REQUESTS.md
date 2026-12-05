@@ -2856,3 +2856,22 @@ do braids
 ```
 
 The next Mutable STM32 port in the module programme (item 11), after Stages. Faithful port of the MIT Braids firmware under our own name.
+
+## 300 — Fit compact modules into half- and third-height rack spaces
+
+```text
+also some modules could benefit from a masonry style fitting. lfos are sometimes very tall with a lot of unused space. Smaller modules could get a consistent height 1/3 or 1/2
+```
+
+## 301 — A Doepfer-style suite of patching utilities
+
+```text
+a suite of utilities, like those of doepfer, could be used for making more sophisticated patches, vco, vca, adsr, more filters
+```
+
+## 302 — Module menu text and targeted routing rolls
+
+```text
+[Image #1] garbled text here
+randomize routings doesnt seem to affect it, individual dice doesnt have routings as an option
+```

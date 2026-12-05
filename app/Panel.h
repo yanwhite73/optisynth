@@ -50,7 +50,7 @@ Colour panelColour(const std::string& id) {
     if(id=="fx.meta_modulator")return Colour(0xffcfd6dc);                 // Twill: pale blue-grey (request 268)
     if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
-    if(id=="mod.lfo")return Colour(0xffd7b282);
+    if(id=="mod.lfo"||id=="mod.polarizer")return Colour(0xffd7b282);
     if(id=="modal.voice")return Colour(0xffdac9bd);
     if(id=="modal.resonator")return Colour(0xffbecdc2);
     if(id=="drum.analog")return Colour(0xffd7b282);
@@ -717,7 +717,8 @@ inline std::vector<std::vector<std::string>> controlRows(const std::string& type
         {"seq.chord_arp",{{"order","octaves","latch"},{"division","gate","advance"},{"length","hits","rotation"}}},
         {"spectral.adsr",{{"attack","decay"},{"sustain","release"}}},
         {"spectral.ahdsfr",{{"attack","hold","decay"},{"sustain","release","fade"},{"attack_curve","decay_curve","release_curve"}}},
-                                {"mod.lfo",{{"rate","depth"},{"wave","retrigger"}}},
+        {"mod.polarizer",{{"gain_a","gain_b","offset"},{"bias","depth"}}},
+        {"mod.lfo",{{"rate","depth"},{"wave","retrigger"}}},
     };
     const auto& ps=panel(type).parameters;std::vector<std::vector<std::string>> out;std::set<std::string> used;
     if(auto it=rows.find(type);it!=rows.end())
@@ -1706,6 +1707,8 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
     std::map<std::string,Values> values;
     std::vector<std::unique_ptr<ModulePanel>> modules;
     std::vector<std::vector<std::string>> rows;   // empty: wrap to the window width
+    // The cable gutter at the top of each card's shelf. Stacked cards share it.
+    std::map<const juce::Component*, int> shelfTops;
     int knob=44;std::function<void(float)> magnified;
     optiui::AddTile addTile;std::function<void(juce::Component*)> addModule;   // request 207
     struct Cable {Jack* source; Jack* destination; Path path;};
@@ -1722,7 +1725,7 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
     void clear(){
         cancelPendingUpdate();
         held=originalSource=target=hovered=nullptr;
-        cables.clear();modules.clear();values.clear();
+        cables.clear();shelfTops.clear();modules.clear();values.clear();
     }
     static Colour cableColour(SignalType type){
         if(type==SignalType::Event)return Colour(0xff92b5ed);
@@ -1800,12 +1803,10 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
         const auto socket=socketPosition(j).toFloat();
         const auto& card=*j.getParentComponent();
         const float localTrack=card.getY()+j.getY()-ModulePanel::cableLane+lane;
-        const float rowTrack=card.getY()+ModulePanel::headerHeight+lane;
-        std::vector<WirePoint> path{socket,{socket.x,localTrack}};
-        if(localTrack!=rowTrack){
-            const float edge=card.getX()-gap*.5f;
-            path.push_back({edge,localTrack});path.push_back({edge,rowTrack});
-        }
+        const auto shelf=shelfTops.find(&card);
+        const float shelfY=float(shelf==shelfTops.end()?card.getY():shelf->second)-gap*.5f;
+        const float edge=card.getX()-gap*.5f;
+        std::vector<WirePoint> path{socket,{socket.x,localTrack},{edge,localTrack},{edge,shelfY}};
         return path;
     }
     Path leadPath(Jack& start,Jack* end) const {
@@ -1863,34 +1864,88 @@ struct HardwareRack : juce::Component, private AsyncUpdater {
     }
     ModulePanel* find(const std::string& id){for(auto& m:modules)if(m->instance==id)return m.get();return nullptr;}
     // Lays the cards out for a view of this width; returns the rack's size.
-    Rectangle<int> arrange(int width){
+    Rectangle<int> arrange(int width,int visibleHeight=0){
         for(auto& m:modules){m->knob=knob;}
-        auto item=[&](ModulePanel& m){
-            const auto s=m.naturalSize();
-            auto card=FlexItem(m).withWidth(float(s.getWidth())).withMinHeight(float(s.getHeight())).withMargin(FlexItem::Margin(gap*.5f));
-            if(m.current=="mod.segments")card=card.withHeight(float(s.getHeight())).withAlignSelf(FlexItem::AlignSelf::flexStart);
-            return card;
-        };
         if(addTile.getParentComponent()!=this){addAndMakeVisible(addTile);addTile.onClick=[this]{if(addModule)addModule(&addTile);};}
-        auto tile=[&]{return FlexItem(addTile).withWidth(150.f).withHeight(190.f).withMargin(FlexItem::Margin(gap*.5f));};
+        shelfTops.clear();
+        const int inset=margin+gap/2;
         int right=0,bottom=0;
         if(rows.empty()){
-            FlexBox box;box.flexWrap=FlexBox::Wrap::wrap;box.justifyContent=FlexBox::JustifyContent::flexStart;
-            box.alignContent=FlexBox::AlignContent::flexStart;box.alignItems=FlexBox::AlignItems::stretch;
-            for(auto& m:modules)box.items.add(item(*m));
-            box.items.add(tile());
-            box.performLayout(Rectangle<float>(float(margin),float(margin),float(std::max(200,width-2*margin)),1.0e6f));
+            // One compact pitch holds a header, one control row, one bank of jacks and the footer.
+            // Round it to an even number so two halves and three thirds end at the same gutter.
+            const int oneRow=ModulePanel::headerHeight+ModulePanel::cableLane+ModulePanel::jackPitch
+                +2*ModulePanel::gap+8+knob+Control::labelHeight+Control::valueHeight+ModulePanel::footerHeight;
+            const int thirdPitch=((oneRow+gap+1)/2)*2;
+            const int fullPitch=3*thirdPitch,halfPitch=fullPitch/2;
+            struct Column {int x,width,nextY;};
+            std::vector<Column> columns;
+            int top=inset,nextX=inset,shelfBottom=top;
+            std::vector<Rectangle<int>> sizes;
+            int remainingWidth=150;
+            for(auto& m:modules){
+                sizes.push_back(m->naturalSize());
+                remainingWidth+=sizes.back().getWidth()+gap;
+            }
+            auto place=[&](juce::Component& card,int w,int naturalHeight,bool tile){
+                const int pitch=naturalHeight+gap;
+                const int h=tile?naturalHeight:pitch<=thirdPitch?thirdPitch-gap:pitch<=halfPitch?halfPitch-gap:naturalHeight;
+                const bool fitsAcross=nextX+w<=width-inset;
+                const bool needsWrap=nextX+remainingWidth>width-inset;
+                remainingWidth-=w+gap;
+                Column* best=nullptr;
+                for(auto& col:columns){
+                    if(w>col.width || col.nextY+h>top+fullPitch-gap)continue;
+                    // Use space beside an existing taller panel first. Otherwise extend horizontally
+                    // until the viewport is full. Prefer the shallowest stack, then the closest width.
+                    const bool stackPeers=needsWrap && col.width==w && pitch<=halfPitch;
+                    if(fitsAcross && col.nextY+h>shelfBottom && !stackPeers)continue;
+                    if(!best || col.nextY<best->nextY || (col.nextY==best->nextY && col.width<best->width))best=&col;
+                }
+                if(best){
+                    card.setBounds(best->x,best->nextY,w,h);
+                    best->nextY=card.getBottom()+gap;
+                }else{
+                    if(!fitsAcross && !columns.empty()){
+                        top=shelfBottom+gap;nextX=inset;columns.clear();
+                    }
+                    card.setBounds(nextX,top,w,h);
+                    columns.push_back({nextX,w,card.getBottom()+gap});nextX+=w+gap;
+                }
+                shelfTops[&card]=top;
+                shelfBottom=std::max(shelfBottom,card.getBottom());
+            };
+            for(size_t i=0;i<modules.size();++i)
+                place(*modules[i],sizes[i].getWidth(),sizes[i].getHeight(),false);
+            place(addTile,150,190,true);
+            // Fit and ordinary resizing use the same rule. If fixed slots would force
+            // vertical scrolling, try the intrinsic panels side by side at this density.
+            if(visibleHeight>0 && shelfBottom+inset>visibleHeight){
+                sizes.push_back({0,0,150,190});
+                int x=inset,y=inset,rowBottom=y;
+                for(auto& rect:sizes){
+                    if(x>inset && x+rect.getWidth()>width-inset){x=inset;y=rowBottom+gap;}
+                    rect.setPosition(x,y);
+                    x=rect.getRight()+gap;rowBottom=std::max(rowBottom,rect.getBottom());
+                }
+                if(rowBottom+inset<=visibleHeight){
+                    for(size_t i=0;i<modules.size();++i){
+                        modules[i]->setBounds(sizes[i]);shelfTops[modules[i].get()]=sizes[i].getY();
+                    }
+                    addTile.setBounds(sizes.back());
+                }
+            }
         }else{
-            float y=float(margin);
-            for(size_t r=0;r<rows.size();++r){
-                const auto& row=rows[r];
-                FlexBox box;box.flexWrap=FlexBox::Wrap::noWrap;box.justifyContent=FlexBox::JustifyContent::flexStart;box.alignItems=FlexBox::AlignItems::flexStart;
-                float height=0;for(const auto& id:row)if(auto* m=find(id)){box.items.add(item(*m));height=std::max(height,float(m->naturalSize().getHeight())+gap);}
-                if(r+1==rows.size()){box.items.add(tile());height=std::max(height,190.f+gap);}
-                box.performLayout(Rectangle<float>(float(margin),y,1.0e6f,height));y+=height;
+            int y=inset;
+            for(const auto& row:rows){
+                int x=inset,rowBottom=y;
+                for(const auto& id:row)if(auto* m=find(id)){
+                    const auto s=m->naturalSize();m->setBounds(s.withPosition(x,y));shelfTops[m]=y;
+                    x=m->getRight()+gap;rowBottom=std::max(rowBottom,m->getBottom());
+                }
+                if(&row==&rows.back())addTile.setBounds(x,y,150,190);
+                y=rowBottom+gap;
             }
         }
-        if(rows.empty()&&modules.empty()){addTile.setBounds(margin,margin,150,190);}
         for(const auto& m:modules){right=std::max(right,m->getRight());bottom=std::max(bottom,m->getBottom());}
         right=std::max(right,addTile.getRight());bottom=std::max(bottom,addTile.getBottom());
         setSize(std::max(width,right+margin+gap/2),bottom+margin+gap/2);
