@@ -20,7 +20,7 @@ The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records t
 
 ## 0.0.99 — Module names that say what they are, and example patches
 
-Requests 305–306. Offline and native checks only; Yan has not yet tried it in the app.
+Requests 305–306. Delivered from main (executable SHA-256 `9587d83681b8f97b…`). Offline and native checks only; Yan has not yet tried it in the app.
 
 **Names.** Modules ported from open hardware are now named for what they do. A line naming the design each one follows appears on the card ("Macro oscillator · after Braids"), in Add module and in Browse's module list. Searching either name finds the module and the patches that use it. Saved patches load unchanged, because the internal ids are the same.
 
