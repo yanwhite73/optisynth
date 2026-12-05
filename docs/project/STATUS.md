@@ -18,6 +18,10 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## Vary with modulation of an LFO
+
+Vary can reroll a generated LFO's output when a sequencer or another modulator controls that LFO. A declined wiring proposal keeps the existing routing and allows other edits to proceed.
+
 ## Favourite ranges in Randomise
 
 On the main Randomise page, **Prefer ranges from favourites** biases knob rolls toward your saved starred sounds. It starts off. A control with no matching favourite uses its ordinary range. [How the ranges are learned](../architecture/ROLL_RANGES.md#prefer-ranges-from-favourites-request-308)

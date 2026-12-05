@@ -1635,6 +1635,31 @@ public:
             require(cache.get(settingsFile,library)->empty(),"Removing the last star restores ordinary ranges");
             directory.getChildFile("favourite-ranges.txt").replaceWithText("200 draws: preferred "+String(guided)+", ordinary "+String(ordinary)+" in favourite band");
         }
+        {
+            RackDocument d;
+            d.graph.nodes={{"seq","seq.pattern",{}},{"movement_1","mod.lfo",{}},{"voice","osc.variable",{}}};
+            d.graph.connections={{{"seq","notes"},{"voice","notes"}}};
+            d.graph.modulations={{{"seq","cv1"},{"movement_1","rate"},.1f},{{"movement_1","out"},{"voice","shape"},.2f}};
+            d.graph.outputs={{"voice","out"}};
+            compileGraph(d.graph,registry);
+            auto retained=[](const GraphSpec& g,const Modulation& route){
+                return std::any_of(g.modulations.begin(),g.modulations.end(),[&](const Modulation& m){
+                    return m.source.node==route.source.node && m.source.port==route.source.port &&
+                        m.destination.node==route.destination.node && m.destination.port==route.destination.port && m.amount==route.amount;
+                });
+            };
+            RollSettings s;s.varyRoutes=true;s.routesMin=s.routesMax=1;s.families[kSequencers].chance=100;
+            PatchVariation dice(309);
+            auto replaced=d;
+            dice.apply(replaced,Roll::rerollRoutes,"",s,registry);
+            compileGraph(replaced.graph,registry);
+            require(retained(replaced.graph,d.graph.modulations.front()),"Reroll preserves a sequencer routing into a generated LFO");
+            for(auto& family:s.families)family.included=false;
+            s.families[kSequencers].included=true;
+            auto score=d;dice.apply(score,Roll::patch,"",s,registry);
+            compileGraph(score.graph,registry);
+            require(retained(score.graph,d.graph.modulations.back()),"A declined optional reroute preserves the existing movement while Vary edits the score");
+        }
         // 1. Amount: 0 changes nothing; 20 stays within 20% of the range; 100 reaches most of it.
         {
             RollSettings zero;zero.amount=0;auto d=aether;PatchVariation g(7);

@@ -74,10 +74,11 @@ GraphPlan compileGraph(const GraphSpec& spec, const Registry& registry) {
     for(size_t i=0;i<spec.modulations.size();++i){
         const auto& m=spec.modulations[i];const auto from=endpoint(m.source,false);
         require(definitions[from.node]->outputs[from.port].type==SignalType::Control,"Modulation source must be control");
-        const auto target=names.find(m.destination.node);require(target!=names.end(),"Unknown modulation destination");
+        const auto target=names.find(m.destination.node);
+        if(target==names.end())throw std::invalid_argument("Unknown modulation destination: "+m.source.node+"."+m.source.port+" -> "+m.destination.node+"."+m.destination.port);
         const auto& params=definitions[target->second]->parameters;
         const auto param=std::find(params.begin(),params.end(),m.destination.port);
-        require(param!=params.end(),"Unknown modulation parameter: "+m.destination.port);
+        if(param==params.end())throw std::invalid_argument("Unknown modulation parameter: "+m.destination.node+"."+m.destination.port);
         require(std::isfinite(m.amount)&&m.amount>=-1&&m.amount<=1,"Modulation depth outside -1..1");
         dependencies[target->second].push_back(from.node);
         modulations.push_back({from,{target->second,int(param-params.begin())},int(i)});

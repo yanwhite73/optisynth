@@ -175,7 +175,7 @@ inline juce::String deviceCoverageAudit(const juce::File& folder){
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
     // The panel's defaults since request 205: controls as a 10-30% share. controls=a-b switches to fixed counts.
     if(args.contains("devices=1"))return deviceCoverageAudit(folder);
-    RollSettings s;s.share=true;int rolls=8;juce::File extra,ratingsFile;std::optional<ModuleDiceRange> localDice;bool impact=false;
+    RollSettings s;s.share=true;int rolls=8;juce::File extra,ratingsFile;std::vector<juce::File> selectedFiles;std::optional<ModuleDiceRange> localDice;bool impact=false;
     for(const auto& a:args){
         const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
         auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
@@ -191,6 +191,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
             if(!data.isObject())throw std::invalid_argument("Invalid audit settings file");
             s=RollSettings::fromVar(data);
         }
+        else if(key=="patchFile")selectedFiles.emplace_back(value.unquoted());
         else if(key=="patches")extra=juce::File(value.unquoted());
         else if(key=="controls"){range(s.controlsMin,s.controlsMax);s.share=false;}else if(key=="share"){range(s.shareMin,s.shareMax);s.share=true;}
         else if(key=="modules"){if(value.endsWith("all")){s.modulesMin=value.upToFirstOccurrenceOf("-",false,false).getIntValue();s.modulesMax=RollSettings::kAllModules;}else range(s.modulesMin,s.modulesMax);}
@@ -205,7 +206,8 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     }
     if(!folder.createDirectory())throw std::runtime_error("Cannot create "+folder.getFullPathName().toStdString());
     std::vector<std::pair<std::string,RackDocument>> patches;
-    for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
+    for(const auto& file:selectedFiles)patches.push_back({file.getFileNameWithoutExtension().toStdString(),readRack(juce::JSON::parse(file))});
+    if(selectedFiles.empty())for(const auto& f:factoryPresets())patches.push_back({"factory "+std::to_string(f.starter)+" "+f.info.name,factoryDocument(f.starter,.25f)});
     if(extra.isDirectory())for(const auto& file:extra.findChildFiles(juce::File::findFiles,true,"*.optisynth"))
         try{patches.push_back({file.getFileNameWithoutExtension().toStdString(),readRack(juce::JSON::parse(file))});}catch(...){}
     if(args.contains("deviceRoutes=1")){

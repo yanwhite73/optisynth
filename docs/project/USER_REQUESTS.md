@@ -2921,3 +2921,11 @@ seems to me like theres a bunch of controls that DO shape sound but never get se
 ```text
 I'd also like the first version of a setting that prioritises the range of settings from my favourites, as a checkbox
 ```
+
+## 309 — Vary reports an unknown modulation destination
+
+```text
+[Image #1] current patch wont vary roll
+```
+
+The screenshot reads “Kept current patch: Unknown modulation destination.”

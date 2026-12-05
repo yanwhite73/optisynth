@@ -2515,3 +2515,15 @@ Standalone 0.0.100 passed the native suite and was installed in the usual locati
 ### 5 December 2026 — Optional favourite knob ranges (308)
 
 Kept the existing device selection and routing rules. A checkbox on the main Randomise page enables a personal range for a matched device and control. Starred user patches, edited factory patches and audible layers of starred multis supply the values. The roll worker builds and caches the ranges so patch parsing stays off the audio and interface threads. Stars select the reference set; a three-star patch has the same influence per device instance as a one-star patch in this version. [Method](../architecture/ROLL_RANGES.md#prefer-ranges-from-favourites-request-308)
+
+### 5 December 2026 — Vary lost a modulation destination (309)
+
+Standalone 0.0.100 applied a checked Vary roll to a copy of the most recently saved user preset. Adding one sequencer CV route into an existing generated LFO's rate to a second copy made the same seed report “Unknown modulation destination” through all ten attempts. The screenshot does not identify the unsaved live graph.
+
+When Vary replaced the generated LFO's outgoing route, cleanup checked surviving modulation sources and physical cables but overlooked incoming modulation. It removed the LFO while leaving the sequencer pointing at it. Cleanup now considers both ends of surviving routes and cables, plus rack outputs, and only removes LFOs whose own routes were replaced. An optional wiring proposal is validated before being applied to the varied controls and score. Declining a wiring proposal preserves the previous wiring. Invalid destinations identify the source and destination in the graph error.
+
+The regression exercises a sequencer-to-LFO assignment and a score roll with all sound destinations excluded. The roll audit accepts repeated `patchFile=<absolute path>` arguments to replay individual reported patches using their real routing. [Before and after](../../build/studies/vary-destination-309/)
+
+The release passed eight checked Vary rolls each on the unchanged save and on the sequencer-to-LFO reproduction. With favourites on, 149 of 200 fixture draws landed in the learned band versus 20 with it off. The user's library supplied ranges for 340 device parameters. Personal settings applied 102 of 102 Vary rolls; the extreme settings applied 96 of 102, with six reporting no eligible controls in that selection. All 64 newly generated racks passed playback and peak checks. Installed standalone 0.0.101 at the canonical Release path and verified the executable against the candidate (`465b6dc21e6d…`). [Favourite range audits](../../build/studies/favourite-ranges-308/) · [Native checks](../../build/reviews/favourite-ranges-308/ui-check.txt)
+
+Installed modular VST3 0.1.6 passed the offline host transport, editor and sample-exact state recall at 44.1, 48 and 96 kHz. [Installed host results](../../build/logs/favourites-308-installed.log)

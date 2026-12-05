@@ -402,14 +402,22 @@ public:
             }
             const bool generated=std::any_of(d.graph.modulations.begin(),d.graph.modulations.end(),[&](const Modulation& m){
                 return rollMovement(m.source.node)&&!locked(d,m.source.node)&&!locked(d,m.destination.node,m.destination.port);});
-            try{routing=generated?rerollRoutes(d,registry,s):modulation(d,compileGraph(d.graph,registry).nodes,registry,s,true);}
-            catch(const std::invalid_argument&){}
-            // Also give a participating score a route from its own outputs.
-            if(!sequencer.empty()){
-                try{const auto edit=deviceRouting(d,compileGraph(d.graph,registry).nodes,registry,s,sequencer);
-                    routing+=(routing.empty()?"":"; ")+edit;}
-                catch(const std::invalid_argument&){}
-            }
+            // Optional wiring is independent of the score and parameter edits. Only
+            // publish a wiring proposal once both its additions and removals validate.
+            auto tryWiring=[&](auto edit){
+                auto trial=d;
+                try{
+                    auto description=edit(trial);
+                    compileGraph(trial.graph,registry);
+                    d.graph=std::move(trial.graph);
+                    routing+=(routing.empty()?"":"; ")+description;
+                }catch(const std::invalid_argument&){}
+            };
+            tryWiring([&](RackDocument& trial){return generated?rerollRoutes(trial,registry,s):
+                modulation(trial,compileGraph(trial.graph,registry).nodes,registry,s,true);});
+            if(!sequencer.empty())tryWiring([&](RackDocument& trial){
+                return deviceRouting(trial,compileGraph(trial.graph,registry).nodes,registry,s,sequencer);
+            });
         }
         if(!edits&&!models&&!sequences&&routing.empty()) throw std::invalid_argument(depth(s,-1)==0&&!s.perFamily?"Amount is 0: nothing to change":"No controls changed");
         std::string out="Varied "+std::to_string(edits)+" controls across "+std::to_string(modules.size())+" module(s)";
@@ -1294,15 +1302,26 @@ private:
     std::string rerollRoutes(RackDocument& d,const Registry& registry,const RollSettings& s){
         auto& mods=d.graph.modulations;
         const auto before=mods.size();
+        std::set<std::string> replacedSources;
         mods.erase(std::remove_if(mods.begin(),mods.end(),[&](const Modulation& m){
-            return rollMovement(m.source.node)&&!locked(d,m.source.node)&&!locked(d,m.destination.node,m.destination.port);}),mods.end());
+            if(!rollMovement(m.source.node)||locked(d,m.source.node)||locked(d,m.destination.node,m.destination.port))return false;
+            replacedSources.insert(m.source.node);
+            return true;
+        }),mods.end());
         const int count=int(before-mods.size());
         if(!count)throw std::invalid_argument("No routes from earlier rolls to reroll");
-        auto used=[&](const std::string& id){
-            return std::any_of(mods.begin(),mods.end(),[&](const Modulation& m){return m.source.node==id;})
-                ||std::any_of(d.graph.connections.begin(),d.graph.connections.end(),[&](const Connection& c){return c.source.node==id||c.destination.node==id;});};
+        for(const auto& m:mods){
+            replacedSources.erase(m.source.node);
+            replacedSources.erase(m.destination.node);
+        }
+        for(const auto& c:d.graph.connections){
+            replacedSources.erase(c.source.node);
+            replacedSources.erase(c.destination.node);
+        }
+        for(const auto& out:d.graph.outputs)replacedSources.erase(out.node);
         d.graph.nodes.erase(std::remove_if(d.graph.nodes.begin(),d.graph.nodes.end(),[&](const NodeSpec& n){
-            return rollMovement(n.id)&&n.type=="mod.lfo"&&!locked(d,n.id)&&!used(n.id);}),d.graph.nodes.end());
+            return n.type=="mod.lfo" && replacedSources.count(n.id);
+        }),d.graph.nodes.end());
         auto lfo=s;lfo.routesMin=lfo.routesMax=std::clamp(count,1,16);
         const auto added=modulation(d,compileGraph(d.graph,registry).nodes,registry,lfo,true);
         return "Rerolled "+std::to_string(count)+(count==1?" route: ":" routes: ")+added;
