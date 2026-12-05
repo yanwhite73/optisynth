@@ -220,6 +220,8 @@ inline const std::vector<SocketLink>& socketLinks(){
         {"osc.macro","fm","fm_amt",true},{"osc.macro","timbre","timbre_amt",true},{"osc.macro","morph","morph_amt",true},
         {"fx.granular_tape","time","time_amt",true},{"fx.granular_tape","size","size_amt",true},
         {"fx.granular_tape","shape","shape_amt",true},{"fx.granular_tape","pitch","pitch_amt",true},
+        {"mod.polarizer","a","gain_a",false},{"mod.polarizer","b","gain_b",false},
+        {"mod.polarizer","gain","depth",false},{"filter.morph","mod","env_octaves",false},
         {"mod.poly_slope","fm","fm_amt",true},{"mod.poly_slope","shape","shape_amt",false},
         {"mod.poly_slope","slope","slope_amt",false},{"mod.poly_slope","smooth","smooth_amt",false},
         {"mod.poly_slope","shift","shift_amt",false},
@@ -653,6 +655,14 @@ public:
             }
             const auto& k=p.id;
             if(locked(d,n.id,k)||idleAmount(d.graph,n,k))continue;
+            if(n.type=="mod.polarizer" && (k=="bias" || k=="depth")
+                && !socketPatched(d.graph,n.id,"a") && !socketPatched(d.graph,n.id,"b"))continue;
+            if(n.type=="filter.morph" && k=="morph"){
+                auto mixOut=[&](const Endpoint& port){return port.node==n.id && port.port=="out";};
+                const bool used=std::any_of(d.graph.outputs.begin(),d.graph.outputs.end(),mixOut)
+                    || std::any_of(d.graph.connections.begin(),d.graph.connections.end(),[&](const Connection& c){return mixOut(c.source);});
+                if(!used)continue;
+            }
             if(n.type=="mod.segments" && !spansControl(d.graph,n,k))continue;
             if(spectral){
                 const int index=int(&p-specs.data());
@@ -820,7 +830,7 @@ private:
         if(targets.empty())return;
         const auto target=pick(targets);
         std::vector<std::string> types;
-        for(const auto& t:registry)if(rollFamily(t.id)==kModulation && t.id!="mod.lfo" && t.id!="mod.wheel")types.push_back(t.id);
+        for(const auto& t:registry)if(rollFamily(t.id)==kModulation && t.id!="mod.lfo" && t.id!="mod.wheel" && t.id!="mod.polarizer")types.push_back(t.id);
         if(types.empty())return;
         NodeSpec source{newId(d.graph,"control"),pick(types),{}};
         if(source.type=="mod.segments"){
@@ -844,7 +854,19 @@ private:
         const auto outputs=controlOutputs(d.graph,source,definition(registry,source.type));
         if(outputs.empty())throw std::invalid_argument("Control generator has no active output");
         d.graph.nodes.push_back(source);
-        d.graph.modulations.push_back({{source.id,port=="gate5"?"out5":pick(outputs)},target,real(s.depthMin,s.depthMax)/100.f});
+        Endpoint signal{source.id,port=="gate5"?"out5":pick(outputs)};
+        if(free>=2 && chance(30)){
+            NodeSpec polarizer{newId(d.graph,"control_polarizer"),"mod.polarizer",{{"gain_a",real(-.95f,-.45f)}}};
+            auto env=std::find_if(d.graph.nodes.begin(),d.graph.nodes.end(),[](const NodeSpec& n){return rollFamily(n.type)==kEnvelopes;});
+            if(env!=d.graph.nodes.end()){
+                polarizer.parameters.emplace_back("bias",.15f);
+                d.graph.connections.push_back({{env->id,"out"},{polarizer.id,"gain"}});
+            }
+            d.graph.nodes.push_back(polarizer);
+            d.graph.connections.push_back({signal,{polarizer.id,"a"}});
+            signal={polarizer.id,"out"};--free;
+        }
+        d.graph.modulations.push_back({signal,target,real(s.depthMin,s.depthMax)/100.f});
         --free;
     }
 

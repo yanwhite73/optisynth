@@ -329,3 +329,9 @@ before connecting the cable. The cue follows oscillator routing, FM and PWM
 inputs, waveform levels, and output level. A nonzero matrix route to a level
 counts as a way for that level to rise. The lamps describe the patch setup and
 stay steady between notes.
+
+## Compact rack cards, request 300
+
+Automatic rows size small cards to a third or half of a standard rack height. One third fits a single control row, its label and value, the header and a bank of sockets at the chosen knob density. Two half cards line up with three third cards, including their gaps. The packer fills available space under a card when a neighbour is taller or the next card would wrap. A wide device keeps its measured width. Cards with more controls or sockets expand to their measured height. If the entire rack fits on screen at its intrinsic panel heights, the layout can use those heights to avoid a scrollbar.
+
+Cables leave the socket bank at the left edge of the module and travel along the shelf gutter. Manual rows keep the stored order and row breaks. Choose **Automatic rows** from a module's menu to enable stacking in a patch with hand-arranged rows.

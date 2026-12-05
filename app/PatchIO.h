@@ -152,6 +152,7 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {28,1795714100,{"Frame drum / Skin and rim","Drums","Five articulations across C D E F G. Two strike zones and three strengths per articulation use local frame-drum WAVs when present.",{"multisample","physical-model","hand-percussion"}},"panel"},
         {27,1795531650,{"Skin and vessel","Drums","Turn Frame to udu while the pattern plays. Strike position moves from palm to rim or shell. Short gates let the hand lift off the pot.",{"udu","physical-model","hand-percussion"}},"panel"},
         {26,1795523931,{"Clay and water","Drums","Four interlocking roles at 92 BPM. Fixed low strokes anchor softer rim, droplet and fingertip variations. Drop a local WAV on contact in the Modular view.",{"organic","drum-machine","physical-model"}},"panel"},
+        {81,1796471100,{"Utilities / Reed current","Sequence","A held note brings in filter motion. Manual gain admits the LFO between accents; A amount reverses the sweep. Play seq for the seven-step phrase.",{"utilities","subtractive","polarizer","notch"}},"modular"},
         {61,1796230800,{"Optidrummer / Fourth-cycle rim","Drums","Organic drift at 96 BPM. On the fourth pass through part A, Tak step 15 plays two short rim strikes. Only the second adds a delay throw.",{"organic","rim","conditional","dub"}}, "modular"},
         {55,1796148388,{"Optidrummer / Organic drift","Drums","Frame drum, modelled udu, darbuka, frame-drum triplets, seeds, dust, swishes and drips. Lanes of 7, 9, 10, 11, 12, 13 and 15 steps evolve and shift their sounds. Play seq, then Open Optidrummer.",{"drum-machine","organic","polyrhythm","evolving"}},"modular"},
         {56,1796148388,{"Optidrummer / Psychedelic 126","Drums","Minimal psychedelic techno: a swept kick and rumble, drifting hats, live Euclidean rim and FM blip, plate and bell pings on 5 and 9, gourd seeds and triplets.",{"drum-machine","techno","polyrhythm","evolving"}},"modular"},
@@ -790,6 +791,22 @@ inline RackDocument optidrummerStarter(int which){
     return d;
 }
 inline RackDocument starterDocument(int which,float gain) {
+    if(which==81){
+        RackDocument d;d.tempo=84;d.gain=.50f;
+        d.graph.nodes={{"steps","seq.pattern",{{"length",7},{"division",2},{"step2_on",0},{"step3_pitch",55},
+                {"step4_pitch",58},{"step5_on",0},{"step6_pitch",53},{"step7_pitch",50},{"gate",.83f}}},
+            {"reed","osc.variable",{{"shape",.82f},{"pulse_width",.35f},{"level",.69f}}},
+            {"breath","spectral.adsr",{{"attack",.045f},{"decay",.29f},{"sustain",.57f},{"release",.22f}}},
+            {"ripple","mod.lfo",{{"rate",3.4f}}},
+            {"depth","mod.polarizer",{{"bias",0},{"depth",1},{"gain_a",.9f}}},
+            {"colour","filter.morph",{{"cutoff_hz",650},{"resonance",1.35f},{"env_octaves",2.7f},{"morph",.18f}}},
+            {"amp","utility.vca",{}}};
+        d.graph.connections={{{"steps","notes"},{"breath","notes"}},{{"steps","notes"},{"reed","notes"}},
+            {{"reed","out"},{"colour","in"}},{{"ripple","out"},{"depth","a"}},{{"breath","out"},{"depth","gain"}},
+            {{"depth","out"},{"colour","mod"}},{{"colour","out"},{"amp","in"}},{{"breath","out"},{"amp","gain"}}};
+        d.graph.outputs={{"amp","out"}};
+        return d;
+    }
     if((which>=55&&which<=61)||which==66||which==67)return optidrummerStarter(which);
     if(which==62||which==63)return carillonStarter(which);
     if(which==64||which==65)return murmurStarter(which);

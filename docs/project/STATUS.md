@@ -1,4 +1,4 @@
-# Optisynth status — 4 December 2026
+# Optisynth status — 5 December 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
@@ -17,6 +17,10 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 **Halo delay cascade sympathetic (request 286).** Yan confirmed that Hold on a Dual looping delay caused the live drone. Channel A of delay two was held in the saved patch. A fresh recall has an empty loop, while engaging Hold during playback sustained a captured slice after Stop. [Offline comparison](../../build/studies/playing-tone-286/comparison.txt)
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
+
+## Compact rack and patching utilities
+
+Modular view stacks LFOs and other small devices at half and third rack heights in automatic rows. Browse **Utilities / Reed current** and press **Play seq** to hear an envelope bring a free-running LFO into the filter cutoff on each note. The same envelope opens the audio VCA. Search Add module for **CV Polarizer** (Modulation) and **Notch Morph VCF** (Filters). [Rack layout](../ui/SYNTH_PANEL_AND_PRESETS.md#compact-rack-cards-request-300) · [Utility design](../research/modules/MODULE_FIDELITY_REVIEW.md#patching-utilities-request-301)
 
 ## 0.0.95 — Randomise device coverage
 

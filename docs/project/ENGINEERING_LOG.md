@@ -2441,3 +2441,9 @@ Yan asked for access to the device catalogue and audible wiring. The earlier sug
 The coverage check exposed a recall issue with the portable vowel recording. The loader recognised its built-in path and fingerprint, while the preset reader rejected both. The reader now accepts the matching built-in identity. The generator also preserves Optidrummer kit sample references when renaming the voice node. [Coverage method and receipts](../architecture/ROLL_RANGES.md#device-coverage-and-wiring-0095)
 
 Installed standalone 0.0.95 (`412c195cab58…`) and modular VST3 0.1.2 (`2d723e8ecfc6…`). The native interface checks passed. The installed VST3 passed host transport, bundled drums, editor and sample-exact fresh-instance recall at 44.1, 48 and 96 kHz. An early UI check drew zero-valued Performance lanes as possible routes. The planner now checks the saved score for CV values, slides or gate events. The matrix display regression uses a repeatable seed and reports the roll result when it fails. [Installed host receipt](../../build/logs/routing-012-installed.log)
+
+### 5 December 2026 — Rack packing and patching utilities (300–301)
+
+JUCE row stretching gave small LFOs the height of the largest device beside them. Automatic rack layout now measures the panel and sockets and fits compact cards into half and third slots. Cable paths use column edges and the shelf gutter. Added density, overlap and cable-clearance checks for stacked LFO and VCA fixtures. Manual layout still reads the saved rows.
+
+Added CV Polarizer and Notch Morph VCF, with a seven-step playable factory example and isolated DSP checks for signed gain, envelope scaling and notch cancellation. Generate can place the polarizer between a modulation source and its destination, and select the filter for an audio chain. The sound is checked after saving and loading the example with the modulation active and disconnected.

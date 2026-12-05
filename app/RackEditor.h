@@ -2226,6 +2226,15 @@ public:
         const auto silent=render(readRack(rackJSON(document)).graph);
         require(!jack("vca","gain",false).connected && std::all_of(silent.begin(),silent.end(),[](float v){return v==0;}),"Unplug from active VCA and recall silence");
         drag(jack("envelope","out",true),jack("vca","gain",false),true);
+        {
+            auto demo=readRack(rackJSON(factoryDocument(81,.5f)));
+            const auto wet=rollRender(demo);
+            require(wet.loudness.finite && wet.loudness.rms>.005,"Recalled Reed current plays");
+            setRackConnection(demo.graph,{"depth","gain"},{});
+            const auto dry=rollRender(demo);
+            require(dry.loudness.rms>.005 && rollDifference(wet.samples,dry.samples)>-42,
+                    "The envelope controlling LFO depth changes Reed current audibly");
+        }
         auto checkCableLayout=[&]{
             for(const auto& c:hardware.cables){
                 PathFlatteningIterator path(c.path);
@@ -2237,6 +2246,41 @@ public:
             }
         };
         checkCableLayout();
+        {
+            const auto saved=document;
+            RackDocument fixture;
+            fixture.graph.nodes={{"lfo1","mod.lfo",{}},{"lfo2","mod.lfo",{}},
+                {"amp1","utility.vca",{}},{"amp2","utility.vca",{}},{"amp3","utility.vca",{}},{"tone","analog.vco",{}}};
+            fixture.graph.connections={{{"lfo1","out"},{"amp1","gain"}},{{"lfo2","out"},{"amp2","gain"}},
+                {{"tone","out"},{"amp1","in"}},{{"amp1","out"},{"amp2","in"}}};
+            fixture.graph.outputs={{"amp2","out"}};
+            require(commit(fixture,"tone"),"Load stacked rack fixture");
+            for(int density:densityKnobs){
+                hardware.knob=density;
+                for(const auto& m:hardware.modules)m->knob=density;
+                auto* lfo=hardware.find("lfo1");auto* amp=hardware.find("amp1");
+                const int width=lfo->naturalSize().getWidth()+amp->naturalSize().getWidth()+2*HardwareRack::margin+2*HardwareRack::gap;
+                hardware.arrange(width);
+                require(hardware.find("lfo2")->getHeight()==lfo->getHeight()
+                    && 2*(lfo->getHeight()+HardwareRack::gap)==3*(amp->getHeight()+HardwareRack::gap),"Standard half and third pitches");
+                std::set<int> tops;
+                for(const auto& m:hardware.modules){
+                    require(m->getBounds().getHeight()>=m->naturalSize().getHeight(),"Natural control and socket clearance");
+                    for(const auto& n:hardware.modules)if(m!=n)require(!m->getBounds().intersects(n->getBounds()),"Stacked panels overlap");
+                    require(!m->getBounds().intersects(hardware.addTile.getBounds()),"Add module tile overlaps a panel");
+                    tops.insert(m->getY());
+                }
+                require(tops.size()>2 && std::any_of(hardware.modules.begin(),hardware.modules.end(),[&](const auto& m){
+                    return m->getY()>hardware.shelfTops.at(m.get());}),"Compact modules fill a column");
+                checkCableLayout();
+            }
+            setDensity(44);
+            for(int w:{1120,1440}){
+                setSize(w,840);arrangeRack();rackView.setViewPosition(0,0);
+                checkCableLayout();capture("rack-masonry-"+String(w)+".png");
+            }
+            require(commit(saved,"filter"),"Restore cable gesture fixture");
+        }
         cablesButton.setToggleState(false,sendNotificationSync);
         require(!hardware.showCables && hardware.cables.size()==disconnected+1,"Hiding cables preserves the patch");
         cablesButton.setToggleState(true,sendNotificationSync);
@@ -3338,8 +3382,7 @@ public:
         // Request 72: density (not scaling), rows, arrows, keyboard with a kept sequencer, user presets.
         require(loadFactory(15),"OB swell for density");setView("modular",true);setDensity(44);
         auto fontsFixed=[&]{for(const auto& m:hardware.modules)for(const auto& k:m->knobs)if(k->isVisible()&&(std::abs(k->label.getFont().getHeight()-text::label)>.01f))return false;return true;};
-        auto equalRowHeights=[&]{for(const auto& a:hardware.modules)for(const auto& b:hardware.modules)if(a->getY()==b->getY()&&a->getHeight()!=b->getHeight())return false;return true;};
-        require(hardware.getTransform().isIdentity()&&fontsFixed()&&equalRowHeights(),"Normal density: no transform, fixed text, cards in a row share its height");
+        require(hardware.getTransform().isIdentity()&&fontsFixed(),"Normal density preserves control text");
         const auto normalHeight=hardware.getHeight();const int normalVco=hardware.find("vco1")->getWidth();
         capture("rack-normal.png");
         const int normalVcoHeight=hardware.find("vco1")->getHeight();
@@ -3396,7 +3439,7 @@ public:
          keys.noteOff(1,60,0);require(peak>.001f,"Keyboard plays the pad while a kept sequencer is stopped");}
         require(synthPanel.launcherCount()==1,"The kept sequencer appears on the curated panel");
         browser.setKeepSequence(false);
-        require(directory.getChildFile("panel-browser-check.txt").replaceWithText("PASS: "+String(int(factoryPresets().size()))+"-entry factory catalogue with categories/tags; curated pad panels resolve; category, tag (AND), word search and favourites filters; favourites persist; previous/next wrap through the filtered list; pad presets open in their saved panel view; panel <-> rack card <-> DSP handle synchronisation; automatic panel and sequencer launcher; view preference overrides; save to library, overwrite guard, in-place metadata edit with identical audio, version 5 listing/upgrade, unreadable files skipped; version 6 round trip, version 5 compatibility, strict panel references, pruning on module replacement; density (fixed text, equal row heights, compact/fit/large), hand-made rows saved and pruned, scroll-into-view, pinch steps, saved density; header arrows, arrow keys, browser down/Return, arrows outside the filter; Presets/User listed; keyboard plays a sequencer-driven pad; native captures. Settings and library inside the snapshot folder. No audio device opened.\n"),"Write panel/browser receipt");
+        require(directory.getChildFile("panel-browser-check.txt").replaceWithText("PASS: "+String(int(factoryPresets().size()))+"-entry factory catalogue with categories/tags; curated pad panels resolve; category, tag (AND), word search and favourites filters; favourites persist; previous/next wrap through the filtered list; pad presets open in their saved panel view; panel <-> rack card <-> DSP handle synchronisation; automatic panel and sequencer launcher; view preference overrides; save to library, overwrite guard, in-place metadata edit with identical audio, version 5 listing/upgrade, unreadable files skipped; version 6 round trip, version 5 compatibility, strict panel references, pruning on module replacement; density (fixed text, compact masonry tiers, compact/fit/large), hand-made rows saved and pruned, scroll-into-view, pinch steps, saved density; header arrows, arrow keys, browser down/Return, arrows outside the filter; Presets/User listed; keyboard plays a sequencer-driven pad; native captures. Settings and library inside the snapshot folder. No audio device opened.\n"),"Write panel/browser receipt");
         {
             require(loadFactory(49),"Held wire keyboard arp loads");
             setView("modular",true);focusMode.setToggleState(false,dontSendNotification);
@@ -4158,11 +4201,11 @@ private:
             setDensity(densityKnobs.front());return;
         }
         const int w=rackView.getWidth()-rackView.getScrollBarThickness(),h=rackView.getHeight()-rackView.getScrollBarThickness();int chosen=densityKnobs.front();
-        for(auto it=densityKnobs.rbegin();it!=densityKnobs.rend();++it){hardware.knob=*it;const auto size=hardware.arrange(w);if(size.getWidth()<=w&&size.getHeight()<=h){chosen=*it;break;}}
+        for(auto it=densityKnobs.rbegin();it!=densityKnobs.rend();++it){hardware.knob=*it;const auto size=hardware.arrange(w,h);if(size.getWidth()<=w&&size.getHeight()<=h){chosen=*it;break;}}
         setDensity(chosen);
     }
     void arrangeRack(){
-        hardware.rows=document.rows;hardware.arrange(rackView.getWidth()-rackView.getScrollBarThickness());
+        hardware.rows=document.rows;hardware.arrange(rackView.getWidth()-rackView.getScrollBarThickness(),rackView.getHeight()-rackView.getScrollBarThickness());
         zoomLabel.setButtonText(currentView=="panel"?(synthPanel.automaticDensity()?"Auto":String(synthPanel.knobSize())+" px"):densityName(hardware.knob));
     }
     // Rows: start a new row here, join the row above, move left / right, or wrap automatically.
