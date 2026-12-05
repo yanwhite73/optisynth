@@ -34,6 +34,7 @@ inline int rollFamily(const std::string& type) {
 struct RollSettings {
     struct Family { int chance=100, warp=35; bool included=true; };
     int amount=35;                       // % of each control's range around its saved value
+    bool preferFavourites=false;
     bool evenDevices=false;              // Draw eligible devices evenly within a role.
     bool perFamily=false;                // use each family's Warp instead of Amount
     int controlsMin=2, controlsMax=6;    // controls changed per rolled module, 1..16, when share is off
@@ -67,7 +68,7 @@ struct RollSettings {
     }
     juce::var toVar() const {
         auto* o=new juce::DynamicObject;
-        o->setProperty("evenDevices",evenDevices);
+        o->setProperty("evenDevices",evenDevices);o->setProperty("preferFavourites",preferFavourites);
         o->setProperty("amount",amount);o->setProperty("perFamily",perFamily);
         o->setProperty("controlsMin",controlsMin);o->setProperty("controlsMax",controlsMax);
         o->setProperty("share",share);o->setProperty("shareMin",shareMin);o->setProperty("shareMax",shareMax);
@@ -87,6 +88,7 @@ struct RollSettings {
         try{
             RollSettings r;
             r.evenDevices=bool(v.getProperty("evenDevices",false));
+            r.preferFavourites=bool(v.getProperty("preferFavourites",false));
             r.amount=num("amount",s.amount);r.perFamily=bool(v["perFamily"]);
             r.controlsMin=num("controlsMin",s.controlsMin);r.controlsMax=num("controlsMax",s.controlsMax);
             // Settings saved before the share existed take it as on (request 205).
@@ -282,6 +284,8 @@ inline bool cvSocket(const Port& p){
 
 class PatchVariation {
 public:
+    using FavouriteRanges=std::map<std::pair<std::string,std::string>,std::pair<float,float>>;
+    std::shared_ptr<const FavouriteRanges> favouriteRanges;
     explicit PatchVariation(uint32_t seed) : rng(seed) {}
 
     std::string apply(RackDocument& d, Roll mode, const std::string& focus, RollSettings s, const Registry& registry, const std::vector<std::string>& displayed={}) {
@@ -1016,10 +1020,23 @@ private:
                 minValue=std::max(minValue,old-reach);
                 maxValue=std::min(maxValue,old+reach);
             }
+            float preferredLo=lo,preferredHi=hi;
+            bool preferred=false;
+            if(s.preferFavourites && favouriteRanges && n.type!="mod.lfo"){
+                const auto range=favouriteRanges->find({n.type,p->id});
+                if(range!=favouriteRanges->end() && chance(75)){
+                    const auto [low,high]=range->second;
+                    preferredLo=std::max(lo,low);preferredHi=std::min(hi,high);
+                    // Outside the learned band, move toward it within this roll's Amount.
+                    if(preferredLo>hi){preferredLo=(n0+hi)*.5f;preferredHi=hi;}
+                    else if(preferredHi<lo){preferredLo=lo;preferredHi=(n0+lo)*.5f;}
+                    preferred=true;
+                }
+            }
             float v=old;
             for(int attempt=0;attempt<6&&v==old;++attempt){
-                float lower=lo,upper=hi;
-                if(shapeSound && edits==0){
+                float lower=preferredLo,upper=preferredHi;
+                if(!preferred && shapeSound && edits==0){
                     // Give the first timbre control a deliberate move inside its allowed interval.
                     const float gap=.5f*std::min(spread,std::max(n0-lo,hi-n0));
                     if(n0-lo>=gap && (hi-n0<gap || chance(50)))upper=n0-gap;

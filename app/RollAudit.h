@@ -1,5 +1,5 @@
 #pragma once
-#include "PatchVariation.h"
+#include "FavouriteRanges.h"
 #include "../src/modular/player.h"
 
 // Request 185: measure what rolls do to real patches. Renders nothing to disk but a CSV and a summary;
@@ -33,7 +33,7 @@ inline bool legacyAccepts(const RollLoudness& before,const RollLoudness& after){
 }
 // Compare the first raw Vary draw with the checked result from the same seed.
 inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings& settings,int rolls,
-                                    std::vector<std::pair<std::string,RackDocument>>& patches){
+                                    std::vector<std::pair<std::string,RackDocument>>& patches, std::shared_ptr<const PatchVariation::FavouriteRanges> ranges){
     juce::String csv="patch,nodes,seed,raw_level_safe,raw_distance,accepted,checked_distance,repeat_distance,draws,subtle,first_edits,checked_edits\n";
     const auto registry=moduleRegistry();
     auto edits=[](const RackDocument& original,const RackDocument& candidate){
@@ -58,7 +58,7 @@ inline juce::String varyImpactAudit(const juce::File& folder,const RollSettings&
         const auto natural=rollProfileDistance(profile,repeat);
         auto distance=[&](const RollTake& t){auto p=rollProfile(t);return std::min(rollProfileDistance(profile,p),rollProfileDistance(repeat,p));};
         for(int seed=1;seed<=rolls;++seed){
-            PatchVariation first(seed*104729+7),checked(seed*104729+7);
+            PatchVariation first(seed*104729+7),checked(seed*104729+7);first.favouriteRanges=checked.favouriteRanges=ranges;
             auto raw=doc;juce::String rawEdits,checkedEdits;
             bool safe=false;double initial=0,final=0;RollOutcome outcome;
             try{
@@ -175,7 +175,7 @@ inline juce::String deviceCoverageAudit(const juce::File& folder){
 inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& args){
     // The panel's defaults since request 205: controls as a 10-30% share. controls=a-b switches to fixed counts.
     if(args.contains("devices=1"))return deviceCoverageAudit(folder);
-    RollSettings s;s.share=true;int rolls=8;juce::File extra;std::optional<ModuleDiceRange> localDice;bool impact=false;
+    RollSettings s;s.share=true;int rolls=8;juce::File extra,ratingsFile;std::optional<ModuleDiceRange> localDice;bool impact=false;
     for(const auto& a:args){
         const auto key=a.upToFirstOccurrenceOf("=",false,false),value=a.fromFirstOccurrenceOf("=",false,false);
         auto range=[&](int& lo,int& hi){lo=value.upToFirstOccurrenceOf("-",false,false).getIntValue();hi=value.contains("-")?value.fromFirstOccurrenceOf("-",false,false).getIntValue():lo;};
@@ -183,6 +183,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         else if(key=="diceAmount"){localDice.emplace();range(localDice->amountMin,localDice->amountMax);}
         else if(key=="evenDevices")s.evenDevices=value.getIntValue()!=0;
         else if(key=="deviceRoutes" || key=="routeDepth"){if(key=="routeDepth")range(s.depthMin,s.depthMax);}
+        else if(key=="favouriteSettings")ratingsFile=juce::File(value.unquoted());
         else if(key=="impact")impact=value.getIntValue()!=0;
         else if(key=="reroute")s.varyRoutes=value.getIntValue()!=0;
         else if(key=="profile"){
@@ -240,7 +241,15 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
         if(!folder.getChildFile("device-routes.csv").replaceWithText(csv) || !heard)throw std::runtime_error("Device routing audit failed");
         return juce::String(heard)+" audible edits across "+juce::String(tested)+" patches.\n";
     }
-    if(impact)return varyImpactAudit(folder,s,rolls,patches);
+    std::shared_ptr<const PatchVariation::FavouriteRanges> ranges;
+    if(ratingsFile!=juce::File{}){
+        if(!ratingsFile.existsAsFile())throw std::runtime_error("Missing favourites settings file");
+        FavouriteRangeCache cache;
+        ranges=cache.get(ratingsFile,juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Optisynth/Presets"));
+        s.preferFavourites=true;
+        std::fprintf(stderr,"Favourite ranges: %zu matched device parameters.\n",ranges->size());
+    }
+    if(impact)return varyImpactAudit(folder,s,rolls,patches,ranges);
     struct Tally { int draws=0,legacyAccepted=0,legacySilent=0,accepted=0,failed=0,eased=0,drawsUsed=0,rawJudged=0,rawInaudible=0,checkedJudged=0,checkedInaudible=0; };
     std::map<std::string,Tally> tally;
     juce::String csv="patch,mode,seed,legacy_accepted,actual_change_db,silent,checked_accepted,checked_change_db,checked_draws,eased_amount,reason\n";
@@ -281,7 +290,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
                 if(localDice && mode==Roll::module)baseline.diceRanges[focus]=*localDice;
                 // Request 212: reroll routes starts from the patch with routes added by an earlier roll.
                 if(mode==Roll::rerollRoutes){PatchVariation pre(uint32_t(seed*6151+3));try{pre.apply(baseline,Roll::modulation,"",s,registry);}catch(...){continue;}}
-                auto next=baseline;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));
+                auto next=baseline;PatchVariation g(uint32_t(seed*7919+int(std::hash<std::string>{}(name)%1000)));g.favouriteRanges=ranges;
                 try{g.apply(next,mode,focus,s,registry);}catch(...){continue;}
                 // Request 213: control rolls never change cables or movements.
                 auto wiring=[mode](const RackDocument& x){std::string w;
@@ -309,7 +318,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
                 const auto verdict=rollVerdict(before,actual);
                 const bool silent=!actual.finite||verdict.change<-20||actual.rms<std::pow(10.0,-54/20.0);
                 if(legacyOk){++t.legacyAccepted;if(silent)++t.legacySilent;}
-                PatchVariation h(uint32_t(seed*104729+7));
+                PatchVariation h(uint32_t(seed*104729+7));h.favouriteRanges=ranges;
                 RollOutcome outcome;
                 try{outcome=rollChecked(h,baseline,mode,focus,s,registry);}catch(...){}
                 if(mode==Roll::module && outcome.doc){
@@ -339,7 +348,7 @@ inline juce::String rollAudit(const juce::File& folder,const juce::StringArray& 
     juce::String generations="seed,modules,rms_dbfs,peak,attempts,patch\n";
     constexpr int generationCount=64;
     for(int seed=1;seed<=generationCount;++seed){
-        PatchVariation generator(uint32_t(65537*seed));
+        PatchVariation generator(uint32_t(65537*seed));generator.favouriteRanges=ranges;
         auto generationSettings=s;
         // Exercise note-driven and clock-driven graphs at each range profile.
         if(seed%2==0 && s.modulesMax>=2){generationSettings.families[kSequencers].included=true;generationSettings.families[kSequencers].chance=100;

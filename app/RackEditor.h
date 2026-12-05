@@ -14,6 +14,7 @@
 #include "DrumStrokeMap.h"
 #include "SignalFlow.h"
 #include "PresetBrowser.h"
+#include "FavouriteRanges.h"
 #include "LayerMixer.h"
 #include "OutputMixer.h"
 #include "MultiSaveDialog.h"
@@ -1594,6 +1595,46 @@ public:
             patch.rollLocks.insert("f.env_octaves");
             require(!canVaryDepth(),"Filter sweep depth respects lock");
         }
+        {
+            const auto folder=directory.getChildFile("favourite-range-fixture");folder.createDirectory();
+            const auto settingsFile=folder.getChildFile("fixture.settings");
+            const auto library=folder.getChildFile("Presets");
+            const auto user=library.getChildFile("User/Focus.optisynth");
+            const auto factory=library.getChildFile("Factory/0.optisynth");
+            RackDocument sound;sound.graph.nodes={{"voice","osc.variable",{}}};sound.graph.outputs={{"voice","out"}};
+            const auto& shape=spec("osc.variable","shape");
+            for(const auto& p:panel("osc.variable").parameters)if(p.id!="shape")sound.rollLocks.insert("voice."+p.id);
+            auto write=[&](const File& file,float v){
+                auto d=sound;d.graph.nodes[0].parameters={{"shape",v}};
+                file.getParentDirectory().createDirectory();
+                require(file.replaceWithText(JSON::toString(rackJSON(d))),"Write favourite fixture");
+            };
+            write(user,.2f);write(factory,.3f);
+            Preferences prefs(settingsFile);PresetRatings ratings(prefs);
+            const auto key="user:"+user.getFullPathName().toStdString();
+            ratings.set(key,1);ratings.set("factory:0",3);
+            FavouriteRangeCache cache;auto ranges=cache.get(settingsFile,library);
+            const auto band=ranges->at({"osc.variable","shape"});
+            require(std::abs(band.first-.2f)<.001f && std::abs(band.second-.3f)<.001f,"Starred user and overwritten factory contribute their actual values");
+            require(cache.get(settingsFile,library)==ranges,"Reuse the favourite ranges on subsequent rolls");
+            RollSettings prefsOn;prefsOn.amount=100;prefsOn.share=true;prefsOn.shareMin=prefsOn.shareMax=100;
+            auto prefsOff=prefsOn;prefsOn.preferFavourites=true;
+            auto inside=[&](float v){return v>=band.first && v<=band.second;};
+            int guided=0,ordinary=0;
+            for(uint32_t seed=1;seed<=200;++seed){
+                PatchVariation on(seed),off(seed),plain(seed);on.favouriteRanges=off.favouriteRanges=ranges;
+                auto a=sound,b=sound,c=sound;
+                on.apply(a,Roll::module,"voice",prefsOn,registry);off.apply(b,Roll::module,"voice",prefsOff,registry);plain.apply(c,Roll::module,"voice",prefsOff,registry);
+                guided+=inside(value(a,"voice",shape));ordinary+=inside(value(b,"voice",shape));
+                require(value(b,"voice",shape)==value(c,"voice",shape),"Checkbox off retains the ordinary seeded draw");
+            }
+            require(guided>=125 && guided<195 && ordinary<45,"Favourite ranges bias values and allow exploration");
+            write(user,.812345f);
+            require(cache.get(settingsFile,library)->at({"osc.variable","shape"}).second>.8f,"Overwriting a favourite refreshes its range");
+            ratings.set(key,0);ratings.set("factory:0",0);
+            require(cache.get(settingsFile,library)->empty(),"Removing the last star restores ordinary ranges");
+            directory.getChildFile("favourite-ranges.txt").replaceWithText("200 draws: preferred "+String(guided)+", ordinary "+String(ordinary)+" in favourite band");
+        }
         // 1. Amount: 0 changes nothing; 20 stays within 20% of the range; 100 reaches most of it.
         {
             RollSettings zero;zero.amount=0;auto d=aether;PatchVariation g(7);
@@ -1803,6 +1844,12 @@ public:
             require(rollSettings().amount==64,"Roll ranges persist in the preferences");
             {FileOutputStream stream(directory.getChildFile("roll-ranges-panel.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Roll ranges capture");}
+            ToggleButton* prefer=nullptr;
+            for(auto* c:variations->getChildren())if(auto* toggle=dynamic_cast<ToggleButton*>(c);toggle && toggle->getButtonText()=="Prefer ranges from favourites")prefer=toggle;
+            require(prefer && prefer->isVisible() && !prefer->getToggleState(),"Favourite ranges available and initially off");
+            prefer->setToggleState(true,sendNotificationSync);
+            require(rollSettings().preferFavourites,"Favourite range checkbox persists");
+            prefer->setToggleState(false,sendNotificationSync);
             ToggleButton* even=nullptr;
             for(auto* c:variations->getChildren())if(auto* toggle=dynamic_cast<ToggleButton*>(c);toggle && toggle->getButtonText()=="Even device odds")even=toggle;
             require(even && even->isVisible(),"Even device odds visible on Randomise");
@@ -3952,6 +3999,7 @@ private:
     std::future<RollOutcome> pendingRoll;
     std::function<String(RollOutcome)> acceptRoll;
     std::function<void()> pendingRollComplete;
+    std::shared_ptr<FavouriteRangeCache> favouriteCache=std::make_shared<FavouriteRangeCache>();
     PatchVariation variation{uint32_t(Random::getSystemRandom().nextInt())};
 
     // A settings roll uses the same live controls as a knob drag. Restore sparse
@@ -4025,15 +4073,20 @@ private:
         auto original=std::make_shared<const RackDocument>(document);
         auto generator=std::make_shared<PatchVariation>(variation);
         auto work=std::make_shared<std::packaged_task<RollOutcome()>>(
-            [original,generator,mode,id,settings,displayed]{
+            [original,generator,mode,id,settings,displayed,cache=favouriteCache,file=prefs.file(),library=browser.libraryFolder()]{
                 const auto registry=moduleRegistry();
-                if(mode!=Roll::newPatch)
-                    return rollChecked(*generator,*original,mode,id,settings,registry,displayed);
-                auto fresh=generateChecked(*generator,settings,registry);
+                const bool learn=settings.preferFavourites && (mode==Roll::module || mode==Roll::patch || mode==Roll::subset
+                    || mode==Roll::newPatch || mode==Roll::chain);
+                generator->favouriteRanges=learn?cache->get(file,library):nullptr;
                 RollOutcome out;
-                out.doc=std::move(fresh.doc);
-                out.lastReason=std::move(fresh.lastReason);
-                out.result=fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
+                if(mode==Roll::newPatch){
+                    auto fresh=generateChecked(*generator,settings,registry);
+                    out.doc=std::move(fresh.doc);
+                    out.lastReason=std::move(fresh.lastReason);
+                    out.result=fresh.summary+" ("+String(fresh.level,1).toStdString()+" dBFS RMS)";
+                }else out=rollChecked(*generator,*original,mode,id,settings,registry,displayed);
+                if(learn && generator->favouriteRanges->empty() && out.doc)
+                    out.result+=" (no usable favourites; using ordinary ranges)";
                 return out;
             });
         if(!rollWorker)rollWorker=std::make_unique<ThreadPool>(ThreadPool::Options()

@@ -182,3 +182,13 @@ A knob roll picks from eligible controls on the selected devices. The share is a
 The socket's function takes precedence over its parameter ID. A patched filter's envelope or FM amount (stored as `env_octaves`) and the CV Polarizer's patched A and B attenuators (stored as `gain_a` and `gain_b`) can vary. The OB, Notch Morph, Spectral and Digital SVF filters all use this rule. On the Braids-based Macro oscillator the FM and Timbre CV attenuators require their respective cables.
 
 The Macro oscillator's Bits, Sample rate and Signature have ordered positions and follow the knob Amount in whole steps. Envelope-to-FM, Timbre and Color require a trigger path. Attack and Decay also require a destination for the envelope. The engine keeps these graded menu settings out of its continuous LFO destination list. OB Xpander mode, OB Band-pass in classic two-pole mode and the Carillon filter algorithm follow Model change.
+
+### Prefer ranges from favourites (request 308)
+
+**Randomise → Patch → Prefer ranges from favourites** is an optional, saved preference. Generate, Vary, module control dice and inserted-chain knob rolls use values from matching device types and parameter IDs. The preference leaves module selection, models, scores, wiring and dedicated LFO settings under their existing controls.
+
+All starred patches contribute equally per active device instance. The saved document supplies the values, including overwritten factory patches and audible layers of starred multis. The roll worker reads patch parameters without loading samples. It reuses the profile until the starred set or the size or modification time of a source file changes. Missing files and unsupported devices contribute no values.
+
+For each eligible knob, the worker sorts the values in the knob's normalised scale (logarithmic for time and frequency controls which use log sliders) and drops the outer tenth at each end when there are at least ten examples. A narrow band expands to a tenth of slider travel, clipped at the limits. Three quarters of draws with evidence prefer this band. Within reach they draw from its overlap with Amount. Outside its reach they move toward it within Amount. Other draws keep ordinary variation, including when a device has no evidence. Locks, cable-dependent eligibility, feedback limits and the existing playback checks apply.
+
+The offline roll audit accepts `favouriteSettings=<absolute settings file>` and uses the same range builder and selection code as the player. The native regression measures 200 corresponding on/off draws against a starred user patch and an overwritten factory patch, then changes and unstars the reference files to check refresh and fallback.

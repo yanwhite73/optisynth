@@ -45,6 +45,13 @@ public:
         evenDevices.setColour(juce::ToggleButton::tickColourId,optiui::theme::primary);
         evenDevices.onClick=[this]{settings.evenDevices=evenDevices.getToggleState();changed();};
         addAndMakeVisible(evenDevices);
+        favourites.setButtonText("Prefer ranges from favourites");
+        favourites.setToggleState(settings.preferFavourites,juce::dontSendNotification);
+        favourites.setColour(juce::ToggleButton::textColourId,optiui::theme::text);
+        favourites.setColour(juce::ToggleButton::tickColourId,optiui::theme::primary);
+        favourites.setTooltip("Bias knob values toward the ranges used by your starred patches and multis. Amount still limits each move.");
+        favourites.onClick=[this]{settings.preferFavourites=favourites.getToggleState();changed();};
+        addAndMakeVisible(favourites);
         varyRoutes.setButtonText("Vary patch rerolls routes too");varyRoutes.setToggleState(settings.varyRoutes,juce::dontSendNotification);
         varyRoutes.setTooltip("When on, Vary patch also gives the routes made by rolls new targets, or adds routes from the LFO range if there are none. A participating sequencer can also patch its outputs.");
         varyRoutes.setColour(juce::ToggleButton::textColourId,optiui::theme::text);varyRoutes.setColour(juce::ToggleButton::tickColourId,optiui::theme::accent);
@@ -242,7 +249,7 @@ public:
             return;
         }
         if(!details){
-            box(familyTitle,x,108,w,18);
+            box(familyTitle,x,108,w-235,18);box(favourites,x+w-230,102,230,26);
             for(int i=0;i<optisynth::kRollFamilies;++i){
                 const int width=(w-18)/4;
                 box(families[size_t(i)].include,x+(i%4)*(width+6),132+(i/4)*34,width,29);
@@ -289,7 +296,7 @@ private:
         cv{"Patch a CV cable"},repair{"Fix silent movements"};
     juce::ToggleButton perFamily;
     juce::Label feedback,depthTitle,countTitle,familyTitle,movementTitle,chanceTitle,wiringTitle,chainHint,wireHint,cvHint,repairHint;
-    RollChanges changes;juce::Viewport changesView;juce::ToggleButton varyRoutes,evenDevices;
+    RollChanges changes;juce::Viewport changesView;juce::ToggleButton varyRoutes,evenDevices,favourites;
 
 
 

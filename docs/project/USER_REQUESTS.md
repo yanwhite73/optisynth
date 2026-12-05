@@ -2915,3 +2915,9 @@ Sent while the request 305 example patches were being written. Their build waits
 ```text
 seems to me like theres a bunch of controls that DO shape sound but never get selected in random
 ```
+
+## 308 — Prefer favourite parameter ranges when rolling
+
+```text
+I'd also like the first version of a setting that prioritises the range of settings from my favourites, as a checkbox
+```
