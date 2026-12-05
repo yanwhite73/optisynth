@@ -2848,3 +2848,11 @@ my favourites are not present
 ```text
 when a patch depends on a tempo, eg with delay times, there should be an option to use patch tempo
 ```
+
+## 299 — Port Braids
+
+```text
+do braids
+```
+
+The next Mutable STM32 port in the module programme (item 11), after Stages. Faithful port of the MIT Braids firmware under our own name.
