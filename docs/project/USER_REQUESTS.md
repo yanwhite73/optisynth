@@ -2876,7 +2876,7 @@ a suite of utilities, like those of doepfer, could be used for making more sophi
 randomize routings doesnt seem to affect it, individual dice doesnt have routings as an option
 ```
 
-## 303 — Always render audio samples of patches
+## 303 — Always make example patches
 
 ```text
 ALWAYS sample patches
