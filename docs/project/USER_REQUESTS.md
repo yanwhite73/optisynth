@@ -2875,3 +2875,11 @@ a suite of utilities, like those of doepfer, could be used for making more sophi
 [Image #1] garbled text here
 randomize routings doesnt seem to affect it, individual dice doesnt have routings as an option
 ```
+
+## 303 — Always render audio samples of patches
+
+```text
+ALWAYS sample patches
+```
+
+Standing rule. Every factory patch a delivery adds gets a listening file in `build/auditions/`, named by its preset name, and the handoff links it. Skein (82–83) and Twill (68–69) shipped without them.

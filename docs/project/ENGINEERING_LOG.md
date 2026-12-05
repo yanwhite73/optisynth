@@ -2467,3 +2467,22 @@ Installed standalone 0.0.97 (executable SHA-256 `4257c9957234…`) and modular V
 - **Sync bass level.** Its short VCA envelope gave rms 0.0088 against a 0.31 peak. The decay was lengthened and the mixer level raised, so the level was not reached by raising the peak.
 - **Undefined behaviour.** UBSan flagged 17 negative left shifts and 2 overflowing multiplies, which become 5 rewrites in `stmlib/utils/dsp.h` (`Mix` and four `Crossfade` variants). Following the Plaits and Carillon precedent, each site was rewritten to the same two's-complement arithmetic on unsigned bits; the ARM firmware gets the same results. Output hashes of all 47 Braids models, the 24 Weft models, Cumulus and Mala are identical before and after, and the reference reproduced exactly.
 - **Preset numbers.** Main jumped from 75 to 81 while this was in progress, so Skein takes 82 and 83 rather than the gap, in case another session holds it.
+
+
+## 5 December 2026 — Patches delivered without listening files (request 303)
+
+Yan: "ALWAYS sample patches".
+
+**What went wrong.** AGENTS.md already said where listening files belong and how to name them, but did not say that every new patch needs one. I delivered ten factory patches with no audio to hear:
+- Carillon 62–63 and Murmur 64–65;
+- Twill 68–69;
+- Agate 70–71;
+- Skein 82–83.
+
+The other session rendered its patches (Estuary, Spans). Yan had to ask.
+
+**Correction.** All ten now render as saved, for 24 s each, in `build/auditions/<module>/`. Each was measured: every one sounds for its full length, peaks are between 0.12 and 0.65, and no file has a DC offset. Generative bells runs at 0.04–0.08 rms, above the ~0.03 house level; that is the open level item from 0.0.86.
+
+**Prevention:**
+- **Tool:** `tools/render_auditions.py` renders, bounds and names the files. It uses the app's offline `--movement-audit` mode with a candidate binary, never Yan's running app.
+- **Rule:** AGENTS.md now states that every patch a delivery adds needs a measured, linked listening file before handoff.
