@@ -2900,3 +2900,12 @@ Yes, and especially the module you just built.
 ```
 
 Answer to my offer after the request 303–304 audit. Make example patches for Skein (more of its models and features than the two in 0.0.98), the Phaser, the Digital SVF band-pass and high-pass, and the spectral filter and envelope family.
+
+## 306 — Rename the ported modules so they say what they are
+
+```text
+I dont like these names: Twill, Agate and Skein 
+They dont give me a clue as to what they are or which mutable name they are mimicing
+```
+
+Sent while the request 305 example patches were being written. Their build waits for the naming decision, because the patch names carry the module names. Upstream guideline (pichenettes/eurorack README): do not use "Mutable Instruments" on derivative works, and the original module names are not recommended; their example is "Particle Generator" for a Clouds adaptation.
