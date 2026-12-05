@@ -18,6 +18,26 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.98 — Skein: the open Braids macro oscillator
+
+Request 299. Offline and native checks only; Yan has not yet tried it in the app.
+
+In Browse, search **Skein**:
+- **Sync bass:** a Memory loom line on saw sync, with the AD envelope opening the slave oscillator.
+- **Crushed bells:** four-voice struck bells at 24 kHz and 8 bits, into reverb.
+
+Skein is also in Add module as a source; it plays from the keyboard and from voice mixers.
+
+Skein runs the Braids firmware DSP unchanged at its own 96 kHz:
+- all 47 models;
+- the quantizer with 49 scales;
+- the AD envelope, routed to FM, Timbre, Color and VCA;
+- bit and sample-rate reduction, Flatten, Drift and Signature.
+
+The menu settings are controls on the card. With Coarse at noon, 0 V plays C4, as on Weft. Each voice costs about 0.4–1.2% of one core.
+
+The sanitizer found 19 undefined-behaviour sites in the Braids sources and in a header shared with Weft, Cumulus and Mala. They were rewritten so that every output stays bit-identical. Signature adds a DC offset, as on the hardware, so the factory patches leave it off. [Port, laws and checks](../research/modules/SKEIN.md)
+
 ## Module routing dice in standalone 0.0.97 and VST3 0.1.5
 
 Use **Route** beside a module under **Randomise → Module & wiring**, or open its menu and choose **Roll this module's routing**. Dice settings can make routing the default for a single module. A sequencer can send notes or active control lanes to a new destination while keeping its score. [Routing dice](../architecture/ROLL_RANGES.md#routing-dice)
