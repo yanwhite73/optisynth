@@ -88,7 +88,7 @@ inline int16_t Mix(int16_t a, int16_t b, uint16_t balance) {
 }
 
 inline uint16_t Mix(uint16_t a, uint16_t b, uint16_t balance) {
-  return (a * (65535 - balance) + b * balance) >> 16;
+  return static_cast<int32_t>(static_cast<uint32_t>(a) * (65535u - balance) + static_cast<uint32_t>(b) * balance) >> 16;
 }
 
 inline int16_t Interpolate824(const int16_t* table, uint32_t phase) {
@@ -141,7 +141,7 @@ inline int16_t Crossfade(
     uint16_t balance) {
   int32_t a = Interpolate824(table_a, phase);
   int32_t b = Interpolate824(table_b, phase);
-  return a + ((b - a) * static_cast<int32_t>(balance) >> 16);
+  return a + (static_cast<int32_t>(static_cast<uint32_t>(b - a) * static_cast<uint32_t>(balance)) >> 16);
 }
 
 inline int16_t Crossfade(
@@ -151,7 +151,7 @@ inline int16_t Crossfade(
     uint16_t balance) {
   int32_t a = Interpolate824(table_a, phase);
   int32_t b = Interpolate824(table_b, phase);
-  return a + ((b - a) * static_cast<int32_t>(balance) >> 16);
+  return a + (static_cast<int32_t>(static_cast<uint32_t>(b - a) * static_cast<uint32_t>(balance)) >> 16);
 }
 
 inline int16_t Crossfade1022(
@@ -161,7 +161,7 @@ inline int16_t Crossfade1022(
     uint16_t balance) {
   int32_t a = Interpolate1022(table_a, phase);
   int32_t b = Interpolate1022(table_b, phase);
-  return a + ((b - a) * static_cast<int32_t>(balance) >> 16);
+  return a + (static_cast<int32_t>(static_cast<uint32_t>(b - a) * static_cast<uint32_t>(balance)) >> 16);
 }
 
 inline int16_t Crossfade115(
@@ -171,7 +171,7 @@ inline int16_t Crossfade115(
     uint16_t balance) {
   int32_t a = Interpolate115(table_a, phase);
   int32_t b = Interpolate115(table_b, phase);
-  return a + ((b - a) * static_cast<int32_t>(balance) >> 16);
+  return a + (static_cast<int32_t>(static_cast<uint32_t>(b - a) * static_cast<uint32_t>(balance)) >> 16);
 }
 
 }  // namespace stmlib

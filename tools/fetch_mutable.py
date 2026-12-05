@@ -89,6 +89,14 @@ queue += [('eurorack', 'stages/' + p) for p in [
     'stages.cc', 'chain_state.cc', 'cv_reader.cc', 'io_buffer.h', 'ui.cc',
     'segment_generator.cc', 'resources.cc', 'test/stages_test.cc', 'test/fixtures.h',
     'test/makefile', 'makefile']]
+# Request 299: Braids, read in full before the port (DSP, main loop, settings and menu, envelope,
+# quantizer, signature, desktop test, and the ADC/DAC drivers that define its rates and ranges).
+queue += [('eurorack', 'braids/' + p) for p in [
+    'braids.cc', 'macro_oscillator.cc', 'macro_oscillator.h', 'analog_oscillator.cc', 'analog_oscillator.h',
+    'digital_oscillator.cc', 'digital_oscillator.h', 'settings.cc', 'settings.h', 'envelope.h', 'quantizer.cc',
+    'quantizer.h', 'quantizer_scales.h', 'signature_waveshaper.h', 'vco_jitter_source.h', 'parameter_interpolation.h',
+    'excitation.h', 'svf.h', 'resources.cc', 'resources.h', 'ui.cc', 'ui.h', 'drivers/adc.h', 'drivers/dac.h',
+    'drivers/internal_adc.h', 'drivers/gate_input.h', 'test/braids_test.cc', 'test/makefile', 'makefile']]
 queue += [('stmlib', 'dsp/atan.cc')]   # Clouds' phase vocoder (clouds/test/makefile)
 queue += [('stmlib', 'README.md'), ('stmlib', 'LICENSE'), ('stmlib', 'utils/random.cc'),
           ('stmlib', 'dsp/units.cc')]

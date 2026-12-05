@@ -63,6 +63,59 @@ ADAPTATIONS = {
 }
 
 
+# Request 299: Braids (and stmlib's integer DSP header it shares with Plaits, Clouds and Beads) shift
+# negative values left and let a few products overflow int32. The ARM firmware gets two's-complement
+# results; in C++17 both are undefined. Each site becomes the same arithmetic on unsigned bits, converted
+# back: identical output, checked by render hashes (docs/research/modules/SKEIN.md).
+def exact(*pairs):
+    def apply(data):
+        for old, new, count in pairs:
+            if data.count(old) != count:
+                return None
+            data = data.replace(old, new)
+        return data
+    return apply
+def lsl(expr, bits):
+    return b'static_cast<int32_t>(static_cast<uint32_t>(' + expr + b') << ' + bits + b')'
+ADAPTATIONS.update({
+    'braids/analog_oscillator.cc': exact(
+        (b'(this_sample - 8192) << 1;', lsl(b'this_sample - 8192', b'1') + b';', 1),
+        (b'(this_sample - 16384) << 1;', lsl(b'this_sample - 16384', b'1') + b';', 3)),
+    'braids/digital_oscillator.cc': exact(
+        (b'int32_t out = (in + (delayed_sample << 1)) >> 1;',
+         b'int32_t out = (in + ' + lsl(b'delayed_sample', b'1') + b') >> 1;', 1),
+        (b'saw_tri_signal = (window * (carrier + 32768) >> 16) - 32768;',
+         b'saw_tri_signal = (static_cast<int32_t>(static_cast<uint32_t>(window) * static_cast<uint32_t>(carrier + 32768)) >> 16) - 32768;', 1),
+        (b'uint16_t balance = (parameter_[1] < 16384 ? \n                        parameter_[1] : ~parameter_[1]) << 2;',
+         b'uint16_t balance = static_cast<uint16_t>(static_cast<uint32_t>(parameter_[1] < 16384 ? \n                        parameter_[1] : ~parameter_[1]) << 2);', 1),
+        (b'uint32_t pm = (\n        Interpolate824(wav_sine, modulator_phase) * parameter_0) << 2;',
+         b'uint32_t pm = static_cast<uint32_t>(\n        Interpolate824(wav_sine, modulator_phase) * parameter_0) << 2;', 1),
+        (b'pm = previous_sample << 14;', b'pm = ' + lsl(b'previous_sample', b'14') + b';', 1),
+        (b'pm = (\n        Interpolate824(wav_sine, modulator_phase + pm) * p) << 1;',
+         b'pm = ' + lsl(b'\n        Interpolate824(wav_sine, modulator_phase + pm) * p', b'1') + b';', 1),
+        (b'pm = (Interpolate824(wav_sine, modulator_phase) * parameter_0) << 1;',
+         b'pm = ' + lsl(b'Interpolate824(wav_sine, modulator_phase) * parameter_0', b'1') + b';', 1),
+        (b'int32_t bridge_value = Mix(\n        bridge_dl_a, bridge_dl_b, bridge_delay_fractional) << 8;',
+         b'int32_t bridge_value = ' + lsl(b'Mix(\n        bridge_dl_a, bridge_dl_b, bridge_delay_fractional)', b'8') + b';', 1),
+        (b'int32_t nut_value = Mix(nut_dl_a, nut_dl_b, neck_delay_fractional) << 8;',
+         b'int32_t nut_value = ' + lsl(b'Mix(nut_dl_a, nut_dl_b, neck_delay_fractional)', b'8') + b';', 1),
+        (b'int32_t bore_value = Mix(bore_dl_a, bore_dl_b, bore_delay_fractional) << 9;',
+         b'int32_t bore_value = ' + lsl(b'Mix(bore_dl_a, bore_dl_b, bore_delay_fractional)', b'9') + b';', 1),
+        (b'int32_t jet_value = Mix(jet_dl_a, jet_dl_b, jet_delay_fractional) << 9;',
+         b'int32_t jet_value = ' + lsl(b'Mix(jet_dl_a, jet_dl_b, jet_delay_fractional)', b'9') + b';', 1),
+        (b'amplitude = (amplitude * kParticleNoiseDecay) >> 16;',
+         b'amplitude = static_cast<int32_t>(static_cast<uint32_t>(amplitude) * kParticleNoiseDecay) >> 16;', 1)),
+    'braids/quantizer.cc': exact((b'codebook_[i] = (i - 64) << 7;', b'codebook_[i] = ' + lsl(b'i - 64', b'7') + b';', 1)),
+    'braids/signature_waveshaper.h': exact((b'int16_t x = (i - 128) << 8;', b'int16_t x = ' + lsl(b'i - 128', b'8') + b';', 1)),
+    'braids/vco_jitter_source.h': exact((b'external_temperature_ = wav_sine[phase_ >> 24] << 8;',
+                                         b'external_temperature_ = ' + lsl(b'wav_sine[phase_ >> 24]', b'8') + b';', 1)),
+    'stmlib/utils/dsp.h': exact(
+        (b'inline uint16_t Mix(uint16_t a, uint16_t b, uint16_t balance) {\n  return (a * (65535 - balance) + b * balance) >> 16;',
+         b'inline uint16_t Mix(uint16_t a, uint16_t b, uint16_t balance) {\n  return static_cast<int32_t>(static_cast<uint32_t>(a) * (65535u - balance) + static_cast<uint32_t>(b) * balance) >> 16;', 1),
+        (b'return a + ((b - a) * static_cast<int32_t>(balance) >> 16);',
+         b'return a + (static_cast<int32_t>(static_cast<uint32_t>(b - a) * static_cast<uint32_t>(balance)) >> 16);', 4)),
+})
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
