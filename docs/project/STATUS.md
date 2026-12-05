@@ -20,7 +20,7 @@ The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records t
 
 ## 0.0.98 — Skein: the open Braids macro oscillator
 
-Request 299. Offline and native checks only; Yan has not yet tried it in the app.
+Request 299. Delivered from main (executable SHA-256 `ab97074681078ee7…`). Offline and native checks only; Yan has not yet tried it in the app.
 
 In Browse, search **Skein**:
 - **Sync bass:** a Memory loom line on saw sync, with the AD envelope opening the slave oscillator.

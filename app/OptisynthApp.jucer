@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<JUCERPROJECT id="OptiApp2" name="Optisynth" projectType="guiapp" version="0.0.97" companyName="Yan White" bundleIdentifier="com.yanwhite.optisynth.app" useAppConfig="0" addUsingNamespaceToJuceHeader="0" cppLanguageStandard="17" jucerFormatVersion="1" defines="TEST=1" headerPath="/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/mutable&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/src&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/lib/easiglib">
+<JUCERPROJECT id="OptiApp2" name="Optisynth" projectType="guiapp" version="0.0.98" companyName="Yan White" bundleIdentifier="com.yanwhite.optisynth.app" useAppConfig="0" addUsingNamespaceToJuceHeader="0" cppLanguageStandard="17" jucerFormatVersion="1" defines="TEST=1" headerPath="/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/mutable&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/src&#10;/Users/yanwhite/Documents/Music docs/Code/optisynth/third_party/4ms/enosc/lib/easiglib">
   <MAINGROUP id="optiappsrc" name="Optisynth">
     <FILE id="optifile0" name="Main.cpp" compile="1" resource="0" file="../app/Main.cpp" />
     <FILE id="optifile1" name="graph.cpp" compile="1" resource="0" file="../src/modular/graph.cpp" />
@@ -115,22 +115,27 @@
     <FILE id="optifile111" name="vocoder.cc" compile="1" resource="0" file="../third_party/mutable/warps/dsp/vocoder.cc" />
     <FILE id="optifile112" name="filter_bank.cc" compile="1" resource="0" file="../third_party/mutable/warps/dsp/filter_bank.cc" />
     <FILE id="optifile113" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/warps/resources.cc" />
-    <FILE id="optifile114" name="t_generator.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/t_generator.cc" />
-    <FILE id="optifile115" name="x_y_generator.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/x_y_generator.cc" />
-    <FILE id="optifile116" name="output_channel.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/output_channel.cc" />
-    <FILE id="optifile117" name="lag_processor.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/lag_processor.cc" />
-    <FILE id="optifile118" name="quantizer.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/quantizer.cc" />
-    <FILE id="optifile119" name="discrete_distribution_quantizer.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/discrete_distribution_quantizer.cc" />
-    <FILE id="optifile120" name="ramp_extractor.cc" compile="1" resource="0" file="../third_party/mutable/marbles/ramp/ramp_extractor.cc" />
-    <FILE id="optifile121" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/marbles/resources.cc" />
-    <FILE id="optifile122" name="spans_engine.cpp" compile="1" resource="0" file="../src/modular/spans_engine.cpp" />
-    <FILE id="optifile123" name="spans_module.cpp" compile="1" resource="0" file="../src/modular/spans_module.cpp" />
-    <FILE id="optifile124" name="segment_generator.cc" compile="1" resource="0" file="../third_party/mutable/stages/segment_generator.cc" />
-    <FILE id="optifile125" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/stages/resources.cc" />
-    <FILE id="optifile126" name="tides_module.cpp" compile="1" resource="0" file="../src/modular/tides_module.cpp" />
-    <FILE id="optifile127" name="poly_slope_generator.cc" compile="1" resource="0" file="../third_party/mutable/tides2/poly_slope_generator.cc" />
-    <FILE id="optifile128" name="ramp_extractor.cc" compile="1" resource="0" file="../third_party/mutable/tides2/ramp/ramp_extractor.cc" />
-    <FILE id="optifile129" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/tides2/resources.cc" />
+    <FILE id="optifile114" name="macro_oscillator.cc" compile="1" resource="0" file="../third_party/mutable/braids/macro_oscillator.cc" />
+    <FILE id="optifile115" name="analog_oscillator.cc" compile="1" resource="0" file="../third_party/mutable/braids/analog_oscillator.cc" />
+    <FILE id="optifile116" name="digital_oscillator.cc" compile="1" resource="0" file="../third_party/mutable/braids/digital_oscillator.cc" />
+    <FILE id="optifile117" name="quantizer.cc" compile="1" resource="0" file="../third_party/mutable/braids/quantizer.cc" />
+    <FILE id="optifile118" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/braids/resources.cc" />
+    <FILE id="optifile119" name="t_generator.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/t_generator.cc" />
+    <FILE id="optifile120" name="x_y_generator.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/x_y_generator.cc" />
+    <FILE id="optifile121" name="output_channel.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/output_channel.cc" />
+    <FILE id="optifile122" name="lag_processor.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/lag_processor.cc" />
+    <FILE id="optifile123" name="quantizer.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/quantizer.cc" />
+    <FILE id="optifile124" name="discrete_distribution_quantizer.cc" compile="1" resource="0" file="../third_party/mutable/marbles/random/discrete_distribution_quantizer.cc" />
+    <FILE id="optifile125" name="ramp_extractor.cc" compile="1" resource="0" file="../third_party/mutable/marbles/ramp/ramp_extractor.cc" />
+    <FILE id="optifile126" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/marbles/resources.cc" />
+    <FILE id="optifile127" name="spans_engine.cpp" compile="1" resource="0" file="../src/modular/spans_engine.cpp" />
+    <FILE id="optifile128" name="spans_module.cpp" compile="1" resource="0" file="../src/modular/spans_module.cpp" />
+    <FILE id="optifile129" name="segment_generator.cc" compile="1" resource="0" file="../third_party/mutable/stages/segment_generator.cc" />
+    <FILE id="optifile130" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/stages/resources.cc" />
+    <FILE id="optifile131" name="tides_module.cpp" compile="1" resource="0" file="../src/modular/tides_module.cpp" />
+    <FILE id="optifile132" name="poly_slope_generator.cc" compile="1" resource="0" file="../third_party/mutable/tides2/poly_slope_generator.cc" />
+    <FILE id="optifile133" name="ramp_extractor.cc" compile="1" resource="0" file="../third_party/mutable/tides2/ramp/ramp_extractor.cc" />
+    <FILE id="optifile134" name="resources.cc" compile="1" resource="0" file="../third_party/mutable/tides2/resources.cc" />
   </MAINGROUP>
   <MODULES>
     <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0" />
