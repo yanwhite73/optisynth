@@ -2929,3 +2929,9 @@ I'd also like the first version of a setting that prioritises the range of setti
 ```
 
 The screenshot reads “Kept current patch: Unknown modulation destination.”
+
+## 310 — Probability Chance, Density, Preview and Apply
+
+```text
+[Image #1] probability isnt working as expected with chance, density, preview and apply
+```

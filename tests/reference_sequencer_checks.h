@@ -18,6 +18,19 @@ void referenceSequencerChecks(){
     auto node=plainProbability();auto notes=referenceTrace(node,24000,17);check(attacks(notes[0])==std::vector<uint64_t>({0,6000,12000,18000}),"Probability grid emits exact clock positions");
     std::vector<int> pitches;for(const auto& e:notes[0])if(e.kind==NoteEventKind::On)pitches.push_back(e.pitch);check(pitches==std::vector<int>({48,49,50,51}),"Painted pitch rows determine actual notes");
     node.parameters.push_back({probabilityKey(1,1),0});notes=referenceTrace(node,24000,24);check(attacks(notes[0])==std::vector<uint64_t>({0,12000,18000}),"Empty probability column is a rest");
+    {
+        auto n=plainProbability();n.parameters.push_back({"length",1});n.parameters.push_back({"division",0});
+        n.parameters.push_back({"seed",47495});n.parameters.push_back({"density",.81f});n.parameters.push_back({probabilityKey(0,PrStepChance),.75f});
+        const auto hitCount=attacks(referenceTrace(n,3000000,24)[0]).size();
+        std::printf("Probability: 0.75 step chance x 0.81 density, %zu hits in 1000 visits\n",hitCount);
+        check(hitCount>555 && hitCount<660,"Chance and Density multiply in note events");
+        n.parameters.push_back({"density",0});
+        check(attacks(referenceTrace(n,60000,24)[0]).empty(),"Zero Density mutes every Probability step");
+        n.parameters.push_back({"density",1});n.parameters.push_back({probabilityKey(0,PrStepChance),0});
+        check(attacks(referenceTrace(n,60000,24)[0]).empty(),"Zero step Chance mutes this step at full Density");
+        n.parameters.push_back({probabilityKey(0,PrStepChance),1});
+        check(attacks(referenceTrace(n,60000,24)[0]).size()==20,"Full Chance and Density play every visit");
+    }
     node=plainProbability();node.parameters.push_back({"row1_mute",1});notes=referenceTrace(node,24000,24);check(attacks(notes[0])==std::vector<uint64_t>({6000,12000,18000}),"Muted pitch rows cannot be selected");
     node=plainProbability();node.parameters.push_back({probabilityKey(0,PrStepRatchet),3});node.parameters.push_back({"swing",.25f});notes=referenceTrace(node,12000,17);check(attacks(notes[0])==std::vector<uint64_t>({0,2000,4000,7500}),"Probability ratchets and swing are sample timed");
     node=plainProbability();node.parameters.push_back({"length",1});node.parameters.push_back({probabilityKey(0,4),25});node.parameters.push_back({"division",0});notes=referenceTrace(node,2400000,24);int low=0,high=0;for(const auto& e:notes[0])if(e.kind==NoteEventKind::On){low+=e.pitch==48;high+=e.pitch==52;}check(low+high==800&&low>570&&low<700,"Relative weights choose only candidates at the expected proportion");

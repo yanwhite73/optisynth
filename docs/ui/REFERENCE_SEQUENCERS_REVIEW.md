@@ -18,6 +18,12 @@ selection and playback remain distinct.
 [Stochas source study](sequencers/stochas.md), [OXI source study](sequencers/oxi.md).
 Neither dependency arrows/layers nor OXI's whole mode set are claimed here.
 
+### What Chance, Density and Preview control
+
+Chance belongs to one step. Density applies to the whole loop. On an eligible step with painted pitches, the probability of a note is their product. For example, a step at 75% Chance and 81% Density plays on about 61% of visits when Repeat choices is off. The weights in the column then decide which pitch sounds. The Chance lane shows the stored chance for each step. Changing Density leaves those bars in place.
+
+Preview variation draws a candidate set of pitch weights. The Chance lane selection has no effect on what Preview generates. Playback continues with the saved weights until Apply, and pressing Preview repeatedly from the same saved seed shows the same candidate. Apply writes the weights and new seed together. Discard drops the candidate. Both actions preserve step Chance and global Density. Changing either slider outside preview takes effect during playback.
+
 ## Orbit
 
 ![Orbit rings](reference-sequencers/orbit.png)
