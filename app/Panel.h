@@ -46,6 +46,7 @@ Colour panelColour(const std::string& id) {
     if(id=="mod.segments")return Colour(0xffdfdfcd);
     if(id=="mod.poly_slope")return Colour(0xffadc9c4);
     if(id=="mod.random_sampler")return Colour(0xffe3dccd);       // Agate: pale stone (request 268)
+    if(id=="osc.skein")return Colour(0xffd6d2c8);                // Skein: brushed aluminium (request 299)
     if(id=="fx.meta_modulator")return Colour(0xffcfd6dc);                 // Twill: pale blue-grey (request 268)
     if(id=="fx.twin_loops")return Colour(0xffbfccca);
     if(id=="fx.dual_loop")return Colour(0xffb5c1be);
@@ -673,6 +674,11 @@ inline const Faceplate* faceplate(const std::string& type) {
                                {"t modes",65,{"t_model","t_range","t_deja_vu","reset_mode"}},{"X modes",65,{"x_deja_vu","x_mode","x_range","x_external","scale"}},
                                {"Gates and Y (hold a button on the hardware)",70,{"gate_length","gate_random","y_rate","y_spread","y_bias","y_steps"}}}},
         // Request 268: Twill, laid out as the hardware: Algorithm large, Timbre, the two levels, then the button's states.
+        // Request 299: Skein, the panel's six knobs first, then the settings the hardware keeps in its menu.
+        {"osc.skein",{{"Pitch",100,{"coarse","fine","fm_amount"}},{"Timbre and color",100,{"timbre","modulation","color"}},
+                      {"Model",70,{"model","meta"}},{"Envelope (AD)",60,{"env_attack","env_decay","env_fm","env_timbre","env_color","env_vca"}},
+                      {"Trigger and pitch",60,{"trig_source","trig_delay","pitch_range","octave","keys"}},{"Quantizer",60,{"quantizer","root"}},
+                      {"Character",60,{"bits","rate","flatten","drift","signature"}}}},
         {"fx.meta_modulator",{{"Algorithm",140,{"algorithm","timbre"}},{"Levels",95,{"level1","level2"}},{"Oscillator and mode",70,{"oscillator","mode"}}}},
         // Requests 253-254: Murmur. The hardware's controls first, then Optisynth's voice section.
         {"osc.murmur",{{"Ensemble",120,{"root","pitch","spread","detune"}},{"Timbre",110,{"balance","cross_fm","twist","warp"}},

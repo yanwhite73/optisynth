@@ -487,6 +487,31 @@ public:
             "PASS: Agate factory patches 70 and 71 sound; the card shows all 23 controls, including the settings the hardware hides behind button holds. "
             "Clock rate, external clock lock, ranges, scale quantisation, deja vu loops and callback independence: tests/marbles_checks.h.\n"+levels),"receipt");
     }
+    // Request 299: Skein, the open Braids macro oscillator.
+    void skeinChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Skein: "+why);};
+        auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(20);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"sample worker timed out");};
+        auto capture=[&](const String& name){FileOutputStream stream(directory.getChildFile(name));stream.setPosition(0);stream.truncate();
+            require(PNGImageFormat().writeImageToStream(createComponentSnapshot(getLocalBounds()),stream),"capture "+name.toStdString());};
+        std::string levels;
+        for(int which:{82,83}){
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            require(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f,"factory patch sounds: "+shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak));
+        }
+        require(loadFactory(82),"open Sync bass");drain();
+        focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
+        auto* card=hardware.find("bass");require(card&&card->isShowing(),"the Skein card shows in the rack");
+        for(const auto& p:panel("osc.skein").parameters)require(card->control(p.id)&&card->control(p.id)->isVisible(),"control on the card: "+p.id);
+        rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("skein-card.png");
+        setView("panel",false);resized();capture("skein-panel.png");
+        require(directory.getChildFile("skein-check.txt").replaceWithText(
+            "PASS: Skein factory patches 82 and 83 sound; the card shows all 26 controls, including the settings the hardware keeps in its menu. "
+            "Models, pitch, quantizer, rate reduction, envelope, triggers and callback independence: tests/skein_checks.h.\n"+levels),"receipt");
+    }
     // Request 268: Twill, the open Warps meta-modulator.
     void warpsChecks(const File& directory){
         auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Twill: "+why);};
@@ -1980,6 +2005,7 @@ public:
             carillonChecks(directory);
             murmurChecks(directory);
             warpsChecks(directory);
+            skeinChecks(directory);
             for(int id:{74,75}){
                 const auto patch=factoryDocument(id,RackDocument{}.gain);
                 const auto saved=JSON::toString(rackJSON(patch));

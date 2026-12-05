@@ -111,6 +111,8 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {68,1796383496,{"Twill / Ring-mod percussion","Percussion","Drums ring-modulate Twill's internal sine oscillator, turning skins into metal. Press Play seq. Turn Algorithm towards the multiplier and XOR, Timbre for the drive, and Oscillator pitch to retune the metal.",{"ring-mod","percussion","metallic","techno"}},"panel"},
         {69,1796383496,{"Twill / Vocoded chords","Texture","The drums speak through a Carillon noise chord: Twill's 20-band vocoder imposes the drums' rhythm and colour on the chord. Press Play seq. Timbre shifts the formants; Algorithm fully up freezes them.",{"vocoder","chords","rhythmic","evolving"}},"panel"},
         {72,1796396400,{"Estuary / Four soundings","Drone","Four pitches from one cycling slope form a stereo chord. Shift selects the interval set. A second Estuary slowly changes the waveform.",{"drone","chord","stereo","sustained"}},"panel"},
+        {82,1796471003,{"Skein / Sync bass","Bass","A Memory loom line on Skein's saw sync. The AD envelope opens the slave oscillator and shapes each note. Press Play seq. Turn Timbre for the sync interval, Color to blend the oscillators, and Envelope to Timbre for the bite.",{"bass","sync","techno","acid"}},"panel"},
+        {83,1796471004,{"Skein / Crushed bells","Texture","Skein's struck bells, played four voices at a time, through 24 kHz, 8-bit reduction, into reverb. Press Play seq. Timbre sets the damping, Color the inharmonicity.",{"bells","bit-crushed","evolving","digital"}},"panel"},
         {74,1796399200,{"Spans / Held and released","Pad","Press Play seq. A bowed-string phrase alternates long holds with short responses. Spans columns 3–6 shape the bow envelope while column 1 slowly changes the string colour.",{"bowed","strings","swell"}},"panel"},
         {75,1796399201,{"Spans / Three-step lantern","Ostinato","Press Play seq. Three pitches cycle across a syncopated gate rhythm at 79 BPM. Column 6 sets the pluck decay. The dotted echo answers in the gaps.",{"ostinato","syncopated","dotted-echoes"}},"panel"},
         {73,1796396401,{"Estuary / Lantern steps","Sequence","Press Play seq. A sparse 79 BPM mallet line with dotted echoes. Four phases from Estuary move the strike colour, decay, echo return and wet mix.",{"sequence","mallet","dotted-echoes","sparse"}},"panel"},
@@ -649,6 +651,35 @@ inline RackDocument marblesStarter(int which){
         {"AGATE",{{"agate","rate","Rate"},{"agate","steps","Steps"},{"agate","spread","Spread"}}}}};
     return d;
 }
+// Request 299: Skein, the open Braids macro oscillator.
+inline RackDocument skeinStarter(int which){
+    RackDocument d;
+    if(which==82){
+        // Measured rms 0.0377 at gain 0.8 (mixer level 1.2, decay 6); trimmed to ~0.03.
+        d.gain=.637f;d.tempo=124;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",8},{"division",4},{"seed",2481},{"density",.72f},{"gate",.45f},{"root",36},{"scale",2},{"spread",7},{"pitch_drift",.4f}}},
+            {"bass","osc.skein",{{"model",8},{"timbre",.3f},{"color",.7f},{"env_attack",0},{"env_decay",6},{"env_timbre",9},{"env_vca",1}}},
+            // Measured rms 0.0088, peak 0.31 at mixer level 0.5 with decay 4: a short envelope with a high crest factor.
+            {"voices","voice.mix",{{"voices",1},{"level",1.2f}}},
+            {"echo","fx.delay",{{"time_l_ms",362.9f},{"time_r_ms",483.9f},{"feedback",.3f},{"mix",.18f},{"highpass_hz",200},{"lowpass_hz",3000}}}};
+        d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bass","out"},{"voices","in"}},{{"voices","out"},{"echo","in"}}};
+        d.graph.outputs={{"echo","out"}};
+        d.panel={"graphite",{{"SKEIN",{{"bass","timbre","Sync interval"},{"bass","color","Blend"},{"bass","env_timbre","Envelope > Timbre"},{"bass","env_decay","Decay"}}},
+            {"SPACE",{{"echo","mix","Echo"}}}}};
+        return d;
+    }
+    d.gain=.8f;d.tempo=96;
+    d.graph.nodes={{"sequence","seq.memory",{{"length",12},{"division",4},{"seed",907},{"density",.5f},{"gate",.3f},{"root",60},{"scale",2},{"spread",12},{"pitch_drift",.25f}}},
+        // No Signature here: its per-unit skew adds a DC offset to every voice, sounding or not (SKEIN.md).
+        {"bells","osc.skein",{{"model",32},{"timbre",.55f},{"color",.3f},{"rate",3},{"bits",4}}},
+        {"voices","voice.mix",{{"voices",4}}},
+        {"space","fx.reverb",{{"mix",.35f},{"time_s",6},{"damping",.45f},{"predelay_ms",20}}}};
+    d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bells","out"},{"voices","in"}},{{"voices","out"},{"space","in"}}};
+    d.graph.outputs={{"space","out"}};
+    d.panel={"slate",{{"SKEIN",{{"bells","timbre","Damping"},{"bells","color","Inharmonicity"},{"bells","bits","Bits"},{"bells","rate","Sample rate"}}},
+        {"SPACE",{{"space","mix","Reverb"}}}}};
+    return d;
+}
 // Request 268: Twill, the open Warps meta-modulator.
 inline RackDocument warpsStarter(int which){
     RackDocument d;
@@ -794,6 +825,7 @@ inline RackDocument starterDocument(int which,float gain) {
     if(which==62||which==63)return carillonStarter(which);
     if(which==64||which==65)return murmurStarter(which);
     if(which==68||which==69)return warpsStarter(which);
+    if(which==82||which==83)return skeinStarter(which);
     if(which==74||which==75)return spansStarter(which);
     if(which==72||which==73)return estuaryStarter(which);
     if(which==70||which==71)return marblesStarter(which);

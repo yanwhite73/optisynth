@@ -8,6 +8,7 @@ inline bool isAnalog(const std::string& id) {
     return id.rfind("analog.",0)==0||id=="voice.mix"||id=="mod.wheel"||id.rfind("fx.",0)==0||id=="resonator.physical"||id=="osc.macro"||id=="resonator.modal_synth"
         ||id=="resonator.carillon"   // request 245
         ||id=="osc.murmur"           // requests 253-254: one engine per voice (not global-only)
+        ||id=="osc.skein"            // request 299: one Braids firmware per voice
         ||id=="mod.segments"||id=="mod.poly_slope"||id=="mod.random_sampler";  // Agate (request 268)
 }
 // Modules that always run once per rack, even when patched upstream of a voice mixer.

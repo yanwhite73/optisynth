@@ -3,6 +3,7 @@
 #include "../src/modular/murmur.h"   // outside the anonymous namespace below (request 254)
 #include "../src/modular/warps_module.h"   // outside the anonymous namespace (request 268)
 #include "../src/modular/marbles_module.h"
+#include "../src/modular/skein_module.h"
 #include "../src/modular/tides_module.h"
 #include "../src/modular/spans_module.h"
 #include "../src/modular/spans_engine.h"
@@ -52,6 +53,7 @@ void wav(const std::string& path,const std::vector<float>& x) {
 #include "murmur_checks.h"
 #include "warps_checks.h"
 #include "marbles_checks.h"
+#include "skein_checks.h"
 #include "tides_checks.h"
 #include "spans_rack_checks.h"
 #include "prism_checks.h"
@@ -194,6 +196,7 @@ int main(int argc,char** argv){try {
     murmurChecks();
     warpsChecks();
     marblesChecks();
+    skeinChecks();
     tidesChecks();
     spansRackChecks();
     prismChecks();
