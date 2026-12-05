@@ -2892,3 +2892,11 @@ Patches, not fucking wavs
 ```
 
 "Sample patches" in request 303 means example patches (factory presets), not WAV renders. The WAV rule, tool and renders made under the wrong reading are withdrawn.
+
+## 305 — Example patches for the gaps, especially Skein
+
+```text
+Yes, and especially the module you just built.
+```
+
+Answer to my offer after the request 303–304 audit. Make example patches for Skein (more of its models and features than the two in 0.0.98), the Phaser, the Digital SVF band-pass and high-pass, and the spectral filter and envelope family.
