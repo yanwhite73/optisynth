@@ -8,6 +8,7 @@
 #include "../src/modular/analog.h"
 #include "../src/modular/reference_sequencers.h"
 #include "../src/modular/drum_machine_module.h"
+#include "../src/drum/drum_kits.h"
 #include "PerformanceStateIO.h"
 #include <set>
 

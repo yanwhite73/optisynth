@@ -12,8 +12,67 @@ void referencePresets(){
         std::printf("PASS %s: identical state and 4-second stereo recall, finite audible output, peak %.5f\n",name,peak);std::fflush(stdout);
     }
 }
+void probabilityAppliedPlayback() {
+    // Match the visible loop and apply while the transport is away from beat one.
+    std::map<std::string,float> values{{"division",1},{"traversal",1},{"scale",2},{"root",9},
+        {"octave",3},{"density",.81f},{"step1_chance",.75f},{"seed",719}};
+    GraphSpec graph;
+    graph.nodes={{"sequence","seq.probability",{values.begin(),values.end()}},{"tone","osc.sine",{}}};
+    graph.connections={{{"sequence","notes"},{"tone","notes"}}};
+    graph.outputs={{"tone","out"}};
+    Runtime runtime(graph);
+    auto controls=runtime.controls("sequence");
+    optiui::ReferenceSequencerEditor editor("seq.probability",values,controls);
+    auto click=[&](const char* name){
+        for(auto* child:editor.getChildren())
+            if(auto* button=dynamic_cast<juce::Button*>(child))
+                if(button->getButtonText()==name && button->isEnabled()){button->onClick();return;}
+        throw std::runtime_error(std::string("Missing enabled action ")+name);
+    };
+    runtime.clock.tempo(67);
+    runtime.clock.play(true);
+    std::array<float,256> audio{};
+    for(int i=0;i<937;++i)runtime.render(audio.data(),int(audio.size()),{});
+    click("Chance");click("Preview variation");click("Apply");
+    require(editor.values()[PrSeed]==47495,"Apply did not reproduce the reported variation");
+    // Measure oscillator pitch from rising zero crossings in the sounding part of each step.
+    // Exclude the swing delay, attack and release from the measurement window.
+    const double framesPerStep=48000.*60./67./4.;
+    std::set<int> heard;
+    int played=0, matched=0;
+    for(int step=0;step<64;++step){
+        int first=-1,last=-1,crossings=0;
+        const int begin=int(std::ceil(step*framesPerStep)),end=int(std::ceil((step+1)*framesPerStep));
+        float previous=0;
+        for(int pos=begin;pos<end;){
+            const int n=std::min(int(audio.size()),end-pos);
+            runtime.render(audio.data(),n,{});
+            for(int i=0;i<n;++i){
+                const int offset=pos+i-begin;
+                if(offset>=1400 && offset<4100 && previous<=0 && audio[i]>0){
+                    if(first<0)first=offset;
+                    last=offset;++crossings;
+                }
+                previous=audio[i];
+            }
+            pos+=n;
+        }
+        const int column=15-step%16;
+        const int row=controls->referenceSequence->outcomes[column].load();
+        if(row<0)continue;
+        ++played;
+        if(crossings<2)continue;
+        const double hz=48000.*(crossings-1)/(last-first);
+        const int midi=int(std::lround(69+12*std::log2(hz/440.)));
+        if(midi==probabilityPitch(row,2,9,3)){heard.insert(midi);++matched;}
+    }
+    std::printf("Probability Apply: %d played steps across four loops, %d matching oscillator pitches, %zu distinct notes\n",played,matched,heard.size());
+    require(played>32 && matched==played && heard.size()>5,"Applied variation failed to sound its chosen pitches");
+}
+
 void referenceEditors(){
     juce::ScopedJuceInitialiser_GUI initialise;
+    probabilityAppliedPlayback();
     const auto folder=juce::File::getCurrentWorkingDirectory().getChildFile("build/reviews/reference");require(folder.createDirectory().wasOk(),"Create reference UI folder");
     auto click=[](juce::Component& editor,const char* title){for(auto* child:editor.getChildren())if(auto* button=dynamic_cast<juce::Button*>(child))if(button->getButtonText()==title){require(button->isEnabled(),"Expected enabled reference action");button->onClick();return;}throw std::runtime_error(std::string("Missing reference action: ")+title);};
     auto capture=[&](juce::Component& editor,const char* name){juce::FileOutputStream stream(folder.getChildFile(name));require(stream.openedOk(),"Open reference image");stream.setPosition(0);stream.truncate();require(juce::PNGImageFormat().writeImageToStream(editor.createComponentSnapshot(editor.getLocalBounds()),stream),"Write reference image");};

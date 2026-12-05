@@ -2935,3 +2935,9 @@ The screenshot reads “Kept current patch: Unknown modulation destination.”
 ```text
 [Image #1] probability isnt working as expected with chance, density, preview and apply
 ```
+
+## 311 — One audible note after applying a Probability variation
+
+```text
+i clicked apply and then could hear only one note
+```
