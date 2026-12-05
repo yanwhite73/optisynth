@@ -2882,4 +2882,13 @@ randomize routings doesnt seem to affect it, individual dice doesnt have routing
 ALWAYS sample patches
 ```
 
-Standing rule. Every factory patch a delivery adds gets a listening file in `build/auditions/`, named by its preset name, and the handoff links it. Skein (82–83) and Twill (68–69) shipped without them.
+Standing rule: every module or device a delivery adds comes with example (factory) patches that demonstrate it. Request 304 corrects my first reading, which was audio renders.
+
+## 304 — Correction: patches, not audio files
+
+```text
+NO.
+Patches, not fucking wavs
+```
+
+"Sample patches" in request 303 means example patches (factory presets), not WAV renders. The WAV rule, tool and renders made under the wrong reading are withdrawn.

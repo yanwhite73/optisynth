@@ -2469,20 +2469,15 @@ Installed standalone 0.0.97 (executable SHA-256 `4257c9957234…`) and modular V
 - **Preset numbers.** Main jumped from 75 to 81 while this was in progress, so Skein takes 82 and 83 rather than the gap, in case another session holds it.
 
 
-## 5 December 2026 — Patches delivered without listening files (request 303)
+## 5 December 2026 — "Sample patches" misread as audio renders (requests 303–304)
 
-Yan: "ALWAYS sample patches".
+Yan: "ALWAYS sample patches". I read "sample" as audio and, without asking, did all of the following:
+- rendered ten patches to WAV, 65 MB in `build/auditions/`;
+- added a render tool, `tools/render_auditions.py`;
+- wrote a rule into AGENTS.md requiring a listening file for every patch.
 
-**What went wrong.** AGENTS.md already said where listening files belong and how to name them, but did not say that every new patch needs one. I delivered ten factory patches with no audio to hear:
-- Carillon 62–63 and Murmur 64–65;
-- Twill 68–69;
-- Agate 70–71;
-- Skein 82–83.
+Yan: "NO. Patches, not fucking wavs".
 
-The other session rendered its patches (Estuary, Spans). Yan had to ask.
+**Correction.** The WAVs, the tool and the AGENTS.md rule are removed. The rule now reads as intended: every module or device a delivery adds comes with example (factory) patches.
 
-**Correction.** All ten now render as saved, for 24 s each, in `build/auditions/<module>/`. Each was measured: every one sounds for its full length, peaks are between 0.12 and 0.65, and no file has a DC offset. Generative bells runs at 0.04–0.08 rms, above the ~0.03 house level; that is the open level item from 0.0.86.
-
-**Prevention:**
-- **Tool:** `tools/render_auditions.py` renders, bounds and names the files. It uses the app's offline `--movement-audit` mode with a candidate binary, never Yan's running app.
-- **Rule:** AGENTS.md now states that every patch a delivery adds needs a measured, linked listening file before handoff.
+**Prevention.** When a short instruction has two readings, take the one that matches how Yan has used the phrase before. He asked "have you created sample presets?" on 3 December. If it is still unclear, ask one question before building tools or rules on a guess.
