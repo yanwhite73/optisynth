@@ -232,7 +232,7 @@ float physicalResonatorAmount(float knob, bool fm) {
 }
 
 Panel physicalResonatorPanel() {
-    return {"resonator.physical", "Halo", "Physical resonator: modal bodies, sympathetic and inharmonic strings, FM, from the open Rings design", "resonator", {
+    return {"resonator.physical", "Physical resonator", "Physical resonator: modal bodies, sympathetic and inharmonic strings, FM, from the open Rings design", "resonator", {
         {"frequency", "Frequency", "", 0, 1, .5f},
         {"structure", "Structure", "", 0, 1, .4f},
         {"brightness", "Brightness", "", 0, 1, .5f},

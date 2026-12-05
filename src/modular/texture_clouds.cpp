@@ -224,7 +224,7 @@ float textureCloudsPitch(float knob) {
 }
 
 Panel textureCloudsPanel() {
-    return {"fx.granular_texture", "Cumulus", "Texture synthesizer: granular, time-stretch, looping delay and spectral modes from the open Clouds design", "effect", {
+    return {"fx.granular_texture", "Texture synthesizer", "Texture synthesizer: granular, time-stretch, looping delay and spectral modes from the open Clouds design", "effect", {
         {"position", "Position", "", 0, 1, .4f},
         {"size", "Size", "", 0, 1, .5f},
         {"pitch", "Pitch", "", 0, 1, .5f},

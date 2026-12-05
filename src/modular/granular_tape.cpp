@@ -381,7 +381,7 @@ float granularTapePitch(float knob) { return detune((std::clamp(knob, -1.f, 1.f)
 float granularTapeAmount(float knob) { return attenuverter((std::clamp(knob, -1.f, 1.f) + 1.f) * .5f); }
 
 Panel granularTapePanel() {
-    return {"fx.granular_tape", "Mala", "Granular tape: grains, delay taps and reverb from the open Beads design", "effect", {
+    return {"fx.granular_tape", "Granular processor", "Granular tape: grains, delay taps and reverb from the open Beads design", "effect", {
         {"density", "Density", "", 0, 1, .68f},
         {"time", "Time", "", 0, 1, .25f},
         {"size", "Size", "", 0, 1, .55f},

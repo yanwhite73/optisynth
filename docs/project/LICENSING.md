@@ -68,3 +68,26 @@ are installed locally; the manuals are online.
 - **Offline A/B renders** mean hosting these plugins in a test tool. Under the
   workspace third-party rule, read each plugin's documentation first, and ask
   Yan before any plugin is loaded.
+
+## Module names (request 306, 5 December 2026)
+
+The upstream guideline (pichenettes/eurorack README, "Guidelines for derivative works") says "Mutable Instruments" should not be used on derivative works and advises against keeping the original module name. Its own example is a Clouds adaptation named "Particle Generator".
+
+Yan rejected invented names that give no clue (Twill, Agate, Skein). Ports are now named for their function, and a separate origin line names the design they follow ("after Braids"). Mutable Instruments, 4ms and their logos and artwork appear nowhere. Whether an origin line that names the module is acceptable in a released product still needs review before release.
+
+| Shown as | Origin line | Rack id | Was called |
+| --- | --- | --- | --- |
+| Macro oscillator | after Braids | `osc.skein` | Skein |
+| Macro oscillator 2 | after Plaits | `osc.macro` | Weft |
+| Meta modulator | after Warps | `fx.meta_modulator` | Twill |
+| Random sampler | after Marbles | `mod.random_sampler` | Agate |
+| Tidal modulator | after Tides 2 | `mod.poly_slope` | Estuary |
+| Segment generator | after Stages | `mod.segments` | Spans |
+| Physical resonator | after Rings | `resonator.physical` | Halo |
+| Modal synthesizer | after Elements | `resonator.modal_synth` | Aether |
+| Texture synthesizer | after Clouds | `fx.granular_texture` | Cumulus |
+| Granular processor | after Beads | `fx.granular_tape` | Mala |
+| Shimmer reverb | after Clouds Parasites | `fx.prism_tank` | Prism tank |
+| Multiband resonator | after SMR | `resonator.carillon` | Carillon |
+| Sine ensemble | after Ensemble Oscillator | `osc.murmur` | Murmur |
+| Twin looping delay | after DLD | `fx.twin_loops` | Twin loops |

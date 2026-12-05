@@ -14,7 +14,7 @@
 namespace optisynth::warps_host {
 
 inline Panel definition(){
-    return {"fx.meta_modulator","Twill","Meta-modulator: crossfade, wavefolding, diode and multiplier ring modulation, XOR, comparison and a 20-band vocoder between carrier and modulator, with an internal oscillator, from the open Warps design","effect",{
+    return {"fx.meta_modulator","Meta modulator","Meta-modulator: crossfade, wavefolding, diode and multiplier ring modulation, XOR, comparison and a 20-band vocoder between carrier and modulator, with an internal oscillator, from the open Warps design","effect",{
         {"algorithm","Algorithm","",0,1,0},
         {"timbre","Timbre","",0,1,.5f},
         {"level1","Level 1","",0,1,.7f},

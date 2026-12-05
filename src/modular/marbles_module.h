@@ -45,7 +45,7 @@ enum DejaVuState { DEJA_VU_OFF, DEJA_VU_ON, DEJA_VU_LOCKED };
 constexpr int kNumScales = 6;
 
 inline Panel definition(){
-    return {"mod.random_sampler","Agate","Random sampler: jittery clocks and random gates, and random voltages shaped by spread, bias and steps into smooth curves or scale notes, with deja vu loops, from the open Marbles design","modulator",{
+    return {"mod.random_sampler","Random sampler","Random sampler: jittery clocks and random gates, and random voltages shaped by spread, bias and steps into smooth curves or scale notes, with deja vu loops, from the open Marbles design","modulator",{
         {"rate","Rate","",0,1,.5f},
         {"t_bias","t Bias","",0,1,.5f},
         {"jitter","Jitter","",0,1,0},

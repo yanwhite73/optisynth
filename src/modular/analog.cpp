@@ -603,7 +603,7 @@ std::vector<Panel> analogPanels() {
     p.push_back(skein::definition());       // request 299
     p.push_back(estuary::definition());
     p.push_back(spans::definition());
-    p.push_back({"fx.prism_tank", "Prism tank", "Modulated stereo reverb with pitch feedback and a clocked echo", "effect", {
+    p.push_back({"fx.prism_tank", "Shimmer reverb", "Modulated stereo reverb with pitch feedback and a clocked echo", "effect", {
         {"mix","Mix","",0,1,.38f}, {"size","Size","",0,1,.65f}, {"decay","Regeneration","",0,1.18f,.82f},
         {"diffusion","Diffusion","",0,1,.75f}, {"tone","Damping tilt","",-1,1,-.24f},
         {"pitch","Loop pitch","st",-12,12,7}, {"shift","Pitch return","",0,1,.34f},

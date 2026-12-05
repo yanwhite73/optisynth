@@ -235,7 +235,7 @@ float modalSynthNote(float coarse, float fine) { return float(modalSynthCoarse(c
 
 Panel modalSynthPanel() {
     // Initial values are Part::Init's patch: a struck plate with a little room.
-    return {"resonator.modal_synth", "Aether", "Modal synthesis voice: bowed, blown and struck exciters into a modal or string resonator, from the open Elements design", "resonator", {
+    return {"resonator.modal_synth", "Modal synthesizer", "Modal synthesis voice: bowed, blown and struck exciters into a modal or string resonator, from the open Elements design", "resonator", {
         {"contour", "Contour", "", 0, 1, 1},
         {"bow", "Bow", "", 0, 1, 0},
         {"blow", "Blow", "", 0, 1, 0},

@@ -7,7 +7,7 @@
 
 namespace optisynth::estuary {
 Panel definition() {
-    return {"mod.poly_slope","Estuary","Four related envelopes, oscillators or clocked modulation signals","modulator",{
+    return {"mod.poly_slope","Tidal modulator","Four related envelopes, oscillators or clocked modulation signals","modulator",{
         {"frequency","Frequency","st",-48,48,0}, {"shape","Shape","",0,1,.5f},
         {"slope","Slope","",0,1,.5f}, {"smoothness","Smoothness","",0,1,.5f},
         {"shift","Shift / Level","",0,1,.5f}, {"fm_amt","FM / Fine","",-1,1,0},
@@ -59,7 +59,7 @@ public:
         for(const auto& setting:node.parameters){
             auto it=std::find_if(spec.parameters.begin(),spec.parameters.end(),[&](const auto& p){return p.id==setting.first;});
             if(it==spec.parameters.end() || !std::isfinite(setting.second) || setting.second<it->minimum || setting.second>it->maximum)
-                throw std::invalid_argument("Invalid Estuary parameter: "+setting.first);
+                throw std::invalid_argument("Invalid tidal modulator parameter: "+setting.first);
             controls->values[size_t(it-spec.parameters.begin())]=setting.second;
         }
         dsp->generator.Init();

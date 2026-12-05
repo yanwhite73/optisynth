@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/modular/hand_drum.h"
+#include "../src/modular/design_origin.h"
 #include <JuceHeader.h>
 #include "../src/modular/rack.h"
 #include "../src/modular/sequencer.h"
@@ -109,33 +110,46 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {51,1795966800,{"Memory loom / Passing thread","Sequence","An eight-step plucked-string figure. The accents repeat while one pitch decision evolves each lap. Catch pitch to keep a pass, then use Change one below the rhythm strip to loosen its pattern of accents.",{"generative","plucked-string","sequence"}},"modular"},
         {66,1796385600,{"Optidrummer / Hide and grain","Drums","Press Play. Doum holds the phrase together while two cabasa rubs trade weight. In part B the ka answers between the bass strokes.",{"frame","cabasa","ghosts","drum-machine"}},"modular"},
         {67,1796385601,{"Optidrummer / Wood into wire","Drums","A dry kick and a pair of claves mark the first two bars. In B the echo tom sends the last stroke of a double into the delay.",{"dub","claves","delay","drum-machine"}},"modular"},
-        {68,1796383496,{"Twill / Ring-mod percussion","Percussion","Drums ring-modulate Twill's internal sine oscillator, turning skins into metal. Press Play seq. Turn Algorithm towards the multiplier and XOR, Timbre for the drive, and Oscillator pitch to retune the metal.",{"ring-mod","percussion","metallic","techno"}},"panel"},
-        {69,1796383496,{"Twill / Vocoded chords","Texture","The drums speak through a Carillon noise chord: Twill's 20-band vocoder imposes the drums' rhythm and colour on the chord. Press Play seq. Timbre shifts the formants; Algorithm fully up freezes them.",{"vocoder","chords","rhythmic","evolving"}},"panel"},
-        {72,1796396400,{"Estuary / Four soundings","Drone","Four pitches from one cycling slope form a stereo chord. Shift selects the interval set. A second Estuary slowly changes the waveform.",{"drone","chord","stereo","sustained"}},"panel"},
-        {82,1796471003,{"Skein / Sync bass","Bass","A Memory loom line on Skein's saw sync. The AD envelope opens the slave oscillator and shapes each note. Press Play seq. Turn Timbre for the sync interval, Color to blend the oscillators, and Envelope to Timbre for the bite.",{"bass","sync","techno","acid"}},"panel"},
-        {83,1796471004,{"Skein / Crushed bells","Texture","Skein's struck bells, played four voices at a time, through 24 kHz, 8-bit reduction, into reverb. Press Play seq. Timbre sets the damping, Color the inharmonicity.",{"bells","bit-crushed","evolving","digital"}},"panel"},
-        {74,1796399200,{"Spans / Held and released","Pad","Press Play seq. A bowed-string phrase alternates long holds with short responses. Spans columns 3–6 shape the bow envelope while column 1 slowly changes the string colour.",{"bowed","strings","swell"}},"panel"},
-        {75,1796399201,{"Spans / Three-step lantern","Ostinato","Press Play seq. Three pitches cycle across a syncopated gate rhythm at 79 BPM. Column 6 sets the pluck decay. The dotted echo answers in the gaps.",{"ostinato","syncopated","dotted-echoes"}},"panel"},
-        {73,1796396401,{"Estuary / Lantern steps","Sequence","Press Play seq. A sparse 79 BPM mallet line with dotted echoes. Four phases from Estuary move the strike colour, decay, echo return and wet mix.",{"sequence","mallet","dotted-echoes","sparse"}},"panel"},
-        {70,1796386654,{"Agate / Generative bells","Sequence","Agate's random gates and scale notes play two Weft voices: a modal bell on t1 and an inharmonic string on t3. Deja vu keeps an eight-step loop that slowly changes. Turn Deja vu towards 12 o'clock to lock the loop, down to set it free.",{"generative","random","bells","pentatonic"}},"panel"},
-        {71,1796386654,{"Agate / Wandering chord","Drone","Agate's smooth random voltages turn and spread a Carillon noise chord: no two passes alike. Steps shapes the movement from glides to jumps; Rate sets the pace.",{"random","drone","evolving","resonator"}},"panel"},
-        {64,1796302800,{"Murmur / Hypnotic FM bass","Bass","A Memory loom line plays a two-oscillator FM bass from the open Ensemble Oscillator design. Press Play seq. Each note knocks the Cross FM, fold and feedback open and lets them settle; two slow tempo-locked waves keep the tone moving. Try Knock > Cross FM, FM ratio and Glide.",{"fm","bass","hypnotic","sequence","evolving"}},"panel"},
-        {65,1796302800,{"Murmur / Ensemble drone","Drone","Ten sine oscillators on a scale, cross-modulating each other through Chebyshev warping, with no note needed. Slow waves move the FM and the spread, so the cluster shifts between chord and timbre. Turn Spread, Cross FM and Warp.",{"fm","drone","evolving","chords"}},"panel"},
-        {62,1796250000,{"Carillon / Struck chords","Percussion","Organic drift's drums strike six tuned bands, as the manual's marimba-and-gong patch: each hit rings a chord. Press Play seq. A slow wave turns the Rotation control and moves the chord around the ring at the Morph speed; Res (Q) runs from wood block to bell.",{"resonator","chords","percussion","evolving"}},"panel"},
-        {63,1796250000,{"Carillon / Noise chord","Drone","Nothing patched into Carillon: its internal noise sounds through six resonant bands tuned to a pentatonic scale. Two slow waves rotate and spread the chord. Turn Res (Q) down for filtered noise or up for pure tones.",{"resonator","drone","evolving"}},"panel"},
-        {50,1795966200,{"Twin loops / Shuttle glass","Sequence","A four-bar plucked phrase and two independent echo memories. Play seq. Hold B in the second half, reverse the captured phrase, then lower A Feed to hear its short repeats fade.",{"looping-delay","four-bars","plucked"}},"panel"},
-        {48,1795953141,{"Weft / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"sequence","generative"}},"panel"},
-        {47,1795953140,{"Weft / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"fm","generative"}},"panel"},
-        {46,1795953629,{"Aether / Bowed resonance","Texture","A slow, wandering line bowed on a modal body, with a soft mallet at each onset and the module's own reverb. Bow, Geometry and Position drift slowly; try Contour, Space and the Resonator choice.",{"modal","bowed","sequence","generative"}},"panel"},
-        {45,1795953628,{"Aether / Bow and mallet","Keys","Each key strikes the body and then bows it while held. Bow and Strike set the blend, Contour the swell, Geometry the material and Space the width and room.",{"modal","bowed","keyboard"}},"panel"},
-        {44,1795790106,{"Cumulus / Drifting repeats","Texture","Play a few short notes. Position sets the delay, Drift rate moves it slowly, and Freeze holds the captured phrase.",{"delay","keyboard","movement"}},"panel"},
-        {43,1795790105,{"Halo / Open strings","Keys","Play a broken chord and let the strings overlap. Structure retunes the sympathetic strings and Damping sets how long they ring.",{"strings","keyboard"}},"panel"},
+        {68,1796383496,{"Meta modulator / Ring-mod percussion","Percussion","Drums ring-modulate the meta modulator's internal sine oscillator, turning skins into metal. Press Play seq. Turn Algorithm towards the multiplier and XOR, Timbre for the drive, and Oscillator pitch to retune the metal.",{"ring-mod","percussion","metallic","techno"}},"panel"},
+        {69,1796383496,{"Meta modulator / Vocoded chords","Texture","The drums speak through a multiband resonator noise chord: the meta modulator's 20-band vocoder imposes the drums' rhythm and colour on the chord. Press Play seq. Timbre shifts the formants; Algorithm fully up freezes them.",{"vocoder","chords","rhythmic","evolving"}},"panel"},
+        {72,1796396400,{"Tidal modulator / Four soundings","Drone","Four pitches from one cycling slope form a stereo chord. Shift selects the interval set. A second tidal modulator slowly changes the waveform.",{"drone","chord","stereo","sustained"}},"panel"},
+        {84,1796474319,{"Macro oscillator / 808 machine","Drums","Three macro oscillator voices on the 808 models, each played by its own Euclidean sequencer: KICK, SNAR and CYMB. Press Play seq. Timbre sets each drum's decay or balance, Color its tone.",{"808","drums","techno","euclidean"}},"panel"},
+        {85,1796474320,{"Macro oscillator / Meta morph","Sequence","META is on: a slow LFO into the FM input moves the macro oscillator through its models while a Memory loom line plays, from the analogue shapes through the digital filters, formants and FM. Press Play seq. FM amount sets how far it travels.",{"meta","morphing","evolving","sequence"}},"panel"},
+        {86,1796474321,{"Macro oscillator / Vowel choir","Pad","Three voices of the macro oscillator's FOF vowel model. A slow envelope on Timbre moves each note from a to u while it holds. Press Play seq. Color shifts the formants.",{"vowels","choir","formant","pad"}},"panel"},
+        {87,1796474322,{"Macro oscillator / Quantized plucks","Sequence","The random sampler's voltages and gates play the macro oscillator's plucked string. Its own quantizer puts the pitches on A minor pentatonic, and deja vu keeps a slowly changing loop. Press Play seq. Turn Quantizer for other scales.",{"generative","pluck","quantized","pentatonic"}},"panel"},
+        {88,1796474323,{"Macro oscillator / Wave map lead","Lead","A Memory loom line on the macro oscillator's 16 x 16 wave map. Two slow LFOs travel across the map while the envelope brightens each note. Press Play seq.",{"wavetable","lead","evolving","digital"}},"panel"},
+        {89,1796474324,{"Macro oscillator / Crushed FM bass","Bass","Feedback FM with the envelope on the FM amount, reduced to 8 bits at 16 kHz. Press Play seq. Timbre sets the modulation, Color the ratio, Bits and Sample rate the grit.",{"bass","fm","bit-crushed","techno"}},"panel"},
+        {90,1796474325,{"Macro oscillator / Paraphonic chords","Keys","One macro oscillator voice playing WTx4: four wavetable voices in a chord. Color chooses the chord structure, Timbre morphs the waves. Press Play seq.",{"chords","wavetable","paraphonic","keys"}},"panel"},
+        {91,1796474326,{"Macro oscillator / Granular cloud","Drone","The macro oscillator's granular cloud of sine grains, with two slow LFOs moving the density and the pitch scatter, into a long reverb. Plays without a sequencer.",{"granular","drone","texture","ambient"}},"panel"},
+        {92,1796474327,{"Phaser / Swarm sweep","Texture","The macro oscillator's seven detuned saws through the Phaser: a slow sweep with feedback across the stereo field. Turn the Phaser's Rate, Depth and Feedback.",{"sweep","saws","drone","stereo"}},"panel"},
+        {93,1796474328,{"SVF / Band-pass pluck","Sequence","A saw line through the Digital SVF band-pass. The envelope sweeps the resonant band up three octaves on each note. Press Play seq. Turn Resonance and Mod amount.",{"filter","band-pass","resonant","pluck"}},"panel"},
+        {94,1796474329,{"SVF / High-pass shimmer","Texture","A bright saw drone through the Digital SVF high-pass, its cutoff swept by a slow LFO, into reverb. The low end thins and returns.",{"filter","high-pass","sweep","shimmer"}},"panel"},
+        {95,1796474330,{"Spectral / Notch sweep","Pad","A slow line through the spectral high-pass and notch filters. The notch's own LFO sweeps it, and the AHDSFR envelope's hold and fade shape each note. Press Play seq.",{"filter","notch","envelope","pad"}},"panel"},
+        {96,1796474331,{"Spectral / Band-pass steps","Sequence","A Euclidean rhythm through the spectral band-pass and low-pass. The AHDSFR envelope opens the band on each step. Press Play seq. Turn Cutoff and Resonance.",{"filter","band-pass","envelope","euclidean"}},"panel"},
+        {82,1796471003,{"Macro oscillator / Sync bass","Bass","A Memory loom line on the macro oscillator's saw sync. The AD envelope opens the slave oscillator and shapes each note. Press Play seq. Turn Timbre for the sync interval, Color to blend the oscillators, and Envelope to Timbre for the bite.",{"bass","sync","techno","acid"}},"panel"},
+        {83,1796471004,{"Macro oscillator / Crushed bells","Texture","The macro oscillator's struck bells, played four voices at a time, through 24 kHz, 8-bit reduction, into reverb. Press Play seq. Timbre sets the damping, Color the inharmonicity.",{"bells","bit-crushed","evolving","digital"}},"panel"},
+        {74,1796399200,{"Segment generator / Held and released","Pad","Press Play seq. A bowed-string phrase alternates long holds with short responses. Segment generator columns 3–6 shape the bow envelope while column 1 slowly changes the string colour.",{"bowed","strings","swell"}},"panel"},
+        {75,1796399201,{"Segment generator / Three-step lantern","Ostinato","Press Play seq. Three pitches cycle across a syncopated gate rhythm at 79 BPM. Column 6 sets the pluck decay. The dotted echo answers in the gaps.",{"ostinato","syncopated","dotted-echoes"}},"panel"},
+        {73,1796396401,{"Tidal modulator / Lantern steps","Sequence","Press Play seq. A sparse 79 BPM mallet line with dotted echoes. Four phases from the tidal modulator move the strike colour, decay, echo return and wet mix.",{"sequence","mallet","dotted-echoes","sparse"}},"panel"},
+        {70,1796386654,{"Random sampler / Generative bells","Sequence","The random sampler's gates and scale notes play two macro oscillator 2 voices: a modal bell on t1 and an inharmonic string on t3. Deja vu keeps an eight-step loop that slowly changes. Turn Deja vu towards 12 o'clock to lock the loop, down to set it free.",{"generative","random","bells","pentatonic"}},"panel"},
+        {71,1796386654,{"Random sampler / Wandering chord","Drone","The random sampler's smooth voltages turn and spread a multiband resonator noise chord: no two passes alike. Steps shapes the movement from glides to jumps; Rate sets the pace.",{"random","drone","evolving","resonator"}},"panel"},
+        {64,1796302800,{"Sine ensemble / Hypnotic FM bass","Bass","A Memory loom line plays a two-oscillator FM bass from the open Ensemble Oscillator design. Press Play seq. Each note knocks the Cross FM, fold and feedback open and lets them settle; two slow tempo-locked waves keep the tone moving. Try Knock > Cross FM, FM ratio and Glide.",{"fm","bass","hypnotic","sequence","evolving"}},"panel"},
+        {65,1796302800,{"Sine ensemble / Ensemble drone","Drone","Ten sine oscillators on a scale, cross-modulating each other through Chebyshev warping, with no note needed. Slow waves move the FM and the spread, so the cluster shifts between chord and timbre. Turn Spread, Cross FM and Warp.",{"fm","drone","evolving","chords"}},"panel"},
+        {62,1796250000,{"Multiband resonator / Struck chords","Percussion","Organic drift's drums strike six tuned bands, as the manual's marimba-and-gong patch: each hit rings a chord. Press Play seq. A slow wave turns the Rotation control and moves the chord around the ring at the Morph speed; Res (Q) runs from wood block to bell.",{"resonator","chords","percussion","evolving"}},"panel"},
+        {63,1796250000,{"Multiband resonator / Noise chord","Drone","Nothing patched into the multiband resonator: its internal noise sounds through six resonant bands tuned to a pentatonic scale. Two slow waves rotate and spread the chord. Turn Res (Q) down for filtered noise or up for pure tones.",{"resonator","drone","evolving"}},"panel"},
+        {50,1795966200,{"Twin looping delay / Shuttle glass","Sequence","A four-bar plucked phrase and two independent echo memories. Play seq. Hold B in the second half, reverse the captured phrase, then lower A Feed to hear its short repeats fade.",{"looping-delay","four-bars","plucked"}},"panel"},
+        {48,1795953141,{"Macro oscillator 2 / Model walk","Sequence","One melody, a new synthesis model every bar. The sequencer's second lane steps the MODEL input and each note picks the change up, so you hear FM, waveshaping, harmonics, formants, chords, the modal resonator, wave terrain and the classic waveforms in turn. Press a model button to move the starting point.",{"sequence","generative"}},"panel"},
+        {47,1795953140,{"Macro oscillator 2 / Struck FM","Sequence","A wandering pentatonic line strikes two-operator FM through the low-pass gate, over a slow harmonic bass. The internal envelope opens the modulation on every note. Turn Timbre and Harmonics, or press a model button.",{"fm","generative"}},"panel"},
+        {46,1795953629,{"Modal synthesizer / Bowed resonance","Texture","A slow, wandering line bowed on a modal body, with a soft mallet at each onset and the module's own reverb. Bow, Geometry and Position drift slowly; try Contour, Space and the Resonator choice.",{"modal","bowed","sequence","generative"}},"panel"},
+        {45,1795953628,{"Modal synthesizer / Bow and mallet","Keys","Each key strikes the body and then bows it while held. Bow and Strike set the blend, Contour the swell, Geometry the material and Space the width and room.",{"modal","bowed","keyboard"}},"panel"},
+        {44,1795790106,{"Texture synthesizer / Drifting repeats","Texture","Play a few short notes. Position sets the delay, Drift rate moves it slowly, and Freeze holds the captured phrase.",{"delay","keyboard","movement"}},"panel"},
+        {43,1795790105,{"Physical resonator / Open strings","Keys","Play a broken chord and let the strings overlap. Structure retunes the sympathetic strings and Damping sets how long they ring.",{"strings","keyboard"}},"panel"},
         {52,1796083200,{"Vowel cloud","Texture","Press Play seq: a slow Memory loom phrase drifts through a cloud of grains from a built-in vowel chord, into a long reverb. Play the keys too, or drop a WAV on the grain sampler to use your own recording.",{"granular","sample","texture","evolving","sequence"}},"modular"},
         {53,1796083200,{"Frozen vowels","Pad","Press Play seq: overlapping half notes build slow chords from frozen grains of the built-in vowel recording, the read point drifting. Play chords on the keys too.",{"granular","sample","pad","polyphonic","sequence"}},"panel"},
         {54,1796083200,{"Vowel stretch","Keys","Press Play seq: each held note reads the vowel recording at its own speed at any pitch, so the vowels move in time whatever key plays.",{"granular","sample","time-stretch","sequence"}},"panel"},
-        {42,1795782633,{"Halo into Cumulus","Texture","A sequence strums Halo's sympathetic strings and Cumulus turns them into a granular cloud with reverb. Try Halo's Resonator button and Cumulus' Freeze.",{"granular","sequence","ambient"}},"panel"},
-        {41,1795778989,{"Mala / Handpan drift","Texture","A steel handpan improvises in D minor and Mala turns it into slow clouds: long smooth grains, then an octave shimmer, then Freeze holds the harmony while the melody carries on. Each pass wanders differently.",{"granular","generative","handpan","ambient"}},"panel"},
-        {40,1795734175,{"Seed rain","Texture","The reed chord falling through Mala's grains. Density sets how often seeds fall and Time how far back they reach. Press Freeze to hold the cloud.",{"granular","texture","reverb"}},"panel"},
+        {42,1795782633,{"Resonator into texture","Texture","A sequence strums the physical resonator's sympathetic strings and the texture synthesizer turns them into a granular cloud with reverb. Try the physical resonator's Resonator button and the texture synthesizer's Freeze.",{"granular","sequence","ambient"}},"panel"},
+        {41,1795778989,{"Granular processor / Handpan drift","Texture","A steel handpan improvises in D minor and the granular processor turns it into slow clouds: long smooth grains, then an octave shimmer, then Freeze holds the harmony while the melody carries on. Each pass wanders differently.",{"granular","generative","handpan","ambient"}},"panel"},
+        {40,1795734175,{"Seed rain","Texture","The reed chord falling through the granular processor's grains. Density sets how often seeds fall and Time how far back they reach. Press Freeze to hold the cloud.",{"granular","texture","reverb"}},"panel"},
         {24,1795523516,{"Prism afterimage","Ostinato","A pitched triangle mallet with a changing ceramic strike. Play seq for the four-bar mallet phrase and dotted echo.",{"mallet","modal","echo"}},"panel"},
         {23,1795378702,{"String afterglow","Pad","Slow drifting strings with ensemble movement and two independently held stereo echoes.",{"strings","swells","looping-delay"}},"panel"},
         {15,1795102287,{"OB swell","Pad","Oberheim-style 2-pole pad: two drifting saws, slow filter swell, chorus and long reverb. 8 voices.",{"analog","oberheim","swell","warm","ambient"}},"panel"},
@@ -304,7 +318,7 @@ inline RackDocument handpanDrift(float gain) {
         {"ding","modal.voice",{{"transpose",0},{"structure",.5f},{"brightness",.26f},{"decay",.72f}}},
         {"ding_pair","utility.stereo",{}},
         {"hands","utility.stereo_mix",{{"gain_a",1},{"gain_b",.45f}}},
-        {"mala","fx.granular_tape",{{"density",.74f},{"time",.22f},{"time_amt",.12f},{"size",.84f},{"size_amt",0},
+        {"granular","fx.granular_tape",{{"density",.74f},{"time",.22f},{"time_amt",.12f},{"size",.84f},{"size_amt",0},
             {"shape",.66f},{"shape_amt",0},{"pitch",0},{"pitch_amt",0},{"feedback",.35f},{"dry_wet",.45f},
             {"reverb",.5f},{"quality",2},{"input_gain",.02f}}},
         // Slow movement at modest depths: the cloud breathes, nothing jumps.
@@ -313,15 +327,15 @@ inline RackDocument handpanDrift(float gain) {
         {"move_mala_dry_wet","mod.lfo",{{"rate",.03f},{"depth",1},{"wave",0},{"retrigger",0}}}};
     d.graph.connections={{{"sequence","t1_notes"},{"voices","notes"}},{{"pan","out"},{"voices","in"}},
         {{"sequence","t2_notes"},{"ding","notes"}},{{"ding","out"},{"ding_pair","left"}},{{"ding","out"},{"ding_pair","right"}},
-        {{"voices","out"},{"hands","a"}},{{"ding_pair","out"},{"hands","b"}},{{"hands","out"},{"mala","in"}},
-        {{"sequence","t4_gate"},{"mala","freeze"}}};
-    d.graph.modulations={{{"sequence","t4_cv"},{"mala","pitch"},.5f},
-        {{"move_pan_brightness","out"},{"pan","brightness"},.05f},{{"move_mala_size","out"},{"mala","size"},.06f},
-        {{"move_mala_dry_wet","out"},{"mala","dry_wet"},.1f}};
-    d.graph.outputs={{"mala","out"}};
+        {{"voices","out"},{"hands","a"}},{{"ding_pair","out"},{"hands","b"}},{{"hands","out"},{"granular","in"}},
+        {{"sequence","t4_gate"},{"granular","freeze"}}};
+    d.graph.modulations={{{"sequence","t4_cv"},{"granular","pitch"},.5f},
+        {{"move_pan_brightness","out"},{"pan","brightness"},.05f},{{"move_mala_size","out"},{"granular","size"},.06f},
+        {{"move_mala_dry_wet","out"},{"granular","dry_wet"},.1f}};
+    d.graph.outputs={{"granular","out"}};
     d.panel={"slate",{{"HANDPAN",{{"pan","structure","Material"},{"pan","brightness","Brightness"},{"pan","decay","Ring"},{"hands","gain_b","Ding"}}},
-        {"MALA / GRAINS",{{"mala","density","Density"},{"mala","time","Time"},{"mala","size","Size"},{"mala","shape","Shape"},{"mala","pitch","Pitch"}}},
-        {"MALA / SPACE",{{"mala","feedback","Feedback"},{"mala","dry_wet","Dry/wet"},{"mala","reverb","Reverb"},{"mala","freeze","Freeze"}}}}};
+        {"GRANULAR / GRAINS",{{"granular","density","Density"},{"granular","time","Time"},{"granular","size","Size"},{"granular","shape","Shape"},{"granular","pitch","Pitch"}}},
+        {"GRANULAR / SPACE",{{"granular","feedback","Feedback"},{"granular","dry_wet","Dry/wet"},{"granular","reverb","Reverb"},{"granular","freeze","Freeze"}}}}};
     return d;
 }
 // Request 156: the classic pairing. One sequence strums Halo's sympathetic strings with its internal
@@ -339,16 +353,16 @@ inline RackDocument haloIntoCumulus(float gain) {
         auto& s=line.steps[size_t(at)];s.on=true;s.pitch=pitch;s.velocity=.8f;s.gate=.5f;s.chance=chance;
     }
     d.graph.nodes={{"sequence","seq.performance",{},data},
-        {"halo","resonator.physical",{{"model",1},{"polyphony",3},{"structure",.3f},{"brightness",.5f},{"damping",.7f},{"position",.3f}}},
-        {"cumulus","fx.granular_texture",{{"position",.35f},{"size",.6f},{"density",.65f},{"texture",.62f},
+        {"physical","resonator.physical",{{"model",1},{"polyphony",3},{"structure",.3f},{"brightness",.5f},{"damping",.7f},{"position",.3f}}},
+        {"texture","fx.granular_texture",{{"position",.35f},{"size",.6f},{"density",.65f},{"texture",.62f},
             {"dry_wet",.45f},{"spread",.7f},{"feedback",.2f},{"reverb",.5f}}}};
-    d.graph.connections={{{"sequence","t1_notes"},{"halo","notes"}},{{"halo","out"},{"cumulus","in"}}};
-    d.graph.outputs={{"cumulus","out"}};
-    d.panel={"slate",{{"HALO",{{"halo","frequency","Frequency"},{"halo","structure","Structure"},{"halo","brightness","Brightness"},
-                                 {"halo","damping","Damping"},{"halo","position","Position"}}},
-        {"CUMULUS",{{"cumulus","position","Position"},{"cumulus","size","Size"},{"cumulus","density","Density"},{"cumulus","texture","Texture"},
-                    {"cumulus","dry_wet","Dry/wet"},{"cumulus","feedback","Feedback"},{"cumulus","gentle_feedback","Gentler feedback"},
-                     {"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"physical","notes"}},{{"physical","out"},{"texture","in"}}};
+    d.graph.outputs={{"texture","out"}};
+    d.panel={"slate",{{"PHYSICAL RESONATOR",{{"physical","frequency","Frequency"},{"physical","structure","Structure"},{"physical","brightness","Brightness"},
+                                 {"physical","damping","Damping"},{"physical","position","Position"}}},
+        {"TEXTURE SYNTHESIZER",{{"texture","position","Position"},{"texture","size","Size"},{"texture","density","Density"},{"texture","texture","Texture"},
+                    {"texture","dry_wet","Dry/wet"},{"texture","feedback","Feedback"},{"texture","gentle_feedback","Gentler feedback"},
+                     {"texture","reverb","Reverb"},{"texture","freeze","Freeze"}}}}};
     return d;
 }
 // Request 167: Weft, the open Plaits design. Both patches strike the internal low-pass gate from
@@ -394,59 +408,59 @@ inline PerformancePtr weftSequence(bool walk) {
 inline RackDocument weftStruckFm(float gain) {
     RackDocument d;d.gain=gain*1.4f;d.tempo=80;
     d.graph.nodes={{"sequence","seq.performance",{},weftSequence(false)},
-        {"weft","osc.macro",{{"model",10},{"harmonics",.5f},{"timbre",.22f},{"morph",.56f},{"timbre_amt",.55f},
+        {"macro","osc.macro",{{"model",10},{"harmonics",.5f},{"timbre",.22f},{"morph",.56f},{"timbre_amt",.55f},
             {"decay",.5f},{"lpg_colour",.5f}}},
         {"bass","osc.macro",{{"model",12},{"harmonics",.3f},{"timbre",.12f},{"morph",.35f},{"timbre_amt",.25f},
             {"decay",.74f},{"lpg_colour",.7f}}},
         {"blend","utility.mix",{{"gain_a",.8f},{"gain_b",.55f}}},
-        {"cumulus","fx.granular_texture",{{"position",.4f},{"size",.55f},{"density",.6f},{"texture",.7f},
+        {"texture","fx.granular_texture",{{"position",.4f},{"size",.55f},{"density",.6f},{"texture",.7f},
             {"dry_wet",.3f},{"spread",.7f},{"feedback",.15f},{"reverb",.55f}}},
         // Slow drift in the modulation index and feedback: every pass of the line sounds a little different.
         {"move_weft_timbre","mod.lfo",{{"rate",.06f},{"depth",1},{"wave",0},{"retrigger",0}}},
         {"move_weft_morph","mod.lfo",{{"rate",.035f},{"depth",1},{"wave",0},{"retrigger",0}}}};
-    d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_notes"},{"bass","notes"}},
-        {{"weft","out"},{"blend","a"}},{{"bass","out"},{"blend","b"}},{{"blend","out"},{"cumulus","in_l"}}};
-    d.graph.modulations={{{"move_weft_timbre","out"},{"weft","timbre"},.08f},{{"move_weft_morph","out"},{"weft","morph"},.1f}};
-    d.graph.outputs={{"cumulus","out"}};
-    d.panel={"ivory",{{"WEFT / LINE",{{"weft","harmonics","Harmonics"},{"weft","timbre","Timbre"},{"weft","morph","Morph"},
-                                       {"weft","timbre_amt","Envelope"},{"weft","decay","Decay"},{"weft","lpg_colour","LPG response"}}},
-        {"WEFT / BASS",{{"bass","timbre","Timbre"},{"bass","decay","Decay"},{"blend","gain_b","Level"}}},
-        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"macro","notes"}},{{"sequence","t2_notes"},{"bass","notes"}},
+        {{"macro","out"},{"blend","a"}},{{"bass","out"},{"blend","b"}},{{"blend","out"},{"texture","in_l"}}};
+    d.graph.modulations={{{"move_weft_timbre","out"},{"macro","timbre"},.08f},{{"move_weft_morph","out"},{"macro","morph"},.1f}};
+    d.graph.outputs={{"texture","out"}};
+    d.panel={"ivory",{{"MACRO OSC 2 / LINE",{{"macro","harmonics","Harmonics"},{"macro","timbre","Timbre"},{"macro","morph","Morph"},
+                                       {"macro","timbre_amt","Envelope"},{"macro","decay","Decay"},{"macro","lpg_colour","LPG response"}}},
+        {"MACRO OSC 2 / BASS",{{"bass","timbre","Timbre"},{"bass","decay","Decay"},{"blend","gain_b","Level"}}},
+        {"SPACE",{{"texture","dry_wet","Grains"},{"texture","reverb","Reverb"},{"texture","freeze","Freeze"}}}}};
     return d;
 }
 inline RackDocument weftModelWalk(float gain) {
     RackDocument d;d.gain=gain*1.5f;d.tempo=92;
     d.graph.nodes={{"sequence","seq.performance",{},weftSequence(true)},
-        {"weft","osc.macro",{{"model",8},{"harmonics",.45f},{"timbre",.35f},{"morph",.45f},{"timbre_amt",.4f},{"morph_amt",.2f},
+        {"macro","osc.macro",{{"model",8},{"harmonics",.45f},{"timbre",.35f},{"morph",.45f},{"timbre_amt",.4f},{"morph_amt",.2f},
             {"decay",.55f},{"lpg_colour",.4f}}},
-        {"cumulus","fx.granular_texture",{{"position",.3f},{"size",.5f},{"density",.55f},{"texture",.7f},
+        {"texture","fx.granular_texture",{{"position",.3f},{"size",.5f},{"density",.55f},{"texture",.7f},
             {"dry_wet",.25f},{"spread",.65f},{"feedback",.1f},{"reverb",.5f}}}};
-    d.graph.connections={{{"sequence","t1_notes"},{"weft","notes"}},{{"sequence","t2_cv"},{"weft","model"}},{{"weft","out"},{"cumulus","in_l"}}};
-    d.graph.outputs={{"cumulus","out"}};
-    d.panel={"ivory",{{"WEFT",{{"weft","frequency","Frequency"},{"weft","harmonics","Harmonics"},{"weft","timbre","Timbre"},{"weft","morph","Morph"}}},
-        {"STRIKE",{{"weft","timbre_amt","Timbre env"},{"weft","morph_amt","Morph env"},{"weft","decay","Decay"},{"weft","lpg_colour","LPG response"}}},
-        {"SPACE",{{"cumulus","dry_wet","Grains"},{"cumulus","reverb","Reverb"},{"cumulus","freeze","Freeze"}}}}};
+    d.graph.connections={{{"sequence","t1_notes"},{"macro","notes"}},{{"sequence","t2_cv"},{"macro","model"}},{{"macro","out"},{"texture","in_l"}}};
+    d.graph.outputs={{"texture","out"}};
+    d.panel={"ivory",{{"MACRO OSCILLATOR 2",{{"macro","frequency","Frequency"},{"macro","harmonics","Harmonics"},{"macro","timbre","Timbre"},{"macro","morph","Morph"}}},
+        {"STRIKE",{{"macro","timbre_amt","Timbre env"},{"macro","morph_amt","Morph env"},{"macro","decay","Decay"},{"macro","lpg_colour","LPG response"}}},
+        {"SPACE",{{"texture","dry_wet","Grains"},{"texture","reverb","Reverb"},{"texture","freeze","Freeze"}}}}};
     return d;
 }
 // Request 165: Aether, the open Elements design. Both examples stay on the harmonic GEOMETRY notch so
 // notes read as pitched, blend a held bow with a soft strike, and use the module's own SPACE reverb.
 inline NodeSpec aetherVoice(std::vector<std::pair<std::string,float>> changes={}) {
-    NodeSpec n{"aether","resonator.modal_synth",{{"contour",.72f},{"bow",.5f},{"bow_timbre",.55f},{"blow",.1f},{"flow",.5f},
+    NodeSpec n{"modal_synth","resonator.modal_synth",{{"contour",.72f},{"bow",.5f},{"bow_timbre",.55f},{"blow",.1f},{"flow",.5f},
         {"blow_timbre",.35f},{"strike",.45f},{"mallet",.3f},{"strike_timbre",.45f},{"geometry",.275f},{"brightness",.5f},
         {"damping",.62f},{"position",.22f},{"space",.75f}}};
     for(const auto& [id,v]:changes){bool found=false;for(auto& p:n.parameters)if(p.first==id){p.second=v;found=true;}if(!found)n.parameters.push_back({id,v});}
     return n;
 }
 inline PanelLayout aetherPanel() {
-    return {"slate",{{"EXCITER",{{"aether","contour","Contour"},{"aether","bow","Bow"},{"aether","blow","Blow"},{"aether","strike","Strike"},
-                                 {"aether","bow_timbre","Bow timbre"},{"aether","mallet","Mallet"}}},
-        {"RESONATOR",{{"aether","geometry","Geometry"},{"aether","brightness","Brightness"},{"aether","damping","Damping"},
-                      {"aether","position","Position"},{"aether","space","Space"},{"aether","model","Resonator"}}}}};
+    return {"slate",{{"EXCITER",{{"modal_synth","contour","Contour"},{"modal_synth","bow","Bow"},{"modal_synth","blow","Blow"},{"modal_synth","strike","Strike"},
+                                 {"modal_synth","bow_timbre","Bow timbre"},{"modal_synth","mallet","Mallet"}}},
+        {"RESONATOR",{{"modal_synth","geometry","Geometry"},{"modal_synth","brightness","Brightness"},{"modal_synth","damping","Damping"},
+                      {"modal_synth","position","Position"},{"modal_synth","space","Space"},{"modal_synth","model","Resonator"}}}}};
 }
 inline RackDocument aetherBowAndMallet(float gain) {
     RackDocument d;d.gain=gain;
     d.graph.nodes={aetherVoice()};
-    d.graph.outputs={{"aether","out"}};
+    d.graph.outputs={{"modal_synth","out"}};
     d.panel=aetherPanel();
     return d;
 }
@@ -468,10 +482,10 @@ inline RackDocument aetherBowedResonance(float gain) {
         {"move_aether_bow_timbre","mod.lfo",{{"rate",.07f},{"wave",0},{"depth",1},{"retrigger",0}}},
         {"move_aether_geometry","mod.lfo",{{"rate",.031f},{"wave",0},{"depth",1},{"retrigger",0}}},
         {"move_aether_position","mod.lfo",{{"rate",.05f},{"wave",0},{"depth",1},{"retrigger",0}}}};
-    d.graph.connections={{{"sequence","t1_notes"},{"aether","notes"}}};
-    d.graph.modulations={{{"move_aether_bow_timbre","out"},{"aether","bow_timbre"},.1f},
-        {{"move_aether_geometry","out"},{"aether","geometry"},.02f},{{"move_aether_position","out"},{"aether","position"},.08f}};
-    d.graph.outputs={{"aether","out"}};
+    d.graph.connections={{{"sequence","t1_notes"},{"modal_synth","notes"}}};
+    d.graph.modulations={{{"move_aether_bow_timbre","out"},{"modal_synth","bow_timbre"},.1f},
+        {{"move_aether_geometry","out"},{"modal_synth","geometry"},.02f},{{"move_aether_position","out"},{"modal_synth","position"},.08f}};
+    d.graph.outputs={{"modal_synth","out"}};
     d.panel=aetherPanel();
     return d;
 }
@@ -617,7 +631,7 @@ inline RackDocument estuaryStarter(int which){
         d.graph.modulations={{{"movement","cv1"},{"mallet","timbre"},.12f},{{"movement","cv2"},{"mallet","decay"},.08f},
                              {{"movement","cv3"},{"echo","feedback"},.05f},{{"movement","cv4"},{"echo","mix"},.05f}};
         d.graph.outputs={{"echo","out"}};
-        d.panel={"slate",{{"ESTUARY",{{"movement","frequency","Rate"},{"movement","shift","Phase spread"},{"movement","slope","Slope"}}},
+        d.panel={"slate",{{"TIDAL MODULATOR",{{"movement","frequency","Rate"},{"movement","shift","Phase spread"},{"movement","slope","Slope"}}},
                           {"MALLET AND ECHO",{{"mallet","timbre","Timbre"},{"mallet","decay","Decay"},{"echo","mix","Echo"}}}}};
     }
     return d;
@@ -627,18 +641,18 @@ inline RackDocument marblesStarter(int which){
     RackDocument d;
     if(which==70){
         d.gain=.8f;d.tempo=120;
-        d.graph.nodes={{"agate","mod.random_sampler",{{"rate",.5f},{"jitter",.08f},{"t_deja_vu",1},{"x_deja_vu",1},{"deja_vu",.3f},
+        d.graph.nodes={{"sampler","mod.random_sampler",{{"rate",.5f},{"jitter",.08f},{"t_deja_vu",1},{"x_deja_vu",1},{"deja_vu",.3f},
                 {"length",.7f},{"spread",.45f},{"steps",.8f},{"scale",2},{"x_range",0}}},
             {"bell","osc.macro",{{"model",20},{"harmonics",.4f},{"timbre",.45f},{"morph",.6f},{"decay",.6f},{"lpg_colour",.5f}}},
             {"string","osc.macro",{{"model",19},{"frequency",.375f},{"harmonics",.3f},{"timbre",.4f},{"morph",.5f},{"decay",.7f},{"lpg_colour",.6f}}},
             {"blend","utility.mix",{{"gain_a",.8f},{"gain_b",.6f}}},{"pair","utility.stereo",{}},
             {"space","fx.reverb",{{"mix",.3f},{"time_s",5},{"damping",.4f}}}};
-        d.graph.connections={{{"agate","x1"},{"bell","v_oct"}},{{"agate","t1"},{"bell","trig"}},
-            {{"agate","x3"},{"string","v_oct"}},{{"agate","t3"},{"string","trig"}},
+        d.graph.connections={{{"sampler","x1"},{"bell","v_oct"}},{{"sampler","t1"},{"bell","trig"}},
+            {{"sampler","x3"},{"string","v_oct"}},{{"sampler","t3"},{"string","trig"}},
             {{"bell","out"},{"blend","a"}},{{"string","out"},{"blend","b"}},
             {{"blend","out"},{"pair","left"}},{{"blend","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
         d.graph.outputs={{"space","out"}};
-        d.panel={"ivory",{{"AGATE",{{"agate","rate","Rate"},{"agate","deja_vu","Deja vu"},{"agate","spread","Spread"},{"agate","steps","Steps"}}},
+        d.panel={"ivory",{{"RANDOM SAMPLER",{{"sampler","rate","Rate"},{"sampler","deja_vu","Deja vu"},{"sampler","spread","Spread"},{"sampler","steps","Steps"}}},
             {"VOICES",{{"bell","timbre","Bell timbre"},{"string","decay","String decay"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
         return d;
     }
@@ -646,12 +660,188 @@ inline RackDocument marblesStarter(int which){
     d.gain=.42f;d.tempo=80;
     d.graph.nodes={{"bells","resonator.carillon",{{"res",.8f},{"morph",.85f},{"spread",.2f},{"bank",9},{"scale",4},{"position",10},
                 {"level1",.7f},{"level2",.65f},{"level3",.75f},{"level4",.6f},{"level5",.6f},{"level6",.5f}}},
-        {"agate","mod.random_sampler",{{"rate",.3f},{"t_range",0},{"spread",.5f},{"steps",.15f},{"x_range",2},{"y_spread",.6f}}}};
-    d.graph.modulations={{{"agate","x1"},{"bells","position"},.3f},{{"agate","y"},{"bells","spread"},.15f}};
+        {"sampler","mod.random_sampler",{{"rate",.3f},{"t_range",0},{"spread",.5f},{"steps",.15f},{"x_range",2},{"y_spread",.6f}}}};
+    d.graph.modulations={{{"sampler","x1"},{"bells","position"},.3f},{{"sampler","y"},{"bells","spread"},.15f}};
     d.graph.outputs={{"bells","out"}};
     d.panel={"slate",{{"DRONE",{{"bells","res","Res (Q)"},{"bells","morph","Morph"}}},
-        {"AGATE",{{"agate","rate","Rate"},{"agate","steps","Steps"},{"agate","spread","Spread"}}}}};
+        {"RANDOM SAMPLER",{{"sampler","rate","Rate"},{"sampler","steps","Steps"},{"sampler","spread","Spread"}}}}};
     return d;
+}
+// Request 305: example patches for Skein (84-91) and for modules that had none (92-96).
+inline RackDocument examplePatch(int which){
+    RackDocument d;d.gain=.8f;d.tempo=120;
+    auto stereo=[&](const std::string& from,const std::string& to){
+        d.graph.nodes.push_back({"pair","utility.stereo",{}});
+        d.graph.connections.push_back({{from,"out"},{"pair","left"}});d.graph.connections.push_back({{from,"out"},{"pair","right"}});
+        d.graph.connections.push_back({{"pair","out"},{to,"in"}});};
+    switch(which){
+    case 84:   // Skein 808 models from three Euclidean sequencers.
+        d.gain=0.198f;   // measured rms 0.1213 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=124;
+        d.graph.nodes={{"kick_steps","seq.euclidean",{{"length",16},{"hits",4},{"pitch",31},{"gate",.2f},{"division",3}}},
+            {"snare_steps","seq.euclidean",{{"length",16},{"hits",2},{"rotation",4},{"pitch",53},{"gate",.2f},{"division",3}}},
+            {"hat_steps","seq.euclidean",{{"length",16},{"hits",7},{"rotation",1},{"pitch",72},{"gate",.1f},{"division",3}}},
+            {"kick","osc.skein",{{"model",34},{"timbre",.55f},{"color",.4f}}},
+            {"snare","osc.skein",{{"model",36},{"timbre",.5f},{"color",.55f}}},
+            {"hat","osc.skein",{{"model",35},{"timbre",.75f},{"color",.7f}}},
+            {"drums","utility.mix",{{"gain_a",1},{"gain_b",.8f}}},{"kit","utility.mix",{{"gain_a",1},{"gain_b",.45f}}},
+            {"room","fx.reverb",{{"mix",.12f},{"time_s",1.2f},{"damping",.5f}}}};
+        d.graph.connections={{{"kick_steps","notes"},{"kick","notes"}},{{"snare_steps","notes"},{"snare","notes"}},{{"hat_steps","notes"},{"hat","notes"}},
+            {{"kick","out"},{"drums","a"}},{{"snare","out"},{"drums","b"}},{{"drums","out"},{"kit","a"}},{{"hat","out"},{"kit","b"}}};
+        stereo("kit","room");d.graph.outputs={{"room","out"}};
+        d.panel={"graphite",{{"KICK",{{"kick","timbre","Decay"},{"kick","color","Tone"}}},{"SNARE",{{"snare","timbre","Modes"},{"snare","color","Noise"}}},
+            {"CYMBAL",{{"hat","timbre","Cutoff"},{"hat","color","Noise"}}}}};
+        return d;
+    case 85:   // META: an LFO into FM selects the model.
+        d.gain=0.396f;   // measured rms 0.0606 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=110;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",8},{"division",4},{"seed",5150},{"density",.8f},{"gate",.5f},{"root",48},{"scale",2},{"spread",10},{"pitch_drift",.3f}}},
+            {"shapes","osc.skein",{{"model",16},{"meta",1},{"fm_amount",.3f},{"timbre",.45f},{"color",.5f},{"env_decay",7},{"env_vca",1},{"env_timbre",4}}},
+            {"travel","mod.lfo",{{"rate",.04f},{"depth",1},{"wave",1}}},
+            {"echo","fx.delay",{{"time_l_ms",409},{"time_r_ms",545},{"feedback",.35f},{"mix",.22f},{"highpass_hz",200},{"lowpass_hz",4000}}}};
+        d.graph.connections={{{"sequence","notes"},{"shapes","notes"}},{{"travel","out"},{"shapes","fm"}}};
+        stereo("shapes","echo");d.graph.outputs={{"echo","out"}};
+        d.panel={"slate",{{"META",{{"shapes","model","Centre model"},{"shapes","fm_amount","Travel"},{"travel","rate","Speed"}}},
+            {"SOUND",{{"shapes","timbre","Timbre"},{"shapes","color","Color"},{"echo","mix","Echo"}}}}};
+        return d;
+    case 86:   // FOF vowels, three voices; the envelope on Timbre moves the vowel.
+        d.gain=0.155f;   // measured rms 0.1551 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=72;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",6},{"division",1},{"seed",3303},{"density",.7f},{"gate",.9f},{"root",48},{"scale",2},{"spread",12},{"pitch_drift",.2f}}},
+            {"choir","osc.skein",{{"model",23},{"timbre",.1f},{"color",.45f},{"env_attack",9},{"env_decay",13},{"env_timbre",10}}},
+            {"voices","voice.mix",{{"voices",3},{"spread",.8f}}},
+            {"space","fx.reverb",{{"mix",.4f},{"time_s",7},{"damping",.4f},{"predelay_ms",30}}}};
+        d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"choir","out"},{"voices","in"}},{{"voices","out"},{"space","in"}}};
+        d.graph.outputs={{"space","out"}};
+        d.panel={"ivory",{{"CHOIR",{{"choir","color","Formant shift"},{"choir","env_timbre","Vowel movement"},{"choir","env_decay","Vowel time"}}},
+            {"SPACE",{{"space","mix","Reverb"}}}}};
+        return d;
+    case 87:   // Agate's random voltages, quantized by Skein's own quantizer.
+        d.gain=0.293f;   // measured rms 0.0818 at 0.8 in the native suite; trimmed to ~0.03
+        d.graph.nodes={{"sampler","mod.random_sampler",{{"rate",.5f},{"t_deja_vu",1},{"x_deja_vu",1},{"deja_vu",.25f},{"length",.7f},{"spread",.6f},{"steps",.5f},{"x_range",0}}},
+            {"pluck","osc.skein",{{"model",28},{"octave",1},{"quantizer",12},{"root",9},{"timbre",.6f},{"color",.35f}}},
+            {"echo","fx.delay",{{"time_l_ms",375},{"time_r_ms",500},{"feedback",.4f},{"mix",.25f},{"highpass_hz",250},{"lowpass_hz",5000}}}};
+        d.graph.connections={{{"sampler","x1"},{"pluck","v_oct"}},{{"sampler","t1"},{"pluck","trig"}}};
+        stereo("pluck","echo");d.graph.outputs={{"echo","out"}};
+        d.panel={"walnut",{{"RANDOM SAMPLER",{{"sampler","deja_vu","Deja vu"},{"sampler","spread","Range"},{"sampler","rate","Rate"}}},
+            {"MACRO OSCILLATOR",{{"pluck","quantizer","Scale"},{"pluck","root","Root"},{"pluck","timbre","Damping"},{"pluck","color","Position"}}}}};
+        return d;
+    case 88:   // The 16 x 16 wave map, crossed by two LFOs.
+        d.gain=0.488f;   // measured rms 0.0492 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=100;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",8},{"division",3},{"seed",818},{"density",.75f},{"gate",.6f},{"root",60},{"scale",2},{"spread",12},{"pitch_drift",.35f}}},
+            {"lead","osc.skein",{{"model",38},{"timbre",.4f},{"color",.5f},{"env_decay",6},{"env_color",5},{"env_vca",1}}},
+            {"across","mod.lfo",{{"rate",.11f},{"depth",1}}},{"down","mod.lfo",{{"rate",.07f},{"depth",1},{"wave",1}}},
+            {"echo","fx.delay",{{"time_l_ms",450},{"time_r_ms",600},{"feedback",.3f},{"mix",.2f},{"highpass_hz",300},{"lowpass_hz",6000}}}};
+        d.graph.connections={{{"sequence","notes"},{"lead","notes"}}};
+        d.graph.modulations={{{"across","out"},{"lead","timbre"},.3f},{{"down","out"},{"lead","color"},.3f}};
+        stereo("lead","echo");d.graph.outputs={{"echo","out"}};
+        d.panel={"slate",{{"WAVE MAP",{{"lead","timbre","X"},{"lead","color","Y"},{"lead","env_color","Envelope > Y"}}},{"SPACE",{{"echo","mix","Echo"}}}}};
+        return d;
+    case 89:   // Feedback FM, crushed.
+        d.gain=0.638f;   // measured rms 0.0376 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=126;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",16},{"division",4},{"seed",4242},{"density",.65f},{"gate",.4f},{"root",36},{"scale",2},{"spread",7},{"pitch_drift",.3f}}},
+            {"bass","osc.skein",{{"model",26},{"timbre",.25f},{"color",.3f},{"bits",4},{"rate",2},{"env_decay",5},{"env_fm",3},{"env_timbre",7},{"env_vca",1}}},
+            {"echo","fx.delay",{{"time_l_ms",357},{"time_r_ms",476},{"feedback",.25f},{"mix",.15f},{"highpass_hz",200},{"lowpass_hz",3000}}}};
+        d.graph.connections={{{"sequence","notes"},{"bass","notes"}}};
+        stereo("bass","echo");d.graph.outputs={{"echo","out"}};
+        d.panel={"graphite",{{"FM",{{"bass","timbre","Modulation"},{"bass","color","Ratio"},{"bass","env_timbre","Envelope > FM"}}},
+            {"CRUSH",{{"bass","bits","Bits"},{"bass","rate","Sample rate"}}}}};
+        return d;
+    case 90:   // WTx4: four wavetable voices in one Skein voice.
+        d.gain=0.171f;   // measured rms 0.1402 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=84;
+        d.graph.nodes={{"sequence","seq.memory",{{"length",4},{"division",1},{"seed",1717},{"density",.9f},{"gate",.85f},{"root",48},{"scale",2},{"spread",7},{"pitch_drift",.25f}}},
+            {"chords","osc.skein",{{"model",40},{"timbre",.35f},{"color",.4f},{"env_attack",3},{"env_decay",11},{"env_vca",1},{"env_timbre",3}}},
+            {"space","fx.reverb",{{"mix",.3f},{"time_s",4},{"damping",.45f}}}};
+        d.graph.connections={{{"sequence","notes"},{"chords","notes"}}};
+        stereo("chords","space");d.graph.outputs={{"space","out"}};
+        d.panel={"ivory",{{"CHORDS",{{"chords","color","Chord"},{"chords","timbre","Waves"},{"chords","env_decay","Length"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
+        return d;
+    case 91:   // The granular cloud, untriggered.
+        d.gain=0.0686f;   // measured rms 0.3499 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=60;
+        d.graph.nodes={{"cloud","osc.skein",{{"model",44},{"coarse",.4f},{"timbre",.5f},{"color",.3f}}},
+            {"density","mod.lfo",{{"rate",.05f},{"depth",1},{"wave",1}}},{"scatter","mod.lfo",{{"rate",.031f},{"depth",1}}},
+            {"space","fx.reverb",{{"mix",.45f},{"time_s",9},{"damping",.35f},{"predelay_ms",40}}}};
+        d.graph.modulations={{{"density","out"},{"cloud","timbre"},.35f},{{"scatter","out"},{"cloud","color"},.25f}};
+        stereo("cloud","space");d.graph.outputs={{"space","out"}};
+        d.panel={"walnut",{{"CLOUD",{{"cloud","timbre","Density"},{"cloud","color","Scatter"},{"cloud","coarse","Pitch"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
+        return d;
+    case 92:   // The Phaser on Skein's saw swarm.
+        d.gain=0.115f;   // measured rms 0.2079 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=70;
+        d.graph.nodes={{"swarm","osc.skein",{{"model",14},{"coarse",.375f},{"timbre",.35f},{"color",.3f}}},
+            {"pair","utility.stereo",{}},
+            {"phaser","fx.phaser",{{"mix",.6f},{"center_hz",900},{"depth",.8f},{"feedback",.6f},{"stereo",.8f},{"rate_hz",.08f}}},
+            {"space","fx.reverb",{{"mix",.25f},{"time_s",5},{"damping",.4f}}}};
+        d.graph.connections={{{"swarm","out"},{"pair","left"}},{{"swarm","out"},{"pair","right"}},{{"pair","out"},{"phaser","in"}},{{"phaser","out"},{"space","in"}}};
+        d.graph.outputs={{"space","out"}};
+        d.panel={"slate",{{"PHASER",{{"phaser","rate_hz","Rate"},{"phaser","depth","Depth"},{"phaser","feedback","Feedback"},{"phaser","center_hz","Centre"}}},
+            {"SOURCE",{{"swarm","timbre","Detune"}}}}};
+        return d;
+    case 93:   // Digital SVF band-pass, swept by an envelope.
+        d.gain=0.94f;   // measured rms 0.0179 at 0.8 with the saw at 0.7; the saw is now at full level, aiming for ~0.03
+        d.tempo=118;
+        d.graph.nodes={{"steps","seq.pattern",{{"length",8},{"division",3},{"gate",.35f},{"step1_pitch",45},{"step2_pitch",48},{"step3_pitch",52},{"step4_on",0},
+                {"step5_pitch",45},{"step6_pitch",55},{"step7_pitch",52},{"step8_pitch",57}}},
+            {"saw","osc.variable",{{"shape",1},{"level",1}}},
+            {"env","spectral.adsr",{{"attack",.002f},{"decay",.22f},{"sustain",.1f},{"release",.15f}}},
+            {"band","mutable.bandpass",{{"cutoff_hz",350},{"resonance",6},{"env_octaves",3}}},
+            {"amp","utility.vca",{}},
+            {"echo","fx.delay",{{"time_l_ms",381},{"time_r_ms",508},{"feedback",.3f},{"mix",.18f},{"highpass_hz",200},{"lowpass_hz",5000}}}};
+        d.graph.connections={{{"steps","notes"},{"saw","notes"}},{{"steps","notes"},{"env","notes"}},{{"saw","out"},{"band","in"}},
+            {{"env","out"},{"band","mod"}},{{"band","out"},{"amp","in"}},{{"env","out"},{"amp","gain"}}};
+        stereo("amp","echo");d.graph.outputs={{"echo","out"}};
+        d.panel={"graphite",{{"SVF BAND-PASS",{{"band","cutoff_hz","Cutoff"},{"band","resonance","Resonance"},{"band","env_octaves","Mod amount"}}},
+            {"ENVELOPE",{{"env","decay","Decay"}}}}};
+        return d;
+    case 94:   // Digital SVF high-pass, swept by an LFO.
+        d.gain=0.129f;   // measured rms 0.7448 at 0.8 with the saw at 0.6; the saw is now at 0.15, aiming for ~0.03
+        d.tempo=70;
+        d.graph.nodes={{"saw","osc.variable",{{"transpose",-12},{"shape",1},{"level",.15f}}},
+            {"sweep","mod.lfo",{{"rate",.06f},{"depth",1},{"wave",1}}},
+            {"high","mutable.highpass",{{"cutoff_hz",700},{"resonance",3},{"env_octaves",2.5f}}},
+            {"space","fx.reverb",{{"mix",.4f},{"time_s",6},{"damping",.3f}}}};
+        d.graph.connections={{{"saw","out"},{"high","in"}},{{"sweep","out"},{"high","mod"}}};
+        stereo("high","space");d.graph.outputs={{"space","out"}};
+        d.panel={"ivory",{{"SVF HIGH-PASS",{{"high","cutoff_hz","Cutoff"},{"high","resonance","Resonance"},{"high","env_octaves","Sweep"}}},
+            {"LFO",{{"sweep","rate","Rate"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
+        return d;
+    case 95:   // Spectral high-pass and notch, with the AHDSFR envelope.
+        d.gain=0.339f;   // measured rms 0.0707 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=66;
+        d.graph.nodes={{"steps","seq.pattern",{{"length",4},{"division",0},{"gate",.9f},{"step1_pitch",50},{"step2_pitch",53},{"step3_pitch",57},{"step4_pitch",55}}},
+            {"tone","osc.variable",{{"shape",.7f},{"pulse_width",.4f},{"level",.7f}}},
+            {"env","spectral.ahdsfr",{{"attack",.6f},{"hold",.4f},{"decay",1.2f},{"sustain",.7f},{"fade",-3},{"release",2.5f}}},
+            {"thin","spectral.highpass",{{"cutoff_hz",140},{"resonance",.1f}}},
+            {"notch","spectral.notch",{{"cutoff_hz",1200},{"resonance",.6f},{"mod_rate_hz",.09f},{"mod_depth",.8f}}},
+            {"amp","utility.vca",{}},
+            {"space","fx.reverb",{{"mix",.35f},{"time_s",6},{"damping",.4f}}}};
+        d.graph.connections={{{"steps","notes"},{"tone","notes"}},{{"steps","notes"},{"env","notes"}},{{"tone","out"},{"thin","in"}},
+            {{"thin","out"},{"notch","in"}},{{"notch","out"},{"amp","in"}},{{"env","out"},{"amp","gain"}}};
+        stereo("amp","space");d.graph.outputs={{"space","out"}};
+        d.panel={"ivory",{{"NOTCH",{{"notch","cutoff_hz","Notch"},{"notch","mod_rate_hz","Sweep rate"},{"notch","mod_depth","Sweep depth"}}},
+            {"AHDSFR",{{"env","hold","Hold"},{"env","fade","Fade"},{"env","release","Release"}}}}};
+        return d;
+    default:   // 96: spectral band-pass and low-pass on a Euclidean rhythm.
+        d.gain=0.407f;   // measured rms 0.059 at 0.8 in the native suite; trimmed to ~0.03
+        d.tempo=112;
+        d.graph.nodes={{"steps","seq.euclidean",{{"length",13},{"hits",5},{"pitch",43},{"gate",.3f},{"division",3}}},
+            {"tone","osc.variable",{{"shape",.9f},{"level",.7f}}},
+            {"env","spectral.ahdsfr",{{"attack",.003f},{"hold",.02f},{"decay",.3f},{"sustain",0},{"release",.2f},{"decay_curve",.6f}}},
+            {"band","spectral.bandpass",{{"cutoff_hz",500},{"resonance",.7f},{"env_octaves",3}}},
+            {"smooth","spectral.lowpass",{{"cutoff_hz",3500},{"resonance",.1f}}},
+            {"amp","utility.vca",{}},
+            {"echo","fx.delay",{{"time_l_ms",402},{"time_r_ms",536},{"feedback",.35f},{"mix",.2f},{"highpass_hz",150},{"lowpass_hz",4500}}}};
+        d.graph.connections={{{"steps","notes"},{"tone","notes"}},{{"steps","notes"},{"env","notes"}},{{"tone","out"},{"band","in"}},{{"env","out"},{"band","mod"}},
+            {{"band","out"},{"smooth","in"}},{{"smooth","out"},{"amp","in"}},{{"env","out"},{"amp","gain"}}};
+        stereo("amp","echo");d.graph.outputs={{"echo","out"}};
+        d.panel={"walnut",{{"BAND-PASS",{{"band","cutoff_hz","Cutoff"},{"band","resonance","Resonance"},{"band","env_octaves","Envelope"}}},
+            {"EUCLID",{{"steps","hits","Hits"},{"steps","length","Length"}}}}};
+        return d;
+    }
 }
 // Request 299: Skein, the open Braids macro oscillator.
 inline RackDocument skeinStarter(int which){
@@ -666,7 +856,7 @@ inline RackDocument skeinStarter(int which){
             {"echo","fx.delay",{{"time_l_ms",362.9f},{"time_r_ms",483.9f},{"feedback",.3f},{"mix",.18f},{"highpass_hz",200},{"lowpass_hz",3000}}}};
         d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bass","out"},{"voices","in"}},{{"voices","out"},{"echo","in"}}};
         d.graph.outputs={{"echo","out"}};
-        d.panel={"graphite",{{"SKEIN",{{"bass","timbre","Sync interval"},{"bass","color","Blend"},{"bass","env_timbre","Envelope > Timbre"},{"bass","env_decay","Decay"}}},
+        d.panel={"graphite",{{"MACRO OSCILLATOR",{{"bass","timbre","Sync interval"},{"bass","color","Blend"},{"bass","env_timbre","Envelope > Timbre"},{"bass","env_decay","Decay"}}},
             {"SPACE",{{"echo","mix","Echo"}}}}};
         return d;
     }
@@ -678,7 +868,7 @@ inline RackDocument skeinStarter(int which){
         {"space","fx.reverb",{{"mix",.35f},{"time_s",6},{"damping",.45f},{"predelay_ms",20}}}};
     d.graph.connections={{{"sequence","notes"},{"voices","notes"}},{{"bells","out"},{"voices","in"}},{{"voices","out"},{"space","in"}}};
     d.graph.outputs={{"space","out"}};
-    d.panel={"slate",{{"SKEIN",{{"bells","timbre","Damping"},{"bells","color","Inharmonicity"},{"bells","bits","Bits"},{"bells","rate","Sample rate"}}},
+    d.panel={"slate",{{"MACRO OSCILLATOR",{{"bells","timbre","Damping"},{"bells","color","Inharmonicity"},{"bells","bits","Bits"},{"bells","rate","Sample rate"}}},
         {"SPACE",{{"space","mix","Reverb"}}}}};
     return d;
 }
@@ -692,29 +882,29 @@ inline RackDocument warpsStarter(int which){
         // Measured rms 0.249 at gain 0.8: the multiplier saturates near full scale. Trimmed to ~0.03.
         d.gain=.096f;
         d.graph.nodes={drums,{"mono","utility.downmix",{}},
-            {"twill","fx.meta_modulator",{{"algorithm",.25f},{"timbre",.45f},{"level1",.42f},{"level2",.85f},{"oscillator",1}}},
+            {"modulator","fx.meta_modulator",{{"algorithm",.25f},{"timbre",.45f},{"level1",.42f},{"level2",.85f},{"oscillator",1}}},
             {"pair","utility.stereo",{}},
             {"space","fx.delay",{{"time_l_ms",241.9f},{"time_r_ms",362.9f},{"feedback",.28f},{"mix",.2f},{"highpass_hz",300},{"lowpass_hz",5000}}}};
-        d.graph.connections={{{"drums","out"},{"mono","in"}},{{"mono","out"},{"twill","mod"}},
-            {{"twill","out"},{"pair","left"}},{{"twill","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
+        d.graph.connections={{{"drums","out"},{"mono","in"}},{{"mono","out"},{"modulator","mod"}},
+            {{"modulator","out"},{"pair","left"}},{{"modulator","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
         d.graph.outputs={{"space","out"}};
-        d.panel={"slate",{{"TWILL",{{"twill","algorithm","Algorithm"},{"twill","timbre","Timbre"},{"twill","level1","Oscillator pitch"},{"twill","level2","Drum level"}}},
+        d.panel={"slate",{{"META MODULATOR",{{"modulator","algorithm","Algorithm"},{"modulator","timbre","Timbre"},{"modulator","level1","Oscillator pitch"},{"modulator","level2","Drum level"}}},
             {"SPACE",{{"space","mix","Echo"}}}}};
         return d;
     }
     d.graph.nodes={drums,{"drum_mono","utility.downmix",{}},
         {"chord","resonator.carillon",{{"res",.8f},{"morph",.85f},{"spread",.2f},{"bank",9},{"scale",4},{"position",10}}},{"chord_mono","utility.downmix",{}},
-        {"twill","fx.meta_modulator",{{"algorithm",.85f},{"timbre",.5f},{"level1",.95f},{"level2",.85f}}},
+        {"modulator","fx.meta_modulator",{{"algorithm",.85f},{"timbre",.5f},{"level1",.95f},{"level2",.85f}}},
         {"pair","utility.stereo",{}},{"space","fx.reverb",{{"mix",.25f},{"time_s",4},{"damping",.4f}}}};
     // Level 1 near full drives the quiet noise chord into the amplifier's saturation (pre-gain up to 24x),
     // giving the vocoder a full carrier. Measured rms 0.0038 at Level 1 0.8; 0.0361 at 0.95 and gain 0.8,
     // trimmed to ~0.03.
     d.gain=.66f;
-    d.graph.connections={{{"drums","out"},{"drum_mono","in"}},{{"drum_mono","out"},{"twill","mod"}},
-        {{"chord","out"},{"chord_mono","in"}},{{"chord_mono","out"},{"twill","carrier"}},
-        {{"twill","out"},{"pair","left"}},{{"twill","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
+    d.graph.connections={{{"drums","out"},{"drum_mono","in"}},{{"drum_mono","out"},{"modulator","mod"}},
+        {{"chord","out"},{"chord_mono","in"}},{{"chord_mono","out"},{"modulator","carrier"}},
+        {{"modulator","out"},{"pair","left"}},{{"modulator","out"},{"pair","right"}},{{"pair","out"},{"space","in"}}};
     d.graph.outputs={{"space","out"}};
-    d.panel={"slate",{{"TWILL",{{"twill","algorithm","Algorithm"},{"twill","timbre","Timbre"},{"twill","level1","Chord level"},{"twill","level2","Drum level"}}},
+    d.panel={"slate",{{"META MODULATOR",{{"modulator","algorithm","Algorithm"},{"modulator","timbre","Timbre"},{"modulator","level1","Chord level"},{"modulator","level2","Drum level"}}},
         {"CHORD",{{"chord","res","Res (Q)"},{"chord","bank","Bank"}}},{"SPACE",{{"space","mix","Reverb"}}}}};
     return d;
 }
@@ -844,6 +1034,7 @@ inline RackDocument starterDocument(int which,float gain) {
     if(which==64||which==65)return murmurStarter(which);
     if(which==68||which==69)return warpsStarter(which);
     if(which==82||which==83)return skeinStarter(which);
+    if(which>=84&&which<=96)return examplePatch(which);
     if(which==74||which==75)return spansStarter(which);
     if(which==72||which==73)return estuaryStarter(which);
     if(which==70||which==71)return marblesStarter(which);
@@ -852,7 +1043,7 @@ inline RackDocument starterDocument(int which,float gain) {
         RackDocument d;d.gain=.84f;d.tempo=98;
         d.graph.nodes={{"arp","seq.chord_arp",{{"length",7},{"hits",5},{"octaves",2},{"gate",.48f},{"latch",1}}},
             aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.73f},{"mallet",.27f},{"brightness",.57f},{"damping",.53f},{"space",.64f}})};
-        d.graph.connections={{{"arp","notes"},{"aether","notes"}}};d.graph.outputs={{"aether","out"}};
+        d.graph.connections={{{"arp","notes"},{"modal_synth","notes"}}};d.graph.outputs={{"modal_synth","out"}};
         return d;
     }
     if(which==51){
@@ -860,7 +1051,7 @@ inline RackDocument starterDocument(int which,float gain) {
         d.graph.nodes={{"memory","seq.memory",{{"seed",719},{"length",8},{"division",2},{"pitch_drift",1},{"root",50},{"scale",5},{"spread",21},{"density",.74f}}},
             aetherVoice({{"model",1},{"bow",0},{"blow",0},{"strike",.36f},{"mallet",.10f},{"strike_timbre",.30f},{"geometry",.14f},{"brightness",.37f},{"damping",.49f},{"space",.45f}}),
             {"answer","fx.delay",{{"time_l_ms",489.13f},{"time_r_ms",815.22f},{"feedback",.32f},{"mix",.24f},{"highpass_hz",320},{"lowpass_hz",2600}}}};
-        d.graph.connections={{{"memory","notes"},{"aether","notes"}},{{"memory","accent"},{"aether","strength"}},{{"aether","out"},{"answer","in"}}};
+        d.graph.connections={{{"memory","notes"},{"modal_synth","notes"}},{{"memory","accent"},{"modal_synth","strength"}},{{"modal_synth","out"},{"answer","in"}}};
         d.graph.outputs={{"answer","out"}};return d;
     }
     if(which==50)return shuttleGlass(gain);
@@ -871,11 +1062,11 @@ inline RackDocument starterDocument(int which,float gain) {
     if (which == 43) {
         RackDocument d;
         d.gain = gain;
-        d.graph.nodes = {{"halo","resonator.physical",{{"model",1},{"polyphony",3},{"structure",.30f},
+        d.graph.nodes = {{"physical","resonator.physical",{{"model",1},{"polyphony",3},{"structure",.30f},
             {"brightness",.44f},{"damping",.71f},{"position",.27f}}}};
-        d.graph.outputs = {{"halo","out"}};
-        d.panel = {"slate", {{"SYMPATHETIC STRINGS", {{"halo","structure","Structure"},{"halo","damping","Damping"},
-            {"halo","brightness","Brightness"},{"halo","position","Position"},{"halo","frequency","Tune"}}}}};
+        d.graph.outputs = {{"physical","out"}};
+        d.panel = {"slate", {{"SYMPATHETIC STRINGS", {{"physical","structure","Structure"},{"physical","damping","Damping"},
+            {"physical","brightness","Brightness"},{"physical","position","Position"},{"physical","frequency","Tune"}}}}};
         return d;
     }
     if (which == 44) {
@@ -884,16 +1075,16 @@ inline RackDocument starterDocument(int which,float gain) {
         d.graph.nodes = {
             {"tap","modal.voice",{{"structure",.24f},{"brightness",.46f},{"decay",.18f}}},
             {"move_cumulus_position","mod.lfo",{{"rate",.065f},{"wave",0},{"depth",1},{"retrigger",0}}},
-            {"cumulus","fx.granular_texture",{{"mode",2},{"position",.42f},{"size",.5f},{"density",.5f},
+            {"texture","fx.granular_texture",{{"mode",2},{"position",.42f},{"size",.5f},{"density",.5f},
                 {"texture",.5f},{"feedback",.48f},{"dry_wet",.52f},{"reverb",.12f},{"spread",.55f}}}
         };
-        d.graph.connections = {{{"tap","out"},{"cumulus","in_l"}}};
-        d.graph.modulations = {{{"move_cumulus_position","out"},{"cumulus","position"},.018f}};
-        d.graph.outputs = {{"cumulus","out"}};
+        d.graph.connections = {{{"tap","out"},{"texture","in_l"}}};
+        d.graph.modulations = {{{"move_cumulus_position","out"},{"texture","position"},.018f}};
+        d.graph.outputs = {{"texture","out"}};
         d.panel = {"slate", {{"STRUCK SOURCE", {{"tap","structure","Material"},{"tap","brightness","Brightness"},{"tap","decay","Decay"}}},
-            {"LOOPING DELAY", {{"cumulus","position","Position"},{"move_cumulus_position","rate","Drift rate"},
-                {"cumulus","feedback","Feedback"},{"cumulus","gentle_feedback","Gentler feedback"},{"cumulus","dry_wet","Dry/wet"},{"cumulus","reverb","Reverb"},
-                {"cumulus","freeze","Freeze"}}}}};
+            {"LOOPING DELAY", {{"texture","position","Position"},{"move_cumulus_position","rate","Drift rate"},
+                {"texture","feedback","Feedback"},{"texture","gentle_feedback","Gentler feedback"},{"texture","dry_wet","Dry/wet"},{"texture","reverb","Reverb"},
+                {"texture","freeze","Freeze"}}}}};
         return d;
     }
     if(which==42)return haloIntoCumulus(gain);
@@ -901,14 +1092,14 @@ inline RackDocument starterDocument(int which,float gain) {
     // Programme item 1 (request 136): the open Beads design as Mala, fed by the Optical vapour reeds.
     if(which==40){
         auto d=starterDocument(25,gain);
-        for(auto& n:d.graph.nodes)if(n.id=="prism")
-            n=NodeSpec{"mala","fx.granular_tape",{{"density",.72f},{"time",.32f},{"time_amt",.3f},{"size",.64f},{"size_amt",.2f},
+        for(auto& n:d.graph.nodes)if(n.id=="shimmer")
+            n=NodeSpec{"granular","fx.granular_tape",{{"density",.72f},{"time",.32f},{"time_amt",.3f},{"size",.64f},{"size_amt",.2f},
                 {"shape",.55f},{"feedback",.28f},{"dry_wet",.58f},{"reverb",.42f},{"quality",2}}};
-        for(auto& c:d.graph.connections)for(auto* e:{&c.source,&c.destination})if(e->node=="prism")e->node="mala";
-        d.graph.outputs={{"mala","out"}};
+        for(auto& c:d.graph.connections)for(auto* e:{&c.source,&c.destination})if(e->node=="shimmer")e->node="granular";
+        d.graph.outputs={{"granular","out"}};
         d.panel.sections.erase(std::remove_if(d.panel.sections.begin(),d.panel.sections.end(),[](const PanelSection& s){return s.title=="SPACE";}),d.panel.sections.end());
-        d.panel.sections.push_back({"MALA",{{"mala","density","Density"},{"mala","time","Time"},{"mala","size","Size"},{"mala","shape","Shape"},
-            {"mala","pitch","Pitch"},{"mala","feedback","Feedback"},{"mala","dry_wet","Dry/wet"},{"mala","reverb","Reverb"},{"mala","freeze","Freeze"}}});
+        d.panel.sections.push_back({"GRANULAR PROCESSOR",{{"granular","density","Density"},{"granular","time","Time"},{"granular","size","Size"},{"granular","shape","Shape"},
+            {"granular","pitch","Pitch"},{"granular","feedback","Feedback"},{"granular","dry_wet","Dry/wet"},{"granular","reverb","Reverb"},{"granular","freeze","Freeze"}}});
         return d;
     }
     if(which==28||which==29){
@@ -1007,7 +1198,7 @@ inline RackDocument starterDocument(int which,float gain) {
                 {"timbre","mod.lfo",{{"rate",.38f}}},
                 {"amp_env","analog.env",{{"attack",.006f},{"decay",.48f},{"sustain",.085f},{"release",.31f},{"velocity",.72f}}},
                 {"vca","utility.vca",{}},{"voices","voice.mix",{{"voices",6},{"level",.93f},{"spread",.19f}}},
-                {"prism","fx.prism_tank",{{"sync",3},{"mix",.26f},{"echo",1},{"feedback",0},{"tank",0},
+                {"shimmer","fx.prism_tank",{{"sync",3},{"mix",.26f},{"echo",1},{"feedback",0},{"tank",0},
                     {"size",.49f},{"decay",.29f},{"diffusion",.43f},{"tone",.12f},{"shift",0},{"motion",.035f}}}};
             d.graph.connections={{{"harmonic","out"},{"fm_index","in"}},{{"impact","out"},{"fm_index","gain"}},
                 {{"fm_index","out"},{"body","fm"}},{{"body","out"},{"blend","a"}},{{"strike","out"},{"blend","b"}},
@@ -1016,7 +1207,7 @@ inline RackDocument starterDocument(int which,float gain) {
                                  {{"timbre","out"},{"blend","gain_b"},.12f}};
             d.panel={"ivory",{{"MALLET",{{"body","fm_depth","Hardness"},{"blend","gain_b","Strike"},{"strike","structure","Material"},
                 {"strike","brightness","Brightness"},{"timbre","rate","Colour rate"}}},
-                {"DOTTED RETURN",{{"prism","sync","Division"},{"prism","mix","Echo mix"},{"prism","feedback","Repeats"}}}}};
+                {"DOTTED RETURN",{{"shimmer","sync","Division"},{"shimmer","mix","Echo mix"},{"shimmer","feedback","Repeats"}}}}};
         } else {
             d.tempo=80;
             d.graph.nodes={
@@ -1029,7 +1220,7 @@ inline RackDocument starterDocument(int which,float gain) {
                 {"breath","mod.lfo",{{"rate",.16f}}},{"swell","mod.lfo",{{"rate",.093f}}},
                 {"amp_env","analog.env",{{"attack",.16f},{"decay",1.1f},{"sustain",.79f},{"release",1.65f},{"velocity",.55f}}},
                 {"vca","utility.vca",{}},{"voices","voice.mix",{{"voices",8},{"level",.73f},{"spread",.44f}}},
-                {"prism","fx.prism_tank",{{"mix",.14f},{"predelay",37},{"size",.71f},{"decay",.59f},
+                {"shimmer","fx.prism_tank",{{"mix",.14f},{"predelay",37},{"size",.71f},{"decay",.59f},
                     {"echo",0},{"feedback",0},{"shift",0},{"tone",.13f},{"diffusion",.70f},{"motion",.08f}}}};
             d.graph.connections={{{"reed","out"},{"gate","a_in"}},{{"overtone","out"},{"gate","b_in"}},
                 {{"rise","out"},{"gate","b_cv"}},{{"breath","out"},{"reed","pwm"}},{{"gate","sum"},{"vca","in"}}};
@@ -1042,11 +1233,11 @@ inline RackDocument starterDocument(int which,float gain) {
         d.graph.connections.push_back({{"sequence","all_notes"},{"voices","notes"}});
         d.graph.connections.push_back({{"amp_env","out"},{"vca","gain"}});
         d.graph.connections.push_back({{"vca","out"},{"voices","in"}});
-        d.graph.connections.push_back({{"voices","out"},{"prism","in"}});
-        d.graph.outputs={{"prism","out"}};
+        d.graph.connections.push_back({{"voices","out"},{"shimmer","in"}});
+        d.graph.outputs={{"shimmer","out"}};
         d.panel.sections.push_back({"AMP ADSR",{{"amp_env","attack","Attack"},{"amp_env","decay","Decay"},
                                                 {"amp_env","sustain","Sustain"},{"amp_env","release","Release"}}});
-        if(which==25)d.panel.sections.push_back({"SPACE",{{"prism","mix","Mix"},{"prism","decay","Regeneration"},{"prism","freeze","Freeze"}}});
+        if(which==25)d.panel.sections.push_back({"SPACE",{{"shimmer","mix","Mix"},{"shimmer","decay","Regeneration"},{"shimmer","freeze","Freeze"}}});
         return d;
     }
     if(which>=21 && which<=23) {

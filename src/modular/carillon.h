@@ -22,7 +22,7 @@ inline const std::vector<std::string>& bankNames(){
 }
 
 inline Panel definition(){
-    Panel p{"resonator.carillon","Carillon","Six tuned resonant bands that rotate and spread around a ring of notes, from the open SMR design","effect",{}};
+    Panel p{"resonator.carillon","Multiband resonator","Six tuned resonant bands that rotate and spread around a ring of notes, from the open SMR design","effect",{}};
     auto& v=p.parameters;
     v.push_back({"res","Res (Q)","",0,1,.55f});
     v.push_back({"spread","Spread","",0,1,0});
@@ -79,7 +79,7 @@ public:
             controls->values[i]=std::clamp(v,p.minimum,p.maximum);
         }
         auto find=[&](const std::string& id){for(size_t i=0;i<spec.parameters.size();++i)if(spec.parameters[i].id==id)return int(i);
-                                              throw std::invalid_argument("Carillon parameter "+id);};
+                                              throw std::invalid_argument("Multiband resonator parameter "+id);};
         P.res=find("res");P.spread=find("spread");P.morph=find("morph");P.nudgeOdds=find("nudge_odds");P.nudgeEvens=find("nudge_evens");
         for(int c=0;c<6;++c){const auto n1=std::to_string(c+1);
             P.level[c]=find("level"+n1);P.lock[c]=find("lock"+n1);P.transpose[c]=find("transpose"+n1);P.qlock[c]=find("qlock"+n1);P.qhold[c]=find("qhold"+n1);}

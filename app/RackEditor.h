@@ -477,7 +477,7 @@ public:
         }
         require(loadFactory(70),"open Generative bells");drain();
         focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
-        auto* card=hardware.find("agate");require(card&&card->isShowing(),"the Agate card shows in the rack");
+        auto* card=hardware.find("sampler");require(card&&card->isShowing(),"the Agate card shows in the rack");
         for(const char* id:{"rate","t_bias","jitter","deja_vu","length","spread","x_bias","steps","t_model","t_range","t_deja_vu","x_deja_vu",
                             "x_mode","x_range","x_external","scale","gate_length","gate_random","y_rate","y_spread","y_bias","y_steps","reset_mode"})
             require(card->control(id)&&card->control(id)->isVisible(),std::string("control on the card: ")+id);
@@ -486,6 +486,25 @@ public:
         require(directory.getChildFile("agate-check.txt").replaceWithText(
             "PASS: Agate factory patches 70 and 71 sound; the card shows all 23 controls, including the settings the hardware hides behind button holds. "
             "Clock rate, external clock lock, ranges, scale quantisation, deja vu loops and callback independence: tests/marbles_checks.h.\n"+levels),"receipt");
+    }
+    // Request 305: example patches for the macro oscillator (Braids) and for modules that had none.
+    // Request 306: ported modules show the design they follow.
+    void examplePatchChecks(const File& directory){
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error("Example patches: "+why);};
+        std::string levels,failed;
+        for(int which=84;which<=96;++which){
+            auto shipped=factoryDocument(which,RackDocument{}.gain);prepareSamples(shipped);
+            const auto heard=rollListen(shipped);
+            if(const auto* f=factoryPreset(which))shipped.info=f->info;
+            levels+=shipped.info.name+": rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"\n";
+            std::printf("%s: rms %.4f peak %.4f\n",shipped.info.name.c_str(),heard.rms,heard.peak);
+            if(!(heard.finite&&heard.rms>std::pow(10.0,-40/20.0)&&heard.peak<.99f))failed+=shipped.info.name+" rms "+std::to_string(heard.rms)+" peak "+std::to_string(heard.peak)+"; ";
+        }
+        require(failed.empty(),"factory patches sound without clipping: "+failed);
+        ModulePanel probe("all");Values values;probe.instance="probe";probe.show("osc.skein",values,{});
+        require(probe.choice.getText()==String::fromUTF8("Macro oscillator  \xc2\xb7  after Braids"),"the card names the design it follows: "+probe.choice.getText().toStdString());
+        require(directory.getChildFile("example-patches-check.txt").replaceWithText(
+            "PASS: example patches 84-96 sound without clipping; the macro oscillator card reads \"Macro oscillator \xc2\xb7 after Braids\".\n"+levels),"receipt");
     }
     // Request 299: Skein, the open Braids macro oscillator.
     void skeinChecks(const File& directory){
@@ -529,7 +548,7 @@ public:
         }
         require(loadFactory(68),"open Ring-mod percussion");drain();
         focusMode.setToggleState(false,dontSendNotification);setView("modular",false);resized();
-        auto* card=hardware.find("twill");require(card&&card->isShowing(),"the Twill card shows in the rack");
+        auto* card=hardware.find("modulator");require(card&&card->isShowing(),"the Twill card shows in the rack");
         for(const char* id:{"algorithm","timbre","level1","level2","oscillator","mode"})require(card->control(id)&&card->control(id)->isVisible(),std::string("control on the card: ")+id);
         rackView.setViewPosition(0,std::max(0,card->getY()-8));capture("twill-card.png");
         setView("panel",false);resized();capture("twill-panel.png");
@@ -966,24 +985,24 @@ public:
         }
         {
             auto rack=factoryDocument(41,.25f);
-            require(commit(std::move(rack),"mala"),"load modulated Mala");drain();
+            require(commit(std::move(rack),"granular"),"load modulated Mala");drain();
             const auto unrelated=std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),
-                [](const auto& m){return m.destination.node!="mala";});
+                [](const auto& m){return m.destination.node!="granular";});
             require(unrelated>0,"fixture has unrelated modulation");
             const auto expectedInput=std::find_if(document.graph.connections.begin(),document.graph.connections.end(),
-                [](const auto& c){return c.destination.node=="mala" && c.destination.port=="in";});
+                [](const auto& c){return c.destination.node=="granular" && c.destination.port=="in";});
             require(expectedInput!=document.graph.connections.end(),"fixture has a stereo input");
             const auto upstream=expectedInput->source;
             editor.select("resonator.carillon");editor.choice.onChange();drain();
-            require(modelOf("mala")=="resonator.carillon" && hardware.find("mala")->isCarillon() && handles.at("mala"),"device dropdown installed Carillon");
-            require(document.graph.outputs.front().node=="mala" && document.graph.outputs.front().port=="out" &&
+            require(modelOf("granular")=="resonator.carillon" && hardware.find("granular")->isCarillon() && handles.at("granular"),"device dropdown installed Carillon");
+            require(document.graph.outputs.front().node=="granular" && document.graph.outputs.front().port=="out" &&
                 std::any_of(document.graph.connections.begin(),document.graph.connections.end(),[&](const auto& c){
-                    return c.destination.node=="mala" && c.destination.port=="in" && c.source.node==upstream.node && c.source.port==upstream.port;
+                    return c.destination.node=="granular" && c.destination.port=="in" && c.source.node==upstream.node && c.source.port==upstream.port;
                 }),"replacement retained the stereo path");
             require(int(document.graph.modulations.size())==unrelated && status.getText().contains("removed"),"replacement reported and dropped incompatible assignments");
             auto recalled=readRack(rackJSON(document));
             const auto heard=rollListen(recalled);
-            require(recalled.graph.outputs.front().node=="mala" && heard.finite && heard.rms>.0001,"recalled replacement produces finite audible output");
+            require(recalled.graph.outputs.front().node=="granular" && heard.finite && heard.rms>.0001,"recalled replacement produces finite audible output");
             require(directory.getChildFile("device-replacement-check.txt").replaceWithText(
                 "Passed Mala to Carillon from the device dropdown. Connected stereo input and output survived, as did unrelated modulation. "
                 "Removed unavailable movement and gate targets. Recalled output RMS "+String(heard.rms,5)+"."),"replacement receipt");
@@ -1124,7 +1143,7 @@ public:
             PatchVariation g(61);RollSettings s;s.share=true;s.shareMin=s.shareMax=20;s.amount=50;
             const auto eligible=PatchVariation::controls(aether,aether.graph.nodes.front()).size();
             const int most=std::max(1,int(std::lround(double(eligible)*.2)));
-            for(int i=0;i<20;++i){auto t=aether;g.apply(t,Roll::module,"aether",s,registry);const int n=changedControls(aether,t,"aether");
+            for(int i=0;i<20;++i){auto t=aether;g.apply(t,Roll::module,"modal_synth",s,registry);const int n=changedControls(aether,t,"modal_synth");
                 require(n>=1&&n<=most+1,"A control share bounds the changed controls");}   // +1: an occasional model switch
         }
         // 2. Vary patch rolls Modules min-max modules, or all included modules with All.
@@ -1187,7 +1206,7 @@ public:
                 for(const auto& m:x.graph.modulations)w+=m.source.node+"."+m.source.port+"~"+m.destination.node+"."+m.destination.port+"="+std::to_string(m.amount)+";";
                 return w;};
             require(loadFactory(42),"Routing fixture loads");drain();
-            showVariations("halo");showMatrix();
+            showVariations("physical");showMatrix();
             variation=PatchVariation(295);
             RollSettings routes;routes.routesMin=routes.routesMax=3;routes.depthMin=routes.depthMax=40;
             const auto routeResult=rollForCheck(Roll::modulation,"",routes);drain();
@@ -1279,7 +1298,7 @@ public:
         showMatrix();matrixWindow->tabs->show(true);
         auto* grid=matrixWindow->cables;
         require(matrixWindow->tabs->showingCables()&&grid->cableCount()==int(document.graph.connections.size()),"Every cable has a pin");
-        const Endpoint source{"halo","out"},destination{"cumulus","in"};
+        const Endpoint source{"physical","out"},destination{"texture","in"};
         const auto at=grid->cellCentre(source,destination);
         require(at.x>=0,"The Halo to Cumulus cable has a cell");
         const auto before=document.graph.connections.size();
@@ -1302,12 +1321,12 @@ public:
         auto strings=starterDocument(43,.25f),aether=starterDocument(45,.25f);
         // 1. Amount knobs with empty, unnormalled sockets are idle; Halo's FM is normalled and stays.
         {
-            const auto c=PatchVariation::controls(strings,node(strings,"halo"));
+            const auto c=PatchVariation::controls(strings,node(strings,"physical"));
             require(!has(c,"structure_amt")&&!has(c,"brightness_amt")&&!has(c,"damping_amt")&&!has(c,"position_amt")&&has(c,"fm_amt")&&has(c,"brightness"),
                     "Halo's idle amount knobs are not rollable; its normalled FM amount is");
-            auto patched=strings;patched.graph.nodes.push_back({"cv_lfo","mod.lfo",{}});patched.graph.connections.push_back({{"cv_lfo","out"},{"halo","struc"}});
-            require(has(PatchVariation::controls(patched,node(patched,"halo")),"structure_amt"),"Patching a socket makes its amount knob rollable");
-            const auto a=PatchVariation::controls(aether,node(aether,"aether"));
+            auto patched=strings;patched.graph.nodes.push_back({"cv_lfo","mod.lfo",{}});patched.graph.connections.push_back({{"cv_lfo","out"},{"physical","struc"}});
+            require(has(PatchVariation::controls(patched,node(patched,"physical")),"structure_amt"),"Patching a socket makes its amount knob rollable");
+            const auto a=PatchVariation::controls(aether,node(aether,"modal_synth"));
             require(std::none_of(a.begin(),a.end(),[](const Parameter* p){return p->id.size()>4&&p->id.compare(p->id.size()-4,4,"_amt")==0;}),"Aether's unpatched attenuverters are idle");
         }
         // 2. A CV cable goes into a free control socket and turns its amount knob up.
@@ -1343,8 +1362,8 @@ public:
         // 3. Silent movements move onto the knob itself; a normalled FM movement stays.
         {
             auto t=strings;t.graph.nodes.push_back({"movement_9","mod.lfo",{{"rate",.05f}}});
-            t.graph.modulations.push_back({{"movement_9","out"},{"halo","brightness_amt"},.2f});
-            t.graph.modulations.push_back({{"movement_9","out"},{"halo","fm_amt"},.2f});
+            t.graph.modulations.push_back({{"movement_9","out"},{"physical","brightness_amt"},.2f});
+            t.graph.modulations.push_back({{"movement_9","out"},{"physical","fm_amt"},.2f});
             PatchVariation g(47);g.apply(t,Roll::repair,"",RollSettings{},registry);
             require(std::any_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="brightness";})
                     &&std::none_of(t.graph.modulations.begin(),t.graph.modulations.end(),[](const Modulation& m){return m.destination.port=="brightness_amt";})
@@ -1375,11 +1394,11 @@ public:
         }
         // 4. A dice range starting at 0% never fails a draw; a bypassed module says so.
         {
-            auto t=aether;t.diceRanges["aether"]={0,15,1,1};PatchVariation g(53);int failures=0;
-            for(int i=0;i<40;++i){auto x=t;try{g.apply(x,Roll::module,"aether",RollSettings{},registry);}catch(const std::exception&){++failures;}}
+            auto t=aether;t.diceRanges["modal_synth"]={0,15,1,1};PatchVariation g(53);int failures=0;
+            for(int i=0;i<40;++i){auto x=t;try{g.apply(x,Roll::module,"modal_synth",RollSettings{},registry);}catch(const std::exception&){++failures;}}
             require(failures==0,"A 0% dice minimum never fails a draw");
-            auto b=aether;node(b,"aether").bypassed=true;bool said=false;
-            try{g.apply(b,Roll::module,"aether",RollSettings{},registry);}catch(const std::exception& e){said=String(e.what()).contains("bypassed");}
+            auto b=aether;node(b,"modal_synth").bypassed=true;bool said=false;
+            try{g.apply(b,Roll::module,"modal_synth",RollSettings{},registry);}catch(const std::exception& e){said=String(e.what()).contains("bypassed");}
             require(said,"A die on a bypassed module says it is bypassed");
         }
         require(directory.getChildFile("cv-cable-check.txt").replaceWithText(
@@ -1490,12 +1509,12 @@ public:
         const auto duplicate=rollPatch(Roll::patch,"",settings);
         if(duplicate!="Checking the current roll...")throw std::runtime_error("Unexpected response to a second roll: "+duplicate.toStdString());
         // A knob remains editable while the offline audition runs. Its value must survive the worker.
-        setParameter("agate","spread",.32f);
-        if(!waitForRollCheck().contains("discarded")||std::abs(nodeParameter(document.graph,"agate","spread",0)-.32f)>.0001f)
+        setParameter("sampler","spread",.32f);
+        if(!waitForRollCheck().contains("discarded")||std::abs(nodeParameter(document.graph,"sampler","spread",0)-.32f)>.0001f)
             throw std::runtime_error("A completed roll overwrote an intervening edit");
         const auto completion=elapsed(start);
         if(!directory.getChildFile("randomise-latency.txt").replaceWithText(
-            "Agate / Generative bells, 8 to 9 modules, 12 to 16 routes. Synchronous audition: "+String(synchronous,2)+
+            "Random sampler / Generative bells, 8 to 9 modules, 12 to 16 routes. Synchronous audition: "+String(synchronous,2)+
             " ms. Editor dispatch: "+String(dispatch,2)+" ms. Worker and stale-result check: "+String(completion,2)+
             " ms. Duplicate clicks coalesced; intervening knob edit retained.\n"))
             throw std::runtime_error("Could not write Randomise timing receipt");
@@ -1538,29 +1557,29 @@ public:
         // 1. Amount: 0 changes nothing; 20 stays within 20% of the range; 100 reaches most of it.
         {
             RollSettings zero;zero.amount=0;auto d=aether;PatchVariation g(7);
-            require(!attempt(g,d,Roll::module,"aether",zero)&&JSON::toString(rackJSON(d))==JSON::toString(rackJSON(aether)),"Amount 0 changes nothing");
+            require(!attempt(g,d,Roll::module,"modal_synth",zero)&&JSON::toString(rackJSON(d))==JSON::toString(rackJSON(aether)),"Amount 0 changes nothing");
             RollSettings small;small.amount=20;small.controlsMin=small.controlsMax=16;
-            for(int i=0;i<40;++i){auto t=aether;float most=0;require(attempt(g,t,Roll::module,"aether",small),"Amount 20 rolls");moved(aether,t,"aether",&most);
+            for(int i=0;i<40;++i){auto t=aether;float most=0;require(attempt(g,t,Roll::module,"modal_synth",small),"Amount 20 rolls");moved(aether,t,"modal_synth",&most);
                 require(most<=.2f+1e-3f,"Amount 20 keeps every change within 20% of the range");}
             RollSettings full;full.amount=100;full.controlsMin=full.controlsMax=16;
             std::set<int> bins;const auto& damping=spec("resonator.modal_synth","damping");
-            for(int i=0;i<400;++i){auto t=aether;if(attempt(g,t,Roll::module,"aether",full))bins.insert(std::min(9,int(PatchVariation::normalise(damping,value(t,"aether",damping))*10)));}
+            for(int i=0;i<400;++i){auto t=aether;if(attempt(g,t,Roll::module,"modal_synth",full))bins.insert(std::min(9,int(PatchVariation::normalise(damping,value(t,"modal_synth",damping))*10)));}
             require(bins.size()>=8,"Amount 100 reaches most of a control's range");
         }
         // 2. Controls min-max bounds the number of changed controls.
         {
             PatchVariation g(11);
             for(int k:{1,3}){RollSettings s;s.controlsMin=s.controlsMax=k;s.amount=50;
-                for(int i=0;i<20;++i){auto t=aether;require(attempt(g,t,Roll::module,"aether",s),"Counted roll");const int n=moved(aether,t,"aether");
+                for(int i=0;i<20;++i){auto t=aether;require(attempt(g,t,Roll::module,"modal_synth",s),"Counted roll");const int n=moved(aether,t,"modal_synth");
                     require(n>=1&&n<=k,"Controls min-max bounds a module roll");}}
         }
         {
             RollSettings global;global.amount=100;global.controlsMin=global.controlsMax=16;global.modelChance=100;
-            auto scoped=aether;scoped.diceRanges["aether"]={4,12,1,1};
+            auto scoped=aether;scoped.diceRanges["modal_synth"]={4,12,1,1};
             PatchVariation rng(198);
             for(int i=0;i<40;++i){
                 auto t=scoped;float maximum=0;
-                require(attempt(rng,t,Roll::module,"aether",global) && moved(scoped,t,"aether",&maximum)==1 && maximum<=.121f,
+                require(attempt(rng,t,Roll::module,"modal_synth",global) && moved(scoped,t,"modal_synth",&maximum)==1 && maximum<=.121f,
                         "A custom die bounds count and depth even with global model switching enabled");
             }
             PatchVariation a(198),b(198);auto old=aether;auto custom=scoped;
@@ -1584,9 +1603,9 @@ public:
         // 3. Family Chance 0 excludes a family; per-family Warp sets each family's depth.
         {
             PatchVariation g(13);RollSettings s;s.families[kResonators].chance=0;s.controlsMin=s.controlsMax=6;
-            for(int i=0;i<20;++i){auto t=pairing;attempt(g,t,Roll::patch,"",s);require(moved(pairing,t,"halo")==0,"Chance 0 keeps a family out of patch rolls");}
+            for(int i=0;i<20;++i){auto t=pairing;attempt(g,t,Roll::patch,"",s);require(moved(pairing,t,"physical")==0,"Chance 0 keeps a family out of patch rolls");}
             RollSettings w;w.perFamily=true;w.families[kResonators].warp=10;w.families[kEffects].warp=60;w.controlsMin=w.controlsMax=8;
-            for(int i=0;i<20;++i){auto t=pairing;require(attempt(g,t,Roll::patch,"",w),"Warp roll");float h=0,c=0;moved(pairing,t,"halo",&h);moved(pairing,t,"cumulus",&c);
+            for(int i=0;i<20;++i){auto t=pairing;require(attempt(g,t,Roll::patch,"",w),"Warp roll");float h=0,c=0;moved(pairing,t,"physical",&h);moved(pairing,t,"texture",&c);
                 require(h<=.1f+1e-3f&&c<=.6f+1e-3f,"Each family stays within its own Warp");}
         }
         // 4. Model change switches models and modes; momentary switches never change.
@@ -1601,8 +1620,8 @@ public:
             require(switched,"Model change at 100% switches Weft's model");
             for(int i=0;i<30;++i){auto t=weft;attempt(g,t,Roll::module,id,off);require(value(t,id,model)==value(weft,id,model),"Model change at 0% keeps the model");}
             bool resonator=false;const auto& play=spec("resonator.modal_synth","play");const auto& kind=spec("resonator.modal_synth","model");
-            for(int i=0;i<40;++i){auto t=aether;attempt(g,t,Roll::module,"aether",on);resonator|=value(t,"aether",kind)!=value(aether,"aether",kind);
-                require(value(t,"aether",play)==0,"PLAY never rolls");}
+            for(int i=0;i<40;++i){auto t=aether;attempt(g,t,Roll::module,"modal_synth",on);resonator|=value(t,"modal_synth",kind)!=value(aether,"modal_synth",kind);
+                require(value(t,"modal_synth",play)==0,"PLAY never rolls");}
             require(resonator,"Model change reaches Aether's resonator");
         }
         // A saved knob movement on Dual Looping Delay can already be above the current rate maximum.
@@ -1696,17 +1715,17 @@ public:
         }
         // 7. Locks: a locked module or control never changes, and locks survive save and recall.
         {
-            PatchVariation g(29);auto whole=aether;whole.rollLocks.insert("aether");
-            require(!attempt(g,whole,Roll::module,"aether",RollSettings{}),"A locked module refuses a roll");
-            auto part=aether;part.rollLocks.insert("aether.damping");RollSettings s;s.amount=100;s.controlsMin=s.controlsMax=16;
+            PatchVariation g(29);auto whole=aether;whole.rollLocks.insert("modal_synth");
+            require(!attempt(g,whole,Roll::module,"modal_synth",RollSettings{}),"A locked module refuses a roll");
+            auto part=aether;part.rollLocks.insert("modal_synth.damping");RollSettings s;s.amount=100;s.controlsMin=s.controlsMax=16;
             const auto& damping=spec("resonator.modal_synth","damping");
-            for(int i=0;i<20;++i){auto t=part;require(attempt(g,t,Roll::module,"aether",s),"Partly locked roll");require(value(t,"aether",damping)==value(part,"aether",damping),"A locked control never changes");}
+            for(int i=0;i<20;++i){auto t=part;require(attempt(g,t,Roll::module,"modal_synth",s),"Partly locked roll");require(value(t,"modal_synth",damping)==value(part,"modal_synth",damping),"A locked control never changes");}
             require(readRack(rackJSON(part)).rollLocks==part.rollLocks,"Locks survive save and recall");
         }
         // 8. Feedback and resonance stop at 85% of their range.
         {
             PatchVariation g(31);RollSettings s;s.amount=100;s.controlsMin=s.controlsMax=16;const auto& feedback=spec("fx.granular_texture","feedback");
-            for(int i=0;i<60;++i){auto t=pairing;attempt(g,t,Roll::module,"cumulus",s);require(PatchVariation::normalise(feedback,value(t,"cumulus",feedback))<=.85f+1e-4f,"Feedback capped at 85%");}
+            for(int i=0;i<60;++i){auto t=pairing;attempt(g,t,Roll::module,"texture",s);require(PatchVariation::normalise(feedback,value(t,"texture",feedback))<=.85f+1e-4f,"Feedback capped at 85%");}
         }
         // 9. Level check: rolls on real patches never leave them silent or clipping, and report the change.
         {
@@ -1731,7 +1750,7 @@ public:
         // 10. The panel: every control present, wheel never edits, settings persist.
         {
             require(loadFactory(46),"Panel fixture");drain();
-            showVariations("aether");
+            showVariations("modal_synth");
             require(variations&&variations->find("Amount")&&variations->find("Model change")&&variations->find("Rate min")&&variations->find("Amount max")
                     &&variations->familySlider(kEffects,true),"Roll range controls present");
             for(const auto* name:{"Rate min","Rate max","Amount min","Amount max"})
@@ -1773,10 +1792,10 @@ public:
                 throw std::runtime_error("Missing roll button: "+name.toStdString());
             };
             const auto original=JSON::toString(rackJSON(document)),key=String(presetKey);
-            require(!variations->moduleRow("aether")->isShowing() && button("Add routes").isVisible(),"Main actions have distinct scopes");
+            require(!variations->moduleRow("modal_synth")->isShowing() && button("Add routes").isVisible(),"Main actions have distinct scopes");
             button("Module & wiring").setToggleState(true,sendNotificationSync);
-            require(variations->moduleRow("aether")->isShowing() && button("Connect a free input").isVisible() && !button("Add routes").isVisible(),"Tools show module and wiring scopes");
-            auto* aetherRow=variations->moduleRow("aether");
+            require(variations->moduleRow("modal_synth")->isShowing() && button("Connect a free input").isVisible() && !button("Add routes").isVisible(),"Tools show module and wiring scopes");
+            auto* aetherRow=variations->moduleRow("modal_synth");
             require(aetherRow && !aetherRow->lock.getToggleState(),"Aether starts unlocked");
             clickVisibleDie(aetherRow->die,ModifierKeys::rightButtonModifier);
             require(diceEditor && diceEditor->isShowing() && variations->isShowing() &&
@@ -1784,11 +1803,11 @@ public:
             auto* diceBox=diceEditor->findParentComponentOfClass<CallOutBox>();
             diceBox->exitModalState(0);diceBox->setVisible(false);
             aetherRow->lock.onClick();
-            auto* aetherCard=hardware.find("aether");
-            require(document.rollLocks.count("aether") && !aetherRow->die.isEnabled() && aetherCard->rollLockButton.getToggleState(),"List lock also locks rack dice");
+            auto* aetherCard=hardware.find("modal_synth");
+            require(document.rollLocks.count("modal_synth") && !aetherRow->die.isEnabled() && aetherCard->rollLockButton.getToggleState(),"List lock also locks rack dice");
             aetherRow->bypass.onClick();
             const auto recalled=readRack(rackJSON(document));
-            require(node(recalled,"aether").bypassed && handles.at("aether")->bypassed && !aetherCard->bypassButton.getToggleState() &&
+            require(node(recalled,"modal_synth").bypassed && handles.at("modal_synth")->bypassed && !aetherCard->bypassButton.getToggleState() &&
                     aetherRow->lock.getToggleState(),"Bypass syncs with the module, saves and leaves the lock intact");
             {FileOutputStream stream(directory.getChildFile("roll-module-wiring.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(variations->createComponentSnapshot(variations->getLocalBounds()),stream),"Module tools capture");}
@@ -1796,7 +1815,7 @@ public:
                 auto image=aetherCard->createComponentSnapshot(aetherCard->getLocalBounds());FileOutputStream stream(directory.getChildFile("power-bypassed.png"));stream.setPosition(0);stream.truncate();
                 require(PNGImageFormat().writeImageToStream(image,stream)&&aetherCard->bypassButton.findColour(TextButton::buttonColourId)==Colour(0xff6c7377),"Bypassed power switch capture");}
             aetherCard->bypassButton.onClick();
-            require(aetherRow->bypass.getToggleState() && !handles.at("aether")->bypassed && aetherCard->bypassButton.getToggleState(),
+            require(aetherRow->bypass.getToggleState() && !handles.at("modal_synth")->bypassed && aetherCard->bypassButton.getToggleState(),
                     "Module re-enable reaches the list and live runtime, and the power switch lights");
             {auto image=aetherCard->createComponentSnapshot(aetherCard->getLocalBounds());FileOutputStream stream(directory.getChildFile("power-on.png"));stream.setPosition(0);stream.truncate();
              require(PNGImageFormat().writeImageToStream(image,stream),"Power switch on capture");}
@@ -1843,18 +1862,22 @@ public:
                 return String(panel(a).name).compareNatural(String(panel(b).name))<0;}),"Alphabetical module list");
             moduleBrowser->setFamily(optiui::kFamilyEffects);moduleBrowser->setSearch("no matching module");
             require(moduleBrowser->shown().empty(),"Search and family filters intersect");
-            moduleBrowser->setSearch("Cumulus");
+            moduleBrowser->setSearch("Texture synthesizer");
             require(moduleBrowser->shown()==std::vector<std::string>{"fx.granular_texture"},"Search resolves the model by name");
+            // Request 306: the design a port follows is searchable.
+            moduleBrowser->setFamily(-1);moduleBrowser->setSearch("braids");
+            require(moduleBrowser->shown()==std::vector<std::string>{"osc.skein"},"Search finds a port by the design it follows");
+            moduleBrowser->setFamily(optiui::kFamilyEffects);moduleBrowser->setSearch("Texture synthesizer");
             const auto count=document.graph.nodes.size();moduleBrowser->addSelected();drain();
             require(document.graph.nodes.size()==count+1&&modelOf(selected)=="fx.granular_texture","Add installs the selected module");
         }
         {
             require(loadFactory(46),"Module dice fixture");drain();
             addModule("resonator.modal_synth");drain(); // Same model, different selected instance.
-            toggleRollLock("aether.damping");
+            toggleRollLock("modal_synth.damping");
             const auto before=document;
             const auto previous=JSON::toString(rackJSON(before));
-            auto* card=hardware.find("aether");
+            auto* card=hardware.find("modal_synth");
             require(card && card->rollButton.isVisible() && card->rollButton.isEnabled(),"Aether has a roll button");
             require(!card->rollButton.getBounds().intersects(card->menuButton.getBounds()) &&
                     !card->rollButton.getBounds().intersects(card->choice.getBounds()),"Dice clears the model selector and row menu");
@@ -1866,28 +1889,28 @@ public:
             const auto visibleArea=rackView.getViewPosition();const auto selectedBefore=selected;
             clickVisibleDie(card->rollButton);waitForRollCheck();
             require(rackView.getViewPosition()==visibleArea && selected==selectedBefore,"Module die keeps the rack and current selection in place");
-            if(!rollUndo || moved(before,document,"aether")==0)throw std::runtime_error("Module click failed: "+status.getText().toStdString());
+            if(!rollUndo || moved(before,document,"modal_synth")==0)throw std::runtime_error("Module click failed: "+status.getText().toStdString());
             const auto& params=panel("resonator.modal_synth").parameters;
             int liveChanges=0;
             for(size_t i=0;i<params.size();++i){
-                const auto& p=params[i];const auto v=value(document,"aether",p);
-                if(value(before,"aether",p)==v)continue;
-                require(handles.at("aether")->values[i].load()==v,"Clicked die publishes every edit to DSP");
+                const auto& p=params[i];const auto v=value(document,"modal_synth",p);
+                if(value(before,"modal_synth",p)==v)continue;
+                require(handles.at("modal_synth")->values[i].load()==v,"Clicked die publishes every edit to DSP");
                 require(std::abs(card->control(p.id)->slider.getValue()-v)<.001,"Clicked die updates its displayed knob");
                 ++liveChanges;
             }
             require(liveChanges>0,"A module roll updates live and displayed controls");
             auto other=document;
-            for(auto& n:other.graph.nodes)if(n.id=="aether")n=node(before,"aether");
+            for(auto& n:other.graph.nodes)if(n.id=="modal_synth")n=node(before,"modal_synth");
             require(JSON::toString(rackJSON(other))==previous,"Everything outside the target survives the roll");
-            require(value(before,"aether",spec("resonator.modal_synth","damping"))==
-                    value(document,"aether",spec("resonator.modal_synth","damping")),"Module dice preserves a locked knob");
+            require(value(before,"modal_synth",spec("resonator.modal_synth","damping"))==
+                    value(document,"modal_synth",spec("resonator.modal_synth","damping")),"Module dice preserves a locked knob");
             undoRoll();require(JSON::toString(rackJSON(document))==previous,"Module dice undo restores exact patch");
-            selectNode("aether");
-            require(editor.rollButton.isVisible() && editor.rollButton.getTitle()=="Roll aether","Focus dice follows selection");
-            toggleRollLock("aether");
+            selectNode("modal_synth");
+            require(editor.rollButton.isVisible() && editor.rollButton.getTitle()=="Roll modal_synth","Focus dice follows selection");
+            toggleRollLock("modal_synth");
             require(card->rollLockButton.getToggleState() && editor.rollLockButton.getToggleState() && !card->rollButton.isEnabled() && !editor.rollButton.isEnabled(),"Rack and focus dice reflect module lock");
-            toggleRollLock("aether");
+            toggleRollLock("modal_synth");
             FileOutputStream stream(directory.getChildFile("module-dice.png"));stream.setPosition(0);stream.truncate();
             require(PNGImageFormat().writeImageToStream(card->createComponentSnapshot(card->getLocalBounds()),stream),"Capture the module dice");
         }
@@ -1962,13 +1985,13 @@ public:
             require(loadFactory(46),"Open Aether variation fixture");
             const auto original=JSON::toString(rackJSON(document),true);
             const auto sequenceHandle=handles.at("sequence");
-            showVariations("aether");
+            showVariations("modal_synth");
             TextButton *vary=nullptr,*back=nullptr;
             for(auto* child:variations->getChildren())if(auto* b=dynamic_cast<TextButton*>(child)){
                 if(b->getButtonText()=="Module & wiring")b->setToggleState(true,sendNotificationSync);
                 if(b->getButtonText()=="Undo last roll")back=b;
             }
-            if(auto* row=variations->moduleRow("aether"))vary=&row->die;
+            if(auto* row=variations->moduleRow("modal_synth"))vary=&row->die;
             require(vary && vary->isShowing() && back && !back->isEnabled(),"Variation controls and initial undo state");
             clickVisibleDie(*vary);waitForRollCheck();require(rollUndo && back->isEnabled(),"Panel rolls the chosen module");
             {
@@ -1983,14 +2006,14 @@ public:
             for(auto mode:{Roll::module,Roll::patch,Roll::subset,Roll::modulation,Roll::chain}){
                 const auto count=document.graph.nodes.size();
                 variation=PatchVariation(uint32_t(216+int(mode)));
-                const auto result=rollForCheck(mode,"aether",fixed);
+                const auto result=rollForCheck(mode,"modal_synth",fixed);
                 if(!rollUndo)throw std::runtime_error("Aether variation mode "+std::to_string(int(mode))+": "+result.toStdString());
                 require(handles.at("sequence")==sequenceHandle,"Variation retained the playing sequencer");
                 require(JSON::toString(rackJSON(document),true)!=original,"Roll changed saved sound");
                 require(readRack(rackJSON(document)).graph.nodes.size()==document.graph.nodes.size(),"Variation recalls as a patch");
                 if(mode==Roll::chain)require(document.graph.nodes.size()==count+2,"Fixed chain count");
                 if(mode==Roll::module){
-                    const auto& n=*std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[](const auto& v){return v.id=="aether";});
+                    const auto& n=*std::find_if(document.graph.nodes.begin(),document.graph.nodes.end(),[](const auto& v){return v.id=="modal_synth";});
                     const auto& specs=panel(n.type).parameters;
                     for(const auto& p:n.parameters){
                         const auto idx=std::find_if(specs.begin(),specs.end(),[&](const auto& v){return v.id==p.first;})-specs.begin();
@@ -2001,7 +2024,7 @@ public:
             }
             auto cableFixture=starterDocument(45,.25f);
             cableFixture.graph.nodes.push_back({"sum","utility.stereo_mix",{}});
-            cableFixture.graph.connections.push_back({{"aether","out"},{"sum","a"}});
+            cableFixture.graph.connections.push_back({{"modal_synth","out"},{"sum","a"}});
             cableFixture.graph.outputs={{"sum","out"}};
             require(commit(std::move(cableFixture),"sum"),"Open audio cable fixture");
             rollForCheck(Roll::cable,"",fixed);
@@ -2035,6 +2058,7 @@ public:
             murmurChecks(directory);
             warpsChecks(directory);
             skeinChecks(directory);
+            examplePatchChecks(directory);
             for(int id:{74,75}){
                 const auto patch=factoryDocument(id,RackDocument{}.gain);
                 const auto saved=JSON::toString(rackJSON(patch));
@@ -2652,7 +2676,7 @@ public:
         }
         {   // Request 249: three bypassed Halo FM assignments must survive a graph rebuild.
             require(loadFactory(42),"open Halo for movement bypass regression");drain();
-            const Endpoint fm{"halo","fm_amt"}, colour{"halo","brightness"}, tail{"halo","damping"};
+            const Endpoint fm{"physical","fm_amt"}, colour{"physical","brightness"}, tail{"physical","damping"};
             auto add=[&](const Endpoint& dest){addMovement(MovementView::rack,dest);drain();closeMovement();};
             auto links=[&](const Endpoint& dest){return movementLinks(document.graph,"resonator.physical",dest.node,dest.port);};
             add(colour);
@@ -2684,8 +2708,8 @@ public:
         }
         {
             require(loadFactory(24),"Prism afterimage loads");drain();
-            require(synthPanel.layoutSound() && document.graph.outputs.front().node=="prism" && synthPanel.control("prism","mix"),"Ostinato echo controls");
-            require(handles.at("prism")->values[14].load()==0 && !synthPanel.control("prism","freeze"),"Ostinato isolates the clocked echo");
+            require(synthPanel.layoutSound() && document.graph.outputs.front().node=="shimmer" && synthPanel.control("shimmer","mix"),"Ostinato echo controls");
+            require(handles.at("shimmer")->values[14].load()==0 && !synthPanel.control("shimmer","freeze"),"Ostinato isolates the clocked echo");
             {
                 auto* strike=synthPanel.control("blend","gain_b");auto* bright=synthPanel.control("strike","brightness");
                 require(strike && bright && strike->links.size()==1 && bright->links.size()==1
@@ -2696,7 +2720,7 @@ public:
                 require(synthPanel.control("strike","structure")->movementAvailable && !synthPanel.control("strike","structure")->movement.assigned,
                         "Material offers movement");
             }
-            auto* tankCard=hardware.find("prism");
+            auto* tankCard=hardware.find("shimmer");
             auto tankImage=tankCard->createComponentSnapshot(tankCard->getLocalBounds());
             FileOutputStream tankStream(directory.getChildFile("prism-connected.png"));
             require(tankStream.openedOk()&&PNGImageFormat().writeImageToStream(tankImage,tankStream),"Connected Prism module capture");
@@ -2885,12 +2909,12 @@ public:
                 require(directory.getChildFile("movement-cycles.txt").replaceWithText(report),"Write real movement measurements");
                 capture("movement-independent.png");
             }
-            require(readRack(rackJSON(document)).graph.outputs.front().node=="prism","Prism recall");
+            require(readRack(rackJSON(document)).graph.outputs.front().node=="shimmer","Prism recall");
         }
         {
             // Programme item 1, requests 136-140: Seed rain plays the reeds through Mala.
             require(loadFactory(40),"Seed rain loads");drain();
-            require(document.graph.outputs.front().node=="mala" && synthPanel.control("mala","density") && synthPanel.layoutSound(),"Seed rain shows Mala on the synth panel");
+            require(document.graph.outputs.front().node=="granular" && synthPanel.control("granular","density") && synthPanel.layoutSound(),"Seed rain shows Mala on the synth panel");
             capture("mala-panel.png");
             {
                 // One pass of the saved phrase and its tail, from the recalled patch, for listening.
@@ -2912,13 +2936,13 @@ public:
                 require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Seed rain audition");
             }
             setView("modular",false);resized();
-            auto* card=hardware.find("mala");
+            auto* card=hardware.find("granular");
             require(card && card->isTape() && card->freezeButton.isShowing() && card->seedButton.isShowing() && !card->control("freeze")->isVisible(),
                     "The Mala card shows its own lit buttons");
-            auto saved=[&](const char* key){return nodeParameter(document.graph,"mala",key,-1);};
-            auto live=[&](int index){return handles.at("mala")->values[size_t(index)].load();};
+            auto saved=[&](const char* key){return nodeParameter(document.graph,"granular",key,-1);};
+            auto live=[&](int index){return handles.at("granular")->values[size_t(index)].load();};
             card->freezeButton.onClick();
-            require(saved("freeze")==1 && live(17)==1 && synthPanel.control("mala","freeze")->toggle.getToggleState(),"Freeze button freezes, as the panel switch shows");
+            require(saved("freeze")==1 && live(17)==1 && synthPanel.control("granular","freeze")->toggle.getToggleState(),"Freeze button freezes, as the panel switch shows");
             card->freezeButton.onClick();require(saved("freeze")==0 && live(17)==0,"Freeze button releases");
             card->qualityButton.onClick();require(saved("quality")==3 && card->qualityButton.legend=="SCORCHED CASSETTE","Quality button steps to the next recording medium");
             card->qualityButton.onClick();require(saved("quality")==0 && card->qualityButton.legend=="BRIGHT DIGITAL","Quality wraps to Bright digital");
@@ -2930,14 +2954,14 @@ public:
             card->freezeButton.onClick();
             require(saved("seed_latch")==1 && saved("seed")==0 && saved("freeze")==0,"Freeze while holding Seed relatches seeds");
             card->seedButton.setState(Button::buttonNormal);require(saved("seed")==0,"Releasing Seed stops the held grains");
-            require(synthPanel.control("mala","pitch")->slider.getTextFromValue(.5)=="+4 st" && card->control("input_gain")->slider.getTextFromValue(0)=="Auto",
+            require(synthPanel.control("granular","pitch")->slider.getTextFromValue(.5)=="+4 st" && card->control("input_gain")->slider.getTextFromValue(0)=="Auto",
                     "Pitch reads in notched semitones and input gain reads Auto at zero");
             auto image=card->createComponentSnapshot(card->getLocalBounds());
             FileOutputStream stream(directory.getChildFile("mala-card.png"));
             require(stream.openedOk()&&PNGImageFormat().writeImageToStream(image,stream),"Mala card capture");
             capture("mala-rack.png");
             const auto recalled=readRack(rackJSON(document));
-            require(nodeParameter(recalled.graph,"mala","assign_rv",-1)>.69f && recalled.graph.outputs.front().node=="mala","Mala settings survive save and recall");
+            require(nodeParameter(recalled.graph,"granular","assign_rv",-1)>.69f && recalled.graph.outputs.front().node=="granular","Mala settings survive save and recall");
             setView("panel",false);resized();
         }
         {
@@ -2945,15 +2969,15 @@ public:
             for (int id : {43, 44}) {
                 require(loadFactory(id), "Load keyboard demonstration"); drain();
                 const bool strings = id == 43;
-                require(synthPanel.control(strings ? "halo" : "cumulus", strings ? "structure" : "position")
+                require(synthPanel.control(strings ? "physical" : "texture", strings ? "structure" : "position")
                     && synthPanel.layoutSound(), "Example controls are visible");
                 if (!strings) {
-                    auto* curve = synthPanel.control("cumulus", "gentle_feedback");
+                    auto* curve = synthPanel.control("texture", "gentle_feedback");
                     require(curve && curve->isSwitch && !curve->toggle.getToggleState(),
                             "Gentler feedback is an opt-in switch on Drifting repeats");
                     curve->toggle.setToggleState(true, sendNotificationSync);
                     const auto saved = readRack(rackJSON(document));
-                    require(nodeParameter(saved.graph,"cumulus","gentle_feedback",-1)==1,
+                    require(nodeParameter(saved.graph,"texture","gentle_feedback",-1)==1,
                             "Enabled feedback curve survives save and recall");
                     curve->toggle.setToggleState(false, sendNotificationSync);
                 }
@@ -2979,12 +3003,12 @@ public:
             // Request 165: Aether. The keyboard example loads, recalls and plays; the card has its lit PLAY
             // button; the sequenced example renders an audition.
             {
-                require(loadFactory(45),"Aether / Bow and mallet loads");drain();
-                require(synthPanel.control("aether","geometry") && synthPanel.control("aether","model") && synthPanel.layoutSound(),
+                require(loadFactory(45),"Modal synthesizer / Bow and mallet loads");drain();
+                require(synthPanel.control("modal_synth","geometry") && synthPanel.control("modal_synth","model") && synthPanel.layoutSound(),
                         "Aether example controls are visible");
                 capture("aether-bow-and-mallet.png");
                 const auto recalled=readRack(rackJSON(document));
-                require(nodeParameter(recalled.graph,"aether","bow",-1)>.49f && nodeParameter(recalled.graph,"aether","geometry",-1)>.27f,
+                require(nodeParameter(recalled.graph,"modal_synth","bow",-1)>.49f && nodeParameter(recalled.graph,"modal_synth","geometry",-1)>.27f,
                         "Aether settings survive save and recall");
                 Runtime instrument(recalled.graph);
                 std::array<float,240> left{},right{};
@@ -2996,16 +3020,16 @@ public:
                         peak=std::max({peak,std::abs(l),std::abs(r)});energy+=l*l+r*r;if(block>=120)tail+=l*l+r*r;
                     }
                 }
-                std::printf("Aether / Bow and mallet: peak %.4f, energy %.4f, tail energy %.5f\n",peak,energy,tail);
+                std::printf("Modal synthesizer / Bow and mallet: peak %.4f, energy %.4f, tail energy %.5f\n",peak,energy,tail);
                 require(energy>.1&&tail>.01&&peak<.9f,"Recalled Aether example plays and rings out");
                 setView("modular",false);resized();
-                auto* card=hardware.find("aether");
+                auto* card=hardware.find("modal_synth");
                 require(card&&card->isAether()&&card->playButton.isShowing()&&card->control("play")&&!card->control("play")->isVisible()
                         &&card->control("bow_timbre_amt")->label.getText()=="BOW TIM","The Aether card shows its lit PLAY button and labelled attenuverters");
                 card->playButton.setState(Button::buttonDown);
-                require(handles.at("aether")->values[27].load()==1,"Holding PLAY opens the gate");
+                require(handles.at("modal_synth")->values[27].load()==1,"Holding PLAY opens the gate");
                 card->playButton.setState(Button::buttonNormal);
-                require(handles.at("aether")->values[27].load()==0,"Releasing PLAY closes the gate");
+                require(handles.at("modal_synth")->values[27].load()==0,"Releasing PLAY closes the gate");
                 require(card->control("coarse")->slider.getTextFromValue(.5)=="C#3" && card->control("fine")->slider.getTextFromValue(1)=="+2.00 st",
                         "COARSE reads as a note and FINE in semitones");
                 require(card->control("ominous")->isSwitch,"The FM drone voice is a one-click switch");
@@ -3015,12 +3039,12 @@ public:
                 capture("aether-rack.png");
                 setView("panel",false);resized();
 
-                require(loadFactory(46),"Aether / Bowed resonance loads");drain();
+                require(loadFactory(46),"Modal synthesizer / Bowed resonance loads");drain();
                 const float trimmed=document.gain;
                 require(loadFactory(46)&&document.gain==trimmed&&loadFactory(42)&&std::abs(document.gain-factoryDocument(42,RackDocument{}.gain).gain)<1e-6f,
                         "Factory level trims do not compound while browsing");
-                require(loadFactory(46),"Aether / Bowed resonance reloads");drain();
-                require(document.graph.outputs.front().node=="aether" && synthPanel.layoutSound(),"Bowed resonance shows its panel");
+                require(loadFactory(46),"Modal synthesizer / Bowed resonance reloads");drain();
+                require(document.graph.outputs.front().node=="modal_synth" && synthPanel.layoutSound(),"Bowed resonance shows its panel");
                 capture("aether-bowed-resonance.png");
                 auto saved=readRack(rackJSON(document));
                 Runtime sequence(saved.graph);sequence.clock.tempo(saved.tempo);
@@ -3034,22 +3058,22 @@ public:
                 sound.applyGain(saved.gain);
                 const float soundPeak=std::max(sound.getMagnitude(0,0,frames),sound.getMagnitude(1,0,frames));
                 const float rms=std::sqrt(.5f*(sound.getRMSLevel(0,0,playFrames)*sound.getRMSLevel(0,0,playFrames)+sound.getRMSLevel(1,0,playFrames)*sound.getRMSLevel(1,0,playFrames)));
-                std::printf("Aether / Bowed resonance: rms %.4f peak %.4f\n",rms,soundPeak);
+                std::printf("Modal synthesizer / Bowed resonance: rms %.4f peak %.4f\n",rms,soundPeak);
                 require(std::isfinite(soundPeak)&&soundPeak<.8f&&rms>.015f&&rms<.08f,"Bowed resonance renders with headroom at the factory loudness");
-                auto wav=directory.getChildFile("Aether - Bowed resonance.wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
+                auto wav=directory.getChildFile("Modal synthesizer - Bowed resonance.wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
                 std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
                 if(writer)stream.release();
                 require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Bowed resonance audition");
             }
             // Request 156: Halo into Cumulus, the Rings and Clouds pairing.
             require(loadFactory(42),"Halo into Cumulus loads");drain();
-            require(document.graph.outputs.front().node=="cumulus" && synthPanel.control("halo","structure") && synthPanel.control("cumulus","freeze")
+            require(document.graph.outputs.front().node=="texture" && synthPanel.control("physical","structure") && synthPanel.control("texture","freeze")
                     && synthPanel.layoutSound(),"Halo and Cumulus share one panel");
-            require(synthPanel.control("cumulus","gentle_feedback") && synthPanel.control("cumulus","feedback"),
+            require(synthPanel.control("texture","gentle_feedback") && synthPanel.control("texture","feedback"),
                     "The paired preset exposes feedback and its curve");
             capture("halo-into-cumulus-panel.png");
             auto pairing=readRack(rackJSON(document));
-            require(nodeParameter(pairing.graph,"halo","model",-1)==1 && nodeParameter(pairing.graph,"cumulus","spread",-1)>.69f,"Halo and Cumulus settings survive save and recall");
+            require(nodeParameter(pairing.graph,"physical","model",-1)==1 && nodeParameter(pairing.graph,"texture","spread",-1)>.69f,"Halo and Cumulus settings survive save and recall");
             {
                 Runtime instrument(pairing.graph);instrument.clock.tempo(pairing.tempo);
                 const int playFrames=int(std::lround(32*60*48000/pairing.tempo))/quantum*quantum,frames=playFrames+48000*8;
@@ -3064,18 +3088,18 @@ public:
                 const float rms=std::sqrt(.5f*(sound.getRMSLevel(0,0,playFrames)*sound.getRMSLevel(0,0,playFrames)+sound.getRMSLevel(1,0,playFrames)*sound.getRMSLevel(1,0,playFrames)));
                 std::printf("Halo into Cumulus: rms %.4f peak %.4f\n",rms,peak);
                 require(std::isfinite(peak)&&peak<.8f&&rms>.015f&&rms<.08f,"Halo into Cumulus renders with headroom at the factory loudness");
-                auto wav=directory.getChildFile("Halo into Cumulus.wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
+                auto wav=directory.getChildFile("Resonator into texture.wav");wav.deleteFile();auto stream=wav.createOutputStream();WavAudioFormat format;
                 std::unique_ptr<AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
                 if(writer)stream.release();
                 require(writer&&writer->writeFromAudioSampleBuffer(sound,0,frames),"Write Halo into Cumulus audition");
             }
             // Request 167: Weft's two factory patches load, keep their settings, and play with headroom.
-            for(const auto& [id,name,node]:std::initializer_list<std::tuple<int,const char*,const char*>>{{47,"Weft - Struck FM","weft"},{48,"Weft - Model walk","weft"}}){
+            for(const auto& [id,name,node]:std::initializer_list<std::tuple<int,const char*,const char*>>{{47,"Macro oscillator 2 - Struck FM","macro"},{48,"Macro oscillator 2 - Model walk","macro"}}){
                 require(loadFactory(id),"Weft factory patch loads");drain();
-                require(document.graph.outputs.front().node=="cumulus" && synthPanel.control(node,"timbre") && synthPanel.control("cumulus","reverb") && synthPanel.layoutSound(),"Weft and Cumulus share one panel");
+                require(document.graph.outputs.front().node=="texture" && synthPanel.control(node,"timbre") && synthPanel.control("texture","reverb") && synthPanel.layoutSound(),"Weft and Cumulus share one panel");
                 capture(String(name).toLowerCase().replace(" - ","-").replaceCharacter(' ','-')+"-panel.png");
                 auto saved=readRack(rackJSON(document));
-                require(nodeParameter(saved.graph,"weft","model",-1)==(id==47?10:8) && nodeParameter(saved.graph,"weft","timbre_amt",-1)>.35f,"Weft settings survive save and recall");
+                require(nodeParameter(saved.graph,"macro","model",-1)==(id==47?10:8) && nodeParameter(saved.graph,"macro","timbre_amt",-1)>.35f,"Weft settings survive save and recall");
                 Runtime instrument(saved.graph);instrument.clock.tempo(saved.tempo);
                 const int playFrames=int(std::lround(32*60*48000/saved.tempo))/quantum*quantum,frames=playFrames+48000*6;
                 AudioBuffer<float> sound(2,frames);
@@ -3096,15 +3120,15 @@ public:
             }
             // Requests 145-149: Handpan drift, an improvised steel melody in Mala's smooth clouds.
             require(loadFactory(41),"Handpan drift loads");drain();
-            require(document.graph.outputs.front().node=="mala" && synthPanel.control("pan","structure") && synthPanel.control("mala","size")
-                    && synthPanel.control("mala","freeze") && synthPanel.layoutSound(),"Handpan drift shows the voice and Mala on one panel");
+            require(document.graph.outputs.front().node=="granular" && synthPanel.control("pan","structure") && synthPanel.control("granular","size")
+                    && synthPanel.control("granular","freeze") && synthPanel.layoutSound(),"Handpan drift shows the voice and Mala on one panel");
             const auto moving=std::count_if(document.graph.modulations.begin(),document.graph.modulations.end(),
                 [](const Modulation& m){return privateMovementSource(m.source.node);});
             require(moving==3,"Handpan drift carries its three slow movements");
             capture("handpan-drift-panel.png");
             auto saved=readRack(rackJSON(document));
-            require(nodeParameter(saved.graph,"mala","shape",0)>.6f && nodeParameter(saved.graph,"mala","size",0)>.8f
-                    && nodeParameter(saved.graph,"mala","pitch_amt",1)==0,"Smooth, long grains without random pitch survive save and recall");
+            require(nodeParameter(saved.graph,"granular","shape",0)>.6f && nodeParameter(saved.graph,"granular","size",0)>.8f
+                    && nodeParameter(saved.graph,"granular","pitch_amt",1)==0,"Smooth, long grains without random pitch survive save and recall");
             // One 16-bar arc and a tail.
             Runtime instrument(saved.graph,sampleBank(saved));instrument.clock.tempo(saved.tempo);
             const int playFrames=int(std::lround(64*60*48000/saved.tempo))/quantum*quantum,frames=playFrames+48000*8;
@@ -3125,7 +3149,7 @@ public:
         }
         {
             require(loadFactory(25),"Optical vapour loads");drain();
-            require(synthPanel.control("gate","a_damp") && synthPanel.control("prism","freeze"),"Optical gate and reverb share the playable panel");
+            require(synthPanel.control("gate","a_damp") && synthPanel.control("shimmer","freeze"),"Optical gate and reverb share the playable panel");
             require(loadFactory(23),"String afterglow for VCO activity");selectNode("vco1");
             auto cue=[&](const char* key){return hardware.find("vco1")->control(key)->activity;};
             const auto on=Control::Activity::ready,off=Control::Activity::waiting;
@@ -3307,7 +3331,8 @@ public:
         {PresetFilter f;f.tags={"berlin-school"};require(filterCount(f)==3,"Tag filter");}
         {PresetFilter f;f.tags={"analog","ambient"};require(filterCount(f)==2,"Tags combine with AND");}
         {PresetFilter f;f.search="prophet";require(filterCount(f)==1&&browser.visibleEntry(0).starter==16,"Search by name");}
-        {PresetFilter f;f.search="EUCLIDEAN sequence";require(filterCount(f)==2,"Search words across tags and category");}
+        {PresetFilter f;f.search="EUCLIDEAN sequence";const int n=filterCount(f);   // request 305 added 808 machine and Band-pass steps
+         require(n==4,("Search words across tags and category ("+std::to_string(n)+" found)").c_str());}
         browser.cycleRating("factory:16");browser.cycleRating("factory:20");
         {PresetFilter f;f.collection="favourites";require(filterCount(f)==2,"Favourites collection");}
         {Preferences reread(prefs.file());require(reread.list("favourites").size()==2,"Favourites persist in the settings file");}
@@ -3774,7 +3799,7 @@ private:
             const auto* entry=browser.entry("factory:"+std::to_string(index));
             if(!entry)throw std::runtime_error("Unknown factory preset");
             auto next=withCurrentSequence(document,readLibraryPatch(*entry),browser.keepCurrentSequence(),hosted!=nullptr);
-            return commit(std::move(next),index==25?"gate":index==24?"prism":index==21?"gate":index==22||index==23?"delay":index==15||index==16||index==19||index==20?"filter":index>=8?"sequence":"source","factory:"+std::to_string(index));
+            return commit(std::move(next),index==25?"gate":index==24?"shimmer":index==21?"gate":index==22||index==23?"delay":index==15||index==16||index==19||index==20?"filter":index>=8?"sequence":"source","factory:"+std::to_string(index));
         }catch(const std::exception& e){message(e.what(),true);return false;}
     }
     bool loadUserFile(const File& file){

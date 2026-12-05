@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/modular/carillon.h"
+#include "../src/modular/design_origin.h"
 #include <JuceHeader.h>
 #include "../src/modular/chord_arp.h"
 #include "MixerReadout.h"
@@ -878,7 +879,7 @@ struct ModulePanel : juce::Component, FileDragAndDropTarget {
     ModulePanel(std::string group):family(std::move(group)) {
         choice.setColour(ComboBox::backgroundColourId,Colour(0xff232527));choice.setColour(ComboBox::textColourId,paper);
         choice.setColour(ComboBox::outlineColourId,Colours::transparentBlack);
-        for(const auto& p:panels())if(family=="all"||p.family==family){types.push_back(p.type);choice.addItem(p.name,int(types.size()));}
+        for(const auto& p:panels())if(family=="all"||p.family==family){types.push_back(p.type);choice.addItem(optisynth::nameWithOrigin(p.name,p.type),int(types.size()));}
         addAndMakeVisible(choice);choice.onChange=[this]{if(selectionChanged)selectionChanged();};addMouseListener(this,true);
         addChildComponent(mixMeter);
         addChildComponent(saveArp);saveArp.setTooltip("Save the last 16 completed steps in a separate preset with an editable Performance pattern");

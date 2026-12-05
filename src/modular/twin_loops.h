@@ -8,7 +8,7 @@ enum Param { Time,Range,Feed,Feedback,Mix,Hold,Reverse,Lock,Window,Stride };
 enum Input { Stereo,InA,InB,ReturnA,ReturnB,Ping,HoldA,HoldB,ReverseA,ReverseB,TimeA,TimeB,FeedA,FeedB,FeedbackA,FeedbackB,Inputs };
 enum Output { Main,OutA,OutB,SendA,SendB,Clock,LoopA,LoopB };
 inline Panel definition(){
-    Panel p{"fx.twin_loops","Twin loops","Two independent DLD v5 loop memories on one ping clock","effect",{}};
+    Panel p{"fx.twin_loops","Twin looping delay","Two independent DLD v5 loop memories on one ping clock","effect",{}};
     for(int ch=0;ch<2;++ch){
         std::string k=ch?"b_":"a_",s=ch?"B ":"A ";
         p.parameters.push_back({k+"time",s+"Time","",0,16,ch?4.f:2.f,false,1,{"1","1½","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16"}});

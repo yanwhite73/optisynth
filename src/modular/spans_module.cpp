@@ -9,7 +9,7 @@ constexpr float voltsPerSlider = 8.f;
 enum Param { Slider, Pot, Type, Loop, Count };
 }
 Panel definition() {
-    Panel p{"mod.segments","Spans","Six segments. Each patched gate begins a new group.","modulator",{}};
+    Panel p{"mod.segments","Segment generator","Six segments. Each patched gate begins a new group.","modulator",{}};
     for (size_t i = 0; i < columns; ++i) {
         auto n = std::to_string(i + 1);
         p.parameters.push_back({"slider"+n,"Slider "+n,"",0,1,.5f});
@@ -37,7 +37,7 @@ public:
             const float value=setting.second;
             auto it = std::find_if(spec.parameters.begin(),spec.parameters.end(),[&](const auto& p){return p.id==id;});
             if (it==spec.parameters.end() || !std::isfinite(value) || value<it->minimum || value>it->maximum)
-                throw std::invalid_argument("Invalid Spans parameter: "+id);
+                throw std::invalid_argument("Invalid segment generator parameter: "+id);
             controls->values[size_t(it-spec.parameters.begin())] = value;
         }
     }

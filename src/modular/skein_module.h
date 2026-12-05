@@ -51,7 +51,7 @@ inline const std::vector<std::string>& scaleNames(){
 inline Panel definition(){
     const std::vector<std::string> sixteen{"0","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15"};
     const std::vector<std::string> intensity{"Off","1","2","3","Full"};
-    return {"osc.skein","Skein","Macro oscillator: 47 models from analogue shapes and sync to FM, physical models, drums, wavetables and noise, with bit and rate reduction and an AD envelope, from the open Braids design","source",{
+    return {"osc.skein","Macro oscillator","Macro oscillator: 47 models from analogue shapes and sync to FM, physical models, drums, wavetables and noise, with bit and rate reduction and an AD envelope, from the open Braids design","source",{
         {"coarse","Coarse","",0,1,.5f},
         {"fine","Fine","",0,1,.5f},
         {"fm_amount","FM amount","",-1,1,0},

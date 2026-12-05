@@ -2481,3 +2481,25 @@ Yan: "NO. Patches, not fucking wavs".
 **Correction.** The WAVs, the tool and the AGENTS.md rule are removed. The rule now reads as intended: every module or device a delivery adds comes with example (factory) patches.
 
 **Prevention.** When a short instruction has two readings, take the one that matches how Yan has used the phrase before. He asked "have you created sample presets?" on 3 December. If it is still unclear, ask one question before building tools or rules on a guess.
+
+
+## 5 December 2026 — Descriptive module names and example patches (requests 305–306)
+
+**Names.** Yan: "I dont like these names: Twill, Agate and Skein / They dont give me a clue as to what they are or which mutable name they are mimicing". He chose function names with an origin line, applied to every port.
+
+**Mechanism:**
+- `src/modular/design_origin.h` maps each rack id to the design it follows.
+- The card's module dropdown, the Add module browser (shown and searched) and Browse's module list (shown and searched) all use it.
+- Factory patch names, descriptions, panel section labels and node names no longer use the old names. Node names appear on card headers, so `weft` became `macro`, `aether` became `modal_synth`, and so on. Rack ids are unchanged, so saved patches still load.
+
+**Rename slips caught by the native suite:**
+- The node-name rename replaced exact strings, so it missed two composite strings: the lock key `"aether.damping"` and the expected button title `"Roll aether"`. Each failed a native check; both were fixed, and a scan for old names inside string literals found no others.
+- The existing Add module search check looked for "Cumulus". It now searches the new name, plus "braids", which must find exactly the macro oscillator.
+
+**Example patches.** 84–96, covering:
+- the macro oscillator's model families and features;
+- the Phaser;
+- the SVF band-pass and high-pass;
+- the spectral filters and the AHDSFR envelope.
+
+All 13 were measured in one native run once the check reported every level before failing. Gains were then trimmed to 0.03 rms. For two patches the source level was changed instead, so the output gain stays in a normal range. One tag ("phaser") repeated a module name and was replaced. The "EUCLIDEAN sequence" search count rose from 2 to 4, because two new patches match it.

@@ -12,7 +12,7 @@
 namespace optisynth::murmur {
 
 inline Panel definition(){
-    Panel p{"osc.murmur","Murmur","Sixteen sine oscillators on a scale with cross FM, feedback and wavefolding, from the open Ensemble Oscillator design; plays notes as an FM bass or chord voice","source",{}};
+    Panel p{"osc.murmur","Sine ensemble","Sixteen sine oscillators on a scale with cross FM, feedback and wavefolding, from the open Ensemble Oscillator design; plays notes as an FM bass or chord voice","source",{}};
     auto& v=p.parameters;
     // The hardware's controls: knob positions, through Control's laws in the engine.
     v.push_back({"root","Root","",0,1,.5f});
@@ -77,7 +77,7 @@ public:
             controls->values[i]=std::clamp(v,p.minimum,p.maximum);
         }
         auto find=[&](const char* id){for(size_t i=0;i<spec.parameters.size();++i)if(spec.parameters[i].id==id)return int(i);
-                                         throw std::invalid_argument(std::string("Murmur parameter ")+id);};
+                                         throw std::invalid_argument(std::string("Sine ensemble parameter ")+id);};
         for(const char* id:{"root","pitch","spread","detune","balance","cross_fm","twist","warp","scale","scale_group","fm_mode",
                             "twist_mode","warp_mode","oscillators","stereo_mode","freeze_mode","crossfade","freeze","keys","ratio","glide",
                             "legato","attack","decay","sustain","release","knock_decay","knock_fm","knock_twist","knock_warp","knock_pitch",

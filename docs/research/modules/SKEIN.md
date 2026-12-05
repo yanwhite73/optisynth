@@ -1,4 +1,6 @@
-# Skein — the Braids port · 5 December 2026
+# Macro oscillator (after Braids) — the Braids port · 5 December 2026
+
+Shown in the rack as **Macro oscillator** with the origin line "after Braids" (request 306; first delivered as "Skein").
 
 Request 299. Yan: "do braids".
 

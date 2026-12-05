@@ -23,7 +23,8 @@ inline std::string joinTags(const std::vector<std::string>& tags){std::string s;
 inline std::string moduleNames(const std::vector<std::string>& types){
     std::vector<std::string> names;
     for(const auto& t:types){
-        std::string n;try{n=panel(t).name;}catch(const std::exception&){continue;}
+        // Request 306: shown with its origin ("Macro oscillator  ·  after Braids"), which search also finds.
+        std::string n;try{n=nameWithOrigin(panel(t).name,t);}catch(const std::exception&){continue;}
         if(std::find(names.begin(),names.end(),n)==names.end())names.push_back(n);
     }
     std::string s;for(const auto& n:names)s+=(s.empty()?"":", ")+n;return s;

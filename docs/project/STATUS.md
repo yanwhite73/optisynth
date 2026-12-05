@@ -18,6 +18,37 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.99 — Module names that say what they are, and example patches
+
+Requests 305–306. Offline and native checks only; Yan has not yet tried it in the app.
+
+**Names.** Modules ported from open hardware are now named for what they do. A line naming the design each one follows appears on the card ("Macro oscillator · after Braids"), in Add module and in Browse's module list. Searching either name finds the module and the patches that use it. Saved patches load unchanged, because the internal ids are the same.
+
+| Shown as | Origin line | Rack id | Was called |
+| --- | --- | --- | --- |
+| Macro oscillator | after Braids | `osc.skein` | Skein |
+| Macro oscillator 2 | after Plaits | `osc.macro` | Weft |
+| Meta modulator | after Warps | `fx.meta_modulator` | Twill |
+| Random sampler | after Marbles | `mod.random_sampler` | Agate |
+| Tidal modulator | after Tides 2 | `mod.poly_slope` | Estuary |
+| Segment generator | after Stages | `mod.segments` | Spans |
+| Physical resonator | after Rings | `resonator.physical` | Halo |
+| Modal synthesizer | after Elements | `resonator.modal_synth` | Aether |
+| Texture synthesizer | after Clouds | `fx.granular_texture` | Cumulus |
+| Granular processor | after Beads | `fx.granular_tape` | Mala |
+| Shimmer reverb | after Clouds Parasites | `fx.prism_tank` | Prism tank |
+| Multiband resonator | after SMR | `resonator.carillon` | Carillon |
+| Sine ensemble | after Ensemble Oscillator | `osc.murmur` | Murmur |
+| Twin looping delay | after DLD | `fx.twin_loops` | Twin loops |
+
+**Example patches** (Browse; all at about 0.03 rms):
+- **Macro oscillator:** 808 machine, Meta morph, Vowel choir, Quantized plucks (with the random sampler), Wave map lead, Crushed FM bass, Paraphonic chords and Granular cloud. With Sync bass and Crushed bells there are now ten.
+- **Modules that had none:**
+  - Phaser / Swarm sweep;
+  - SVF / Band-pass pluck and SVF / High-pass shimmer;
+  - Spectral / Notch sweep (high-pass, notch and the AHDSFR envelope's hold and fade);
+  - Spectral / Band-pass steps (band-pass and low-pass).
+
 ## 0.0.98 — Skein: the open Braids macro oscillator
 
 Request 299. Delivered from main (executable SHA-256 `ab97074681078ee7…`). Offline and native checks only; Yan has not yet tried it in the app.

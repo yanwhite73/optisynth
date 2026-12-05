@@ -222,7 +222,7 @@ float macroOscillatorAmount(float knob) {
 
 Panel macroOscillatorPanel() {
     std::vector<std::string> models(std::begin(kModelNames), std::end(kModelNames));
-    return {"osc.macro", "Weft", "Macro oscillator: 24 synthesis models with an internal low-pass gate, from the open Plaits design", "source", {
+    return {"osc.macro", "Macro oscillator 2", "Macro oscillator: 24 synthesis models with an internal low-pass gate, from the open Plaits design", "source", {
         {"frequency", "Frequency", "", 0, 1, .5f},
         {"harmonics", "Harmonics", "", 0, 1, .5f},
         {"timbre", "Timbre", "", 0, 1, .5f},

@@ -1,5 +1,6 @@
 #pragma once
 #include "Theme.h"
+#include "../src/modular/design_origin.h"
 
 // Request 188: Add module opens a list of every module, filterable by text and family and sorted
 // by family or by name. Enter or a double-click adds the highlighted module; clicking away closes it.
@@ -69,7 +70,9 @@ private:
         rows.clear();
         for(const auto& e:all){
             if(family>=0&&e.family!=family)continue;
-            const auto hay=(juce::String(e.name)+" "+e.type+" "+e.description+" "+optiui::familyName(e.family)).toLowerCase();
+            // Request 306: the origin ("after Braids") is searchable as well as shown.
+            const char* origin=optisynth::designOrigin(e.type);
+            const auto hay=(juce::String(e.name)+" "+e.type+" "+e.description+" "+optiui::familyName(e.family)+(origin?juce::String(" after ")+origin:juce::String())).toLowerCase();
             if(std::all_of(words.begin(),words.end(),[&](const juce::String& w){return hay.contains(w);}))rows.push_back(&e);
         }
         const bool byName=sort.getSelectedId()==2;
@@ -93,6 +96,11 @@ private:
         g.setColour(selected?optiui::theme::raised.brighter(.15f):row%2?optiui::theme::surface:optiui::theme::surface.brighter(.03f));g.fillRect(0,0,width,height);
         g.setColour(colour);g.fillRoundedRectangle(6.f,6.f,5.f,float(height-12),2.f);
         g.setColour(optiui::theme::text);g.setFont(juce::Font(juce::FontOptions(14.f)).boldened());g.drawText(e.name,20,3,width-150,18,juce::Justification::centredLeft,true);
+        if(const char* origin=optisynth::designOrigin(e.type)){
+            const int nameWidth=int(std::ceil(juce::GlyphArrangement::getStringWidth(juce::Font(juce::FontOptions(14.f)).boldened(),e.name)));
+            g.setColour(optiui::theme::dim);g.setFont(juce::Font(juce::FontOptions(12.f)));
+            g.drawText(juce::String("after ")+origin,20+nameWidth+8,3,std::max(0,width-150-nameWidth-8),18,juce::Justification::centredLeft,true);
+        }
         g.setColour(colour);g.setFont(juce::Font(juce::FontOptions(11.f)));g.drawText(juce::String(optiui::familyName(e.family)).toUpperCase(),width-124,3,116,18,juce::Justification::centredRight,true);
         g.setColour(optiui::theme::dim);g.setFont(juce::Font(juce::FontOptions(11.5f)));g.drawText(e.description,20,21,width-28,16,juce::Justification::centredLeft,true);
     }
