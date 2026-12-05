@@ -2503,3 +2503,9 @@ Yan: "NO. Patches, not fucking wavs".
 - the spectral filters and the AHDSFR envelope.
 
 All 13 were measured in one native run once the check reported every level before failing. Gains were then trimmed to 0.03 rms. For two patches the source level was changed instead, so the output gain stays in a normal range. One tag ("phaser") repeated a module name and was replaced. The "EUCLIDEAN sequence" search count rose from 2 to 4, because two new patches match it.
+
+### 5 December 2026 — Randomise control eligibility (307)
+
+On standalone 0.0.99, 164 checked Vary rolls across 82 factory presets succeeded with the saved standalone settings (58% Amount, 10–100% share, 38% Model change). The two Crushed FM bass rolls changed Timbre, and the first also varied two attenuators whose CV inputs were empty. Its advertised Bits, Sample rate and envelope controls could never be drawn. The older device coverage check proved a module could appear on a playing route. It did not inspect which individual controls its die could pick. The same gap hid filter sweep depth and the CV Polarizer's input attenuators behind tuning and gain protections.
+
+The regression now repeatedly rolls the actual Crushed FM bass voice, checks that its graded controls can change and that its empty-socket knobs and protected settings stay put. A second check exercises filter depth with the modulation input empty, patched and locked. [Selection rules](../architecture/ROLL_RANGES.md#eligibility-of-sound-shaping-controls-request-307) · [Roll receipts](../../build/studies/control-eligibility-307/)

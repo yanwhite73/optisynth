@@ -33,7 +33,7 @@ public:
 class App final : public JUCEApplication {
 public:
     const String getApplicationName() override {return "Optisynth";}
-    const String getApplicationVersion() override {return "0.0.99";}
+    const String getApplicationVersion() override {return "0.0.100";}
     void awaitGeneratedOutput(GenerationOutputCheck* check,double deadline){
         if(!check->generatedPatchReady()){
             if(Time::getMillisecondCounterHiRes()>=deadline){

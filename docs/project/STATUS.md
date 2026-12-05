@@ -18,6 +18,10 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## Randomise control eligibility
+
+Macro oscillator Bits, Sample rate, Signature and the active internal envelope controls can vary. Patching a modulation signal makes filter sweep depth and CV Polarizer input amounts eligible. OB and Carillon filter responses participate in Model change. [Control selection](../architecture/ROLL_RANGES.md#eligibility-of-sound-shaping-controls-request-307)
+
 ## 0.0.99 — Module names that say what they are, and example patches
 
 Requests 305–306. Delivered from main (executable SHA-256 `9587d83681b8f97b…`). Offline and native checks only; Yan has not yet tried it in the app.

@@ -1520,7 +1520,7 @@ public:
             throw std::runtime_error("Could not write Randomise timing receipt");
     }
     void rollRangeChecks(const File& directory){
-        auto require=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+        auto require=[](bool ok,const std::string& why){if(!ok)throw std::runtime_error(why);};
         auto drain=[&]{const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);while(loading&&std::chrono::steady_clock::now()<end){collectSamples();std::this_thread::sleep_for(std::chrono::milliseconds(1));}require(!loading,"Sample worker timed out");};
         {
             RollTake bass,brighter,louder;
@@ -1554,6 +1554,46 @@ public:
             try{g.apply(d,mode,focus,s,registry);return true;}catch(const std::exception&){return false;}};
         const auto aether=starterDocument(45,.25f),pairing=starterDocument(42,.25f);
 
+        // Sound-shaping controls must survive selection, not just appear on the panel.
+        {
+            const auto bass=factoryDocument(89,.25f);
+            RollSettings s;s.share=false;s.controlsMin=s.controlsMax=16;s.amount=58;s.modelChance=0;
+            std::set<std::string> reached;
+            for(int seed=1;seed<=32;++seed){
+                auto d=bass;PatchVariation dice(seed);
+                require(attempt(dice,d,Roll::module,"bass",s),"Macro oscillator control roll");
+                for(const auto& p:panel("osc.skein").parameters)
+                    if(value(d,"bass",p)!=value(bass,"bass",p))reached.insert(p.id);
+            }
+            for(const auto* id:{"bits","rate","signature","env_attack","env_decay","env_fm","env_color","env_timbre"})
+                require(reached.count(id)!=0,std::string("Macro oscillator dice reach ")+id);
+            for(const auto* id:{"coarse","fine","model","fm_amount","modulation","keys","root","pitch_range"})
+                require(!reached.count(id),std::string("Protected or unpatched control kept: ")+id);
+            // Exactly two shown and one deeper knob. Reserve one displayed edit;
+            // the other place must be able to draw the single deeper control.
+            auto limited=bass;
+            for(const auto& p:panel("osc.skein").parameters)
+                if(p.id!="color" && p.id!="timbre" && p.id!="bits")limited.rollLocks.insert("bass."+p.id);
+            limited.diceRanges["bass"]={100,100,2,2};
+            bool deeper=false;
+            for(int seed=1;seed<=64 && !deeper;++seed){
+                PatchVariation dice(seed);auto d=limited;
+                dice.apply(d,Roll::module,"bass",s,registry,{"color","timbre"});
+                deeper=value(d,"bass",spec("osc.skein","bits"))!=value(limited,"bass",spec("osc.skein","bits"));
+            }
+            require(deeper,"Section dice can draw the only deeper control");
+            auto patch=starterDocument(0,.25f);
+            NodeSpec filter{"f","analog.filter",{}};
+            auto canVaryDepth=[&]{
+                const auto targets=PatchVariation::controls(patch,filter);
+                return std::any_of(targets.begin(),targets.end(),[](const Parameter* p){return p->id=="env_octaves";});
+            };
+            require(!canVaryDepth(),"Filter sweep depth idle without modulation");
+            patch.graph.connections.push_back({{"envelope","out"},{"f","mod"}});
+            require(canVaryDepth(),"Patched filter sweep depth eligible");
+            patch.rollLocks.insert("f.env_octaves");
+            require(!canVaryDepth(),"Filter sweep depth respects lock");
+        }
         // 1. Amount: 0 changes nothing; 20 stays within 20% of the range; 100 reaches most of it.
         {
             RollSettings zero;zero.amount=0;auto d=aether;PatchVariation g(7);

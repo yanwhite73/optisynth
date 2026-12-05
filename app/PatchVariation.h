@@ -220,6 +220,11 @@ inline const std::vector<SocketLink>& socketLinks(){
         {"osc.macro","fm","fm_amt",true},{"osc.macro","timbre","timbre_amt",true},{"osc.macro","morph","morph_amt",true},
         {"fx.granular_tape","time","time_amt",true},{"fx.granular_tape","size","size_amt",true},
         {"fx.granular_tape","shape","shape_amt",true},{"fx.granular_tape","pitch","pitch_amt",true},
+        {"osc.skein","fm","fm_amount",false},{"osc.skein","timbre","modulation",false},
+        {"mutable.lowpass","mod","env_octaves",false},{"mutable.highpass","mod","env_octaves",false},
+        {"mutable.bandpass","mod","env_octaves",false},{"spectral.lowpass","mod","env_octaves",false},
+        {"spectral.highpass","mod","env_octaves",false},{"spectral.bandpass","mod","env_octaves",false},
+        {"spectral.notch","mod","env_octaves",false},
         {"mod.polarizer","a","gain_a",false},{"mod.polarizer","b","gain_b",false},
         {"mod.polarizer","gain","depth",false},{"filter.morph","mod","env_octaves",false},
         {"mod.poly_slope","fm","fm_amt",true},{"mod.poly_slope","shape","shape_amt",false},
@@ -651,8 +656,21 @@ public:
         }
         return active;
     }
-    // Continuous controls a roll may move, panel controls first.
-    static std::vector<const Parameter*> controls(const RackDocument& d,const NodeSpec& n){
+    // Braids stores these graded sound settings as integer menu positions. Dice can
+    // edit them at their native resolution. Continuous modulation uses its own pool.
+    static bool gradedTimbre(const GraphSpec& g,const NodeSpec& n,const std::string& k){
+        if(n.type!="osc.skein")return false;
+        if(k=="bits" || k=="rate" || k=="signature")return true;
+        if(k!="env_fm" && k!="env_timbre" && k!="env_color" && k!="env_attack" && k!="env_decay")return false;
+        auto on=[&](const char* id){return saved(n,*findParameter(n.type,id))>0;};
+        const bool trig=socketPatched(g,n.id,"trig"),pitch=socketPatched(g,n.id,"v_oct");
+        const bool notes=socketPatched(g,n.id,"notes") || (!trig && !pitch);
+        if(!(trig || (notes && !on("keys")) || (on("trig_source") && (pitch || notes))))return false;
+        if(k=="env_attack" || k=="env_decay")return on("env_vca") || on("env_fm") || on("env_timbre") || on("env_color");
+        return true;
+    }
+    // Continuous destinations, plus graded settings for direct value edits.
+    static std::vector<const Parameter*> controls(const RackDocument& d,const NodeSpec& n,bool valueEdits=false){
         std::vector<const Parameter*> visible,other;
         if(n.type.rfind("seq.",0)==0||n.bypassed)return visible;   // a bypassed module is not heard
         const auto& specs=panel(n.type).parameters;
@@ -679,7 +697,10 @@ public:
                 const int index=int(&p-specs.data());
                 if(index>=partials::kLiveControls || !spectralParameterActive(spectral->patch,index))continue;
             }
-            if((p.step>=1 && p.maximum-p.minimum<=128) || !p.choices.empty() || tuning(k) || level(k)) continue;
+            const bool stepped=(p.step>=1 && p.maximum-p.minimum<=128) || !p.choices.empty();
+            if(stepped && !(valueEdits && gradedTimbre(d.graph,n,k)))continue;
+            // A socket attenuator scales the incoming signal, even if its ID says "gain" or "octaves".
+            if((tuning(k) || level(k)) && !amountLink(n.type,k))continue;
             if(n.type=="sample.player" && (k=="start" || k=="end" || k.find("loop")!=std::string::npos)) continue;
             // Request 245: Carillon's forbidden-note mask and stored Q-lock values are state, not sound controls.
             if(n.type=="resonator.carillon" && (k=="forbidden" || k.rfind("qhold",0)==0)) continue;
@@ -700,7 +721,10 @@ public:
             const auto& k=p.id;
             const bool stepped=!p.choices.empty()||(p.step>=1&&p.maximum-p.minimum<=128);
             if(!stepped||p.maximum<=p.minimum||locked(d,n.id,k))continue;
-            const bool model=k.find("model")!=std::string::npos||k=="mode"||k.find("_mode")!=std::string::npos||k=="wave"||k=="shape"
+            const bool filterChoice=(n.type=="resonator.carillon" && k=="filter")
+                || (n.type=="analog.filter" && (k=="pole_mix" || (k=="band"
+                    && saved(n,*findParameter(n.type,"pole_mix"))==0 && saved(n,*findParameter(n.type,"poles"))==0)));
+            const bool model=filterChoice||k.find("model")!=std::string::npos||k=="mode"||k.find("_mode")!=std::string::npos||k=="wave"||k=="shape"
                 ||k=="quality"||k=="poles"||k=="ominous"||k=="string_synth"||k=="polyphony"||k.find("type")!=std::string::npos;
             static const char* never[]={"run_mode","blend_target","assign","play","seed","freeze","hold","lock","notes","range","root",
                                         "octave","tuning","keyboard","division","scale","traversal","steal","voices","unison","retrigger","buttons"};
@@ -776,7 +800,7 @@ public:
         return result;
     }
     static bool canRoll(const RackDocument& d,const NodeSpec& n){
-        return !locked(d,n.id) && !n.bypassed && (isSequencerModule(n.type) || !controls(d,n).empty() || !choices(d,n).empty());
+        return !locked(d,n.id) && !n.bypassed && (isSequencerModule(n.type) || !controls(d,n,true).empty() || !choices(d,n).empty());
     }
     static bool rollMovement(const std::string& id){return id.rfind("movement_",0)==0;}
     // Modules that run once per voice: everything feeding the voice mixer, up to a once-per-rack module
@@ -950,7 +974,7 @@ private:
     // Each chosen control lands uniformly inside +-spread of its range around the saved value.
     int vary(const RackDocument& d,NodeSpec& n,float spread,const RollSettings& s,const std::vector<std::string>& displayed={},bool shapeSound=false){
         if(spread<=0)return 0;
-        auto targets=controls(d,n);
+        auto targets=controls(d,n,true);
         if(targets.empty())return 0;
         auto isVisible=[&](const Parameter* p){
             return displayed.empty()?shown(d,n.id,p->id):std::find(displayed.begin(),displayed.end(),p->id)!=displayed.end();
@@ -962,7 +986,12 @@ private:
         const int want=s.share?std::max(1,int(std::lround(double(targets.size())*integer(s.shareMin,s.shareMax)/100.0)))
                               :integer(s.controlsMin,s.controlsMax);
         // Mostly panel controls, sometimes a deeper one.
-        if(int(visible)>want)for(int k=displayed.empty()?0:1;k<want;++k)if(visible+size_t(k)<targets.size()&&chance(20))std::swap(targets[size_t(k)],targets[visible+size_t(k)]);
+        if(int(visible)>=want){
+            size_t deeper=visible;
+            for(int k=displayed.empty()?0:1;k<want && deeper<targets.size();++k){
+                if(chance(20))std::swap(targets[size_t(k)],targets[deeper++]);
+            }
+        }
         targets.resize(std::min(targets.size(),size_t(want)));
         int edits=0;
         for(const auto* p:targets){
@@ -978,6 +1007,15 @@ private:
             const float n0=normalise(*p,old);
             float hi=std::min(1.f,n0+spread);const float lo=std::max(0.f,n0-spread);
             if(capped(p->id))hi=std::max(lo,std::min(hi,std::max(kCap,n0)));
+            float minValue=p->minimum, maxValue=p->maximum;
+            if(!p->choices.empty()){
+                // Graded settings use whole menu steps and must stay inside the knob Amount.
+                const int steps=int(std::floor(spread*(p->maximum-p->minimum)/p->step+1e-5));
+                if(steps==0)continue;
+                const float reach=float(steps*p->step);
+                minValue=std::max(minValue,old-reach);
+                maxValue=std::min(maxValue,old+reach);
+            }
             float v=old;
             for(int attempt=0;attempt<6&&v==old;++attempt){
                 float lower=lo,upper=hi;
@@ -987,7 +1025,7 @@ private:
                     if(n0-lo>=gap && (hi-n0<gap || chance(50)))upper=n0-gap;
                     else lower=n0+gap;
                 }
-                v=denormalise(*p,real(lower,upper));
+                v=std::clamp(denormalise(*p,real(lower,upper)),minValue,maxValue);
             }
             if(v==old)continue;
             store(n,*p,v);++edits;

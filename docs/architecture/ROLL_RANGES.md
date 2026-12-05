@@ -174,3 +174,11 @@ Coverage is checked with the release executable's `--roll-audit <folder> devices
 In a module's menu, **Roll this module's routing** auditions a single wiring edit. **Randomise → Module & wiring → Route** does the same for the chosen row. In **Dice settings**, enable **Roll routing instead of score** (or **controls**) to make routing the regular die action for that instance. The choice saves with the patch. An older patch uses the original score or control die.
 
 The roll may connect a free socket, replace the source at one socket, or apply an existing control output to a parameter. One endpoint always belongs to the selected device. Cycles, incompatible port types and voice boundaries are excluded. A roll can decline when all compatible routings are silent or unavailable. The status names both endpoints for an accepted edit and Undo restores the previous connections. **Reroll LFO routes** remains specific to generated LFOs. **Vary patch rerolls routes too** can additionally wire a sequencer selected for the patch roll.
+
+### Eligibility of sound-shaping controls (request 307)
+
+A knob roll picks from eligible controls on the selected devices. The share is a percentage of that pool. At 100% it can still miss a closed selector, an unpatched input amount, or a protected setting. Model change is a separate draw. An individual section die gives the first place to a displayed control. For other places, a deeper control can also enter when the number of visible controls exactly equals the requested count.
+
+The socket's function takes precedence over its parameter ID. A patched filter's envelope or FM amount (stored as `env_octaves`) and the CV Polarizer's patched A and B attenuators (stored as `gain_a` and `gain_b`) can vary. The OB, Notch Morph, Spectral and Digital SVF filters all use this rule. On the Braids-based Macro oscillator the FM and Timbre CV attenuators require their respective cables.
+
+The Macro oscillator's Bits, Sample rate and Signature have ordered positions and follow the knob Amount in whole steps. Envelope-to-FM, Timbre and Color require a trigger path. Attack and Decay also require a destination for the envelope. The engine keeps these graded menu settings out of its continuous LFO destination list. OB Xpander mode, OB Band-pass in classic two-pole mode and the Carillon filter algorithm follow Model change.

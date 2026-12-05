@@ -2909,3 +2909,9 @@ They dont give me a clue as to what they are or which mutable name they are mimi
 ```
 
 Sent while the request 305 example patches were being written. Their build waits for the naming decision, because the patch names carry the module names. Upstream guideline (pichenettes/eurorack README): do not use "Mutable Instruments" on derivative works, and the original module names are not recommended; their example is "Particle Generator" for a Clouds adaptation.
+
+## 307 — Audible controls missing from Randomise
+
+```text
+seems to me like theres a bunch of controls that DO shape sound but never get selected in random
+```
