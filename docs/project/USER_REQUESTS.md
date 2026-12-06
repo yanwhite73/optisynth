@@ -3089,3 +3089,10 @@ those can be compnents that are named according to their source, and arranged in
 ```text
 I would also add to that a contenter for something like chromaphone, pigments or some other advanced granular synthesizer with pre-arranged modules
 ```
+
+## 330 — Sample playback instrument with electric pianos and better drum voices
+
+```text
+and some kind of sample playback instrument too, which contains good electric pianos
+the drum machine voices also need a ton of work
+```

@@ -42,3 +42,15 @@ Request 266 brings four part-writing operations, velocity-layered stroke assignm
 ## Parallel and parked work
 
 The standing programme pairs the **4ms Spectral Multiband Resonator and Ensemble Oscillator**. SMR design work has started separately on `smr-resonator` (Carillon, `54c003a`). Pairing a dry percussion lane with the resonator would give it a musical acceptance patch. The filter/top-end study separately prioritises an oscillator anti-aliasing comparison. The granular WAV browser is parked on `sample-browser-220-wip` at `02963f9`, per request 233. The old `branches/drums-checkout-135` still has uncommitted hand-drum work, including files that differ from main. Reconcile it separately before any cleanup. [Module programme](MODULE_PROGRAMME.md) · [Filter study](../research/modules/FILTERS_AND_CHARACTER.md) · [Granular scope](../architecture/GRAIN_SAMPLER.md)
+
+## 6 December — Drum voice quality (request 330)
+
+Treat drum sound as a separate deliverable from sequencer features. Start with the *Organic drift* voices so changes can be heard both solo and in an existing kit. In the current engine, frame drum and pakhawaj already use measured stroke tables selected by velocity and position. The vessel voice uses a fixed set of shell-mode ratios and scales shell and cavity levels by stroke. Check the existing measurements and audition the exact kit voices before deciding which need new recordings, different excitation or changes to the resonator. [Voice implementation](../../src/drum/drum_voice.cpp) · [Hand-drum studies](../research/modules/HAND_DRUM_ACOUSTICS.md)
+
+| First listening comparisons | What should survive in the playable kit |
+| --- | --- |
+| Udu, recorded hole bass versus top/shell strike | The bass lands as a thud. The top has the ceramic ring Yan described. Changing strike should alter the attack and the decay of individual resonances. |
+| Frame drum and pakhawaj, quiet and accented centre, rim and damped strokes where documented | Each stroke retains its own transient, pitched modes and decay. Compare consecutive soft hits and repeated accents against different recorded takes, including examples held back from fitting. Keep each instrument’s stroke labels. |
+| Closed, open and pedal hats, plus shaker up/down strokes | Check short and open articulations, the choke and changes of emphasis in a repeated top line. A shaker phrase should keep its motion at low level alongside the bass drum. |
+
+Keep timing, mix gain and effects fixed when comparing revisions. Audition dry voices first, then the same phrase in the kit. Deliver auditionable drum presets and matching isolated references so Yan can judge the change from the keyboard and sequencer. Existing kits and saved edits must remain recallable.

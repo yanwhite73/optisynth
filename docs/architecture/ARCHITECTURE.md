@@ -197,6 +197,14 @@ A second branch under Architectures holds contemporary instruments designed for 
 
 The granular candidate can demonstrate the architecture layer using a single supplied or user-owned recording. One preset should give a struck sound with a brief pitched decay. Another should scan the same recording slowly into a sustained pad. The player can solo either stream, hear what each control changes, open the rack and save a derivative. Keep the classic recreation and contemporary instrument work independently selectable.
 
+### Sampled keyboards (request 330)
+
+Add a playable multisample instrument to the original architectures. Its first sounds should be a tine electric piano and a reed electric piano, selectable and playable immediately from the keyboard. Use a common key/velocity zone player with separate instrument maps, a sustain pedal and natural note release. Expose velocity response, tone and optional tremolo on the instrument panel. A dry, effects-off sound is essential for auditioning the recordings and the transitions between zones.
+
+Two concrete candidate sources are Jeff Learman’s sampled 1977 Rhodes Mark I Stage 73 (67 full-length recordings, up to five velocity layers) and Greg Sullivan’s Wurlitzer EP200. Learman describes the EQ used on his own piano and the trade-off between velocity crossfades and low-note phase cancellation. Audition both mapping choices. His 3d sample licence specifies CC BY 4.0; the Sullivan distribution specifies CC BY 3.0. Record exact revisions, mapping support and credits when selecting content. These are proposed library entries, pending a playing test. [Rhodes source](https://github.com/sfzinstruments/jlearman.jRhodes3d) · [Rhodes sample licence](https://github.com/sfzinstruments/jlearman.jRhodes3d/blob/master/LICENSE) · [Sullivan electric pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos)
+
+The existing single-recording player can supply playback techniques. Optistate already owns the multisample mapping direction. Examine its format and reusable components before building keyboard mapping separately in Optisynth. Play the same repeated note from soft to hard, a chromatic line over sample-zone boundaries, a low chord under pedal and a repeated note during pedal release. Listen for smooth timbre changes, distinct tine and reed attacks, natural decays, and correct damping on pedal-up. Measure polyphony and memory on the installed instruments. [Single-recording player](SAMPLE_PLAYER.md) · [Related project and scope](../project/OPTIDRUMMER_REVIEW_20261202.md)
+
 ## Proposed preset and direct-patching workflow — request 27
 
 Use one saved routing graph for both playable instrument presets and direct
