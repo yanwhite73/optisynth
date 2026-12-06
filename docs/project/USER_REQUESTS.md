@@ -3039,3 +3039,11 @@ The standalone and VST3 have separate build and delivery steps. Both browsers re
 ```text
 it appears but doesnt move
 ```
+
+## 324 — Playable patches approaching classic synths
+
+```text
+we will need some much better playable patches that approach classic synths like oberheim, prophet, moog etc
+```
+
+Research first: the signature sounds of each instrument, documented factory programmes and patch sheets, and the voice architecture behind them. Compare that with the rack's analogue modules, name any missing parts, then build and measure the patches.
