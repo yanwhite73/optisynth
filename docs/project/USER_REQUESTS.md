@@ -3061,3 +3061,11 @@ you can look at arturia, other installed vst, open source, schematics, manuals e
 ```
 
 Extends request 324. Installed references include Arturia Mini V3, Modular V3, ARP 2600 V3, Prophet V3, SEM V2, Matrix-12 V2, Jup-8 V3, CS-80 V3 and Solina V2; u-he TyrellN6; Surge XT; and Cardinal. Open source and schematics remain study sources; GPL code is study only. Each new plug-in gets a pre-use record before its first offline render.
+
+## 326 — Review the first playable Prophet batch
+
+```text
+review the claude work :
+```
+
+Yan supplied Claude’s delivery report for factory presets 97–102 and asked for an independent review before repeating the method on the Oberheim and Moog sets.

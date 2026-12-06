@@ -90,3 +90,5 @@ Earlier versions of the fitter compared brightness during silence and took the b
 - **Level:** 0.030 rms in the native suite.
 
 **Next:** Oberheim (Matrix-12 Vintage Factory and SEM V2 references), then Moog, which needs a ladder filter first.
+
+The [independent review of the shipped Prophet patches](PROPHET_PATCH_REVIEW.md) compares these template distances with the final dry and wet graphs and identifies two timbre mismatches.
