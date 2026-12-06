@@ -3,6 +3,7 @@
 
 analyse.py alias <wav> <midi>      inharmonic (alias + noise) energy relative to harmonics
 analyse.py spread <wav> <count> <period_s> <length_s>   f0 of sequential notes, in cents
+analyse.py compare <reference.wav> <candidate.wav> <note_off_s>   envelope, brightness and balance (request 324)
 Reads 32-bit float or 16/24-bit PCM WAV (left channel). Numpy only.
 """
 import json
@@ -38,6 +39,57 @@ def read_wav(path):
     else:
         raise SystemExit(f'unsupported WAV format {fmt}')
     return x.reshape(-1, channels)[:, 0].astype(np.float64), rate
+
+
+def profile(path, off):
+    """Level and brightness of a render, for comparing a patch with a reference (request 324).
+    Both channels are summed. Levels are dB relative to the render's own peak, so the comparison
+    is about shape and balance, not loudness."""
+    data = open(path, 'rb').read()
+    x, rate = read_wav(path)
+    hop, size = int(rate * 0.02), 2048
+    frames = range(0, max(1, len(x) - size), hop)
+    window = np.hanning(size)
+    freqs = np.fft.rfftfreq(size, 1 / rate)
+    level, centroid = [], []
+    for i in frames:
+        seg = x[i:i + size]
+        p = np.abs(np.fft.rfft(seg * window)) ** 2
+        level.append(10 * np.log10(np.mean(seg ** 2) + 1e-20))
+        centroid.append(float(np.sum(freqs * p) / (np.sum(p) + 1e-20)))
+    level = np.array(level)
+    t = np.array(list(frames)) / rate
+    peak = float(np.max(level))
+    rel = level - peak
+    on = np.where(rel > -60)[0]
+    start = t[on[0]] if len(on) else 0.0
+    attack = float(t[np.argmax(rel > -3)] - start)
+    def at(sec):
+        k = min(len(t) - 1, int(np.searchsorted(t, sec)))
+        return float(rel[k]), float(centroid[k])
+    after = np.where((t > off) & (rel < rel[min(len(t) - 1, int(np.searchsorted(t, off)))] - 40))[0]
+    release = float(t[after[0]] - off) if len(after) else float('nan')
+    sustain_window = (t > max(start + 0.6, off - 0.6)) & (t < off - 0.05)
+    seg = x[int(max(start + 0.6, off - 0.6) * rate):int((off - 0.05) * rate)]
+    bands = []
+    if len(seg) > size:
+        p = np.abs(np.fft.rfft(seg * np.hanning(len(seg)))) ** 2
+        f = np.fft.rfftfreq(len(seg), 1 / rate)
+        edges = [60, 120, 250, 500, 1000, 2000, 4000, 8000, 16000]
+        total = np.sum(p) + 1e-20
+        bands = [round(float(10 * np.log10((np.sum(p[(f >= lo) & (f < hi)]) + 1e-20) / total)), 1) for lo, hi in zip(edges, edges[1:])]
+    return {'attack_s': round(attack, 3), 'level_0.3s': round(at(start + 0.3)[0], 1), 'level_1s': round(at(start + 1.0)[0], 1),
+            'level_before_off': round(at(off - 0.05)[0], 1), 'release_to_-40dB_s': round(release, 3),
+            'centroid_peak_hz': round(at(start + attack)[1]), 'centroid_0.3s_hz': round(at(start + 0.3)[1]),
+            'centroid_sustain_hz': round(at(off - 0.05)[1]), 'bands_60_120_250_500_1k_2k_4k_8k_16k': bands}
+
+
+def compare(reference, candidate, off):
+    a, b = profile(reference, off), profile(candidate, off)
+    width = max(len(k) for k in a)
+    print(f'{"":{width}}  {"reference":>28}  {"candidate":>28}')
+    for k in a:
+        print(f'{k:{width}}  {str(a[k]):>28}  {str(b[k]):>28}')
 
 
 def spectrum(x, rate):
@@ -92,6 +144,9 @@ def spread(path, count, period, length):
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == 'compare':
+        compare(sys.argv[2], sys.argv[3], float(sys.argv[4]))
+        raise SystemExit(0)
     if sys.argv[1] == 'alias':
         print(json.dumps(alias(sys.argv[2], int(sys.argv[3]))))
     elif sys.argv[1] == 'spread':

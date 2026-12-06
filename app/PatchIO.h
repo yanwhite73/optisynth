@@ -126,6 +126,12 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {93,1796474328,{"SVF / Band-pass pluck","Sequence","A saw line through the Digital SVF band-pass. The envelope sweeps the resonant band up three octaves on each note. Press Play seq. Turn Resonance and Mod amount.",{"filter","band-pass","resonant","pluck"}},"panel"},
         {94,1796474329,{"SVF / High-pass shimmer","Texture","A bright saw drone through the Digital SVF high-pass, its cutoff swept by a slow LFO, into reverb. The low end thins and returns.",{"filter","high-pass","sweep","shimmer"}},"panel"},
         {95,1796474330,{"Spectral / Notch sweep","Pad","A slow line through the spectral high-pass and notch filters. The notch's own LFO sweeps it, and the AHDSFR envelope's hold and fade shape each note. Press Play seq.",{"filter","notch","envelope","pad"}},"panel"},
+        {97,1796566356,{"Prophet / Brass","Lead","After the Prophet-5's factory Brass: two saws an octave down, a quick filter blip into a dark, sustained body. Play chords. The mod wheel adds vibrato.",{"brass","polyphonic","vintage","chords"}},"panel"},
+        {98,1796566357,{"Prophet / Low strings","Pad","After the Prophet-5's factory Low Strings: a saw an octave down under a detuned saw, swelling in. Play chords. The mod wheel adds vibrato.",{"strings","polyphonic","vintage","swell"}},"panel"},
+        {99,1796566358,{"Prophet / Sync lead","Lead","After the Prophet-5's factory Sync 1: oscillator A hard-synced to B, the filter envelope sweeping A's pitch for the tearing sync sweep. Play single lines. The mod wheel adds vibrato.",{"sync","lead","vintage","sweep"}},"panel"},
+        {100,1796566359,{"Prophet / Electric piano","Keys","After the Prophet-5's factory Electric Piano: two square waves through a slowly closing filter, decaying like a struck note. Velocity sets the brightness and level.",{"piano","polyphonic","vintage","velocity"}},"panel"},
+        {101,1796566360,{"Prophet / Clangerous bells","Keys","After the Prophet-5's factory Clangerous Bells: poly-mod, oscillator B frequency-modulating A at a non-harmonic ratio for metallic partials. Play sparse chords; they ring on.",{"bells","fm","metallic","vintage"}},"panel"},
+        {102,1796566361,{"Prophet / Unison glide lead","Lead","After the Prophet-5's factory UniGlide: all five voices stacked on one note, detuned, gliding between notes through a resonant filter. Play legato lines. The mod wheel adds vibrato.",{"unison","glide","resonant","vintage"}},"panel"},
         {96,1796474331,{"Spectral / Band-pass steps","Sequence","A Euclidean rhythm through the spectral band-pass and low-pass. The AHDSFR envelope opens the band on each step. Press Play seq. Turn Cutoff and Resonance.",{"filter","band-pass","envelope","euclidean"}},"panel"},
         {82,1796471003,{"Macro oscillator / Sync bass","Bass","A Memory loom line on the macro oscillator's saw sync. The AD envelope opens the slave oscillator and shapes each note. Press Play seq. Turn Timbre for the sync interval, Color to blend the oscillators, and Envelope to Timbre for the bite.",{"bass","sync","techno","acid"}},"panel"},
         {83,1796471004,{"Macro oscillator / Crushed bells","Texture","The macro oscillator's struck bells, played four voices at a time, through 24 kHz, 8-bit reduction, into reverb. Press Play seq. Timbre sets the damping, Color the inharmonicity.",{"bells","bit-crushed","evolving","digital"}},"panel"},
@@ -668,6 +674,87 @@ inline RackDocument marblesStarter(int which){
         {"RANDOM SAMPLER",{{"sampler","rate","Rate"},{"sampler","steps","Steps"},{"sampler","spread","Spread"}}}}};
     return d;
 }
+// Request 324: playable patches after the Prophet-5's factory programmes. Each voice follows the Prophet-5
+// Rev 3: two CEM3340-style VCOs, the 4-pole OTA filter, two ADSRs, poly-mod where the programme uses it,
+// five voices. Shaping values come from fitting each patch to an offline render of the matching original
+// programme (Arturia Prophet V3, tools/reference_render/fit_patch.py); deliberate departures are noted.
+// The mod wheel adds vibrato (an LFO scaled by the wheel); velocity is light, as the original had none.
+inline RackDocument prophetPatch(int which){
+    RackDocument d;d.gain=.8f;d.tempo=110;
+    using Values=std::vector<std::pair<std::string,float>>;
+    // B stays at full level when it only drives sync or poly-mod; the mixer leaves it out of the audio (mixB 0).
+    struct Voice { Values a,b,filter,filterEnv,ampEnv,voices; bool polymod=false,sync=false; float pmOsc=0,pmEnv=0,mixA=.7f,mixB=.7f; };
+    Voice v;
+    const Values saws={{"saw",1}};
+    switch(which){
+    case 97:   // 11-Brass. Release lengthened from the original's instant cut to 0.12 s for playing.
+        d.gain=0.261f;   // measured rms 0.0918 at 0.8 from the keyboard in the native suite; trimmed to ~0.03
+        v={{{"transpose",-12},{"saw",1},{"drift",.25f},{"level",.55f}},{{"transpose",-12},{"fine",-6},{"saw",1},{"drift",.25f},{"level",.55f}},
+           {{"cutoff_hz",150},{"resonance",.5f},{"poles",1},{"env_octaves",.75f},{"key_track",.5f},{"drive",.3f}},
+           {{"attack",.007f},{"decay",.1f},{"sustain",.2f},{"release",.1f},{"velocity",.2f}},
+           {{"attack",.08f},{"decay",.35f},{"sustain",.68f},{"release",.12f},{"velocity",.15f}},{{"voices",5},{"spread",.5f},{"level",1}}};
+        break;
+    case 98:   // 12-LowStrings.
+        d.gain=0.186f;   // measured rms 0.1288 at 0.8 from the keyboard in the native suite; trimmed to ~0.03
+        v={{{"transpose",-12},{"saw",1},{"drift",.3f},{"level",.55f}},{{"transpose",0},{"fine",6},{"saw",1},{"drift",.3f},{"level",.6f}},
+           {{"cutoff_hz",800},{"resonance",0},{"poles",1},{"env_octaves",2.4f},{"key_track",.5f},{"drive",.25f}},
+           {{"attack",.002f},{"decay",.05f},{"sustain",.3f},{"release",.3f},{"velocity",.1f}},
+           {{"attack",.27f},{"decay",.06f},{"sustain",.74f},{"release",.17f},{"velocity",.15f}},{{"voices",5},{"spread",.7f},{"level",1}}};
+        break;
+    case 99:   // 17-Sync1: A hard-synced to B; the filter envelope sweeps A through poly-mod. Only A is heard.
+        d.gain=0.215f;   // measured rms 0.1117 at 0.8 from the keyboard in the native suite; trimmed to ~0.03
+        v={{{"transpose",-6},{"saw",1},{"fm_depth",.5f},{"drift",.25f},{"level",.55f}},{{"transpose",-12},{"saw",1},{"drift",.25f},{"level",.55f}},
+           {{"cutoff_hz",1600},{"resonance",.2f},{"poles",1},{"env_octaves",2},{"key_track",.5f},{"drive",.3f}},
+           {{"attack",.028f},{"decay",2.8f},{"sustain",.3f},{"release",.1f},{"velocity",.2f}},
+           {{"attack",.11f},{"decay",6},{"sustain",1},{"release",.035f},{"velocity",.15f}},{{"voices",5},{"spread",.4f},{"level",1}},true,true,0,.75f,.9f,0};
+        break;
+    case 100:  // 33-ElectricPiano. Amp attack set to a struck note (the fit's 0.23 s attack did not match the reference's 0.02 s).
+        d.gain=0.716f;   // measured rms 0.0335 at 0.8 from the keyboard in the native suite; trimmed to ~0.03
+        v={{{"pulse",1},{"pulse_width",.5f},{"drift",.2f},{"level",.55f}},{{"fine",4},{"pulse",1},{"pulse_width",.5f},{"drift",.2f},{"level",.4f}},
+           {{"cutoff_hz",100},{"resonance",.1f},{"poles",1},{"env_octaves",3.5f},{"key_track",.6f},{"drive",.25f}},
+           {{"attack",.001f},{"decay",4},{"sustain",0},{"release",.2f},{"velocity",.4f}},
+           {{"attack",.004f},{"decay",2},{"sustain",0},{"release",.3f},{"velocity",.45f}},{{"voices",5},{"spread",.6f},{"level",1}}};
+        break;
+    case 101:  // 48-ClangerousBells: B (pulse, +11.6 st) frequency-modulates A (triangle) through poly-mod. Fast attack.
+        d.gain=0.202f;   // measured rms 0.1188 at 0.8 from the keyboard in the native suite; trimmed to ~0.03
+        v={{{"triangle",1},{"saw",0},{"fm_depth",.5f},{"drift",.2f},{"level",.55f}},{{"transpose",11.6f},{"pulse",1},{"saw",0},{"drift",.2f},{"level",.55f}},
+           {{"cutoff_hz",800},{"resonance",.2f},{"poles",1},{"env_octaves",2},{"key_track",.6f},{"drive",.2f}},
+           {{"attack",.001f},{"decay",.3f},{"sustain",.3f},{"release",.5f},{"velocity",.2f}},
+           {{"attack",.002f},{"decay",2},{"sustain",.55f},{"release",1.6f},{"velocity",.3f}},{{"voices",5},{"spread",.7f},{"level",1}},true,false,.5f,0,.9f,0};
+        break;
+    default:   // 102: 21-UniGlideWithRes. Set by design: the reference's single note mostly measures the glide arriving.
+        d.gain=0.138f;   // measured rms 0.1745 at 0.8 from the keyboard in the native suite; trimmed to ~0.03
+        v={{{"transpose",-12},{"saw",1},{"drift",.3f},{"level",.55f}},{{"transpose",-12},{"fine",-8},{"saw",1},{"drift",.3f},{"level",.55f}},
+           {{"cutoff_hz",420},{"resonance",.6f},{"poles",1},{"env_octaves",3},{"key_track",.5f},{"drive",.35f}},
+           {{"attack",.05f},{"decay",.6f},{"sustain",.4f},{"release",.3f},{"velocity",.2f}},
+           {{"attack",.01f},{"decay",.5f},{"sustain",.9f},{"release",.2f},{"velocity",.15f}},
+           {{"voices",5},{"unison",5},{"detune",9},{"glide",.25f},{"spread",.6f},{"level",1}}};
+        break;
+    }
+    d.graph.nodes={{"vco_a","analog.vco",v.a},{"vco_b","analog.vco",v.b},{"osc_mix","utility.mix",{{"gain_a",v.mixA},{"gain_b",v.mixB}}},
+        {"filter","analog.filter",v.filter},{"filter_env","analog.env",v.filterEnv},{"amp_env","analog.env",v.ampEnv},
+        {"vca","analog.vca",{}},{"voices","voice.mix",v.voices},
+        {"wheel","mod.wheel",{}},{"vibrato_lfo","mod.lfo",{{"rate",5.5f},{"depth",1}}},{"vibrato","mod.polarizer",{{"gain_a",1},{"gain_b",0},{"bias",0},{"depth",1}}}};
+    d.graph.connections={{{"vco_a","out"},{"osc_mix","a"}},{{"vco_b","out"},{"osc_mix","b"}},{{"osc_mix","out"},{"filter","in"}},
+        {{"filter_env","out"},{"filter","mod"}},{{"filter","out"},{"vca","in"}},{{"amp_env","out"},{"vca","cv"}},{{"vca","out"},{"voices","in"}},
+        {{"vibrato_lfo","out"},{"vibrato","a"}},{{"wheel","out"},{"vibrato","gain"}}};
+    if(v.polymod){
+        d.graph.nodes.push_back({"polymod","analog.polymod",{{"osc_amount",v.pmOsc},{"env_amount",v.pmEnv}}});
+        for(Connection c:std::vector<Connection>{{{"vco_b","out"},{"polymod","osc"}},{{"filter_env","out"},{"polymod","env"}},{{"polymod","fm"},{"vco_a","fm"}}})
+            d.graph.connections.push_back(c);
+    }
+    if(v.sync)d.graph.connections.push_back({{"vco_b","out"},{"vco_a","sync"}});
+    d.graph.modulations={{{"vibrato","out"},{"vco_a","fine"},.3f},{{"vibrato","out"},{"vco_b","fine"},.3f}};
+    // A touch of space after the dry Prophet voice.
+    const bool lead=which==99||which==102;
+    d.graph.nodes.push_back({"space","fx.reverb",{{"mix",lead?.12f:which==101?.3f:.18f},{"time_s",which==101?4.f:2.5f},{"damping",.45f},{"predelay_ms",20}}});
+    d.graph.connections.push_back({{"voices","out"},{"space","in"}});
+    d.graph.outputs={{"space","out"}};
+    d.panel={"walnut",{{"FILTER",{{"filter","cutoff_hz","Cutoff"},{"filter","resonance","Resonance"},{"filter","env_octaves","Envelope"}}},
+        {"FILTER ENVELOPE",{{"filter_env","attack","Attack"},{"filter_env","decay","Decay"},{"filter_env","sustain","Sustain"}}},
+        {"AMP",{{"amp_env","attack","Attack"},{"amp_env","release","Release"},{"space","mix","Space"}}}}};
+    return d;
+}
 // Request 305: example patches for Skein (84-91) and for modules that had none (92-96).
 inline RackDocument examplePatch(int which){
     RackDocument d;d.gain=.8f;d.tempo=120;
@@ -1036,6 +1123,7 @@ inline RackDocument starterDocument(int which,float gain) {
     if(which==68||which==69)return warpsStarter(which);
     if(which==82||which==83)return skeinStarter(which);
     if(which>=84&&which<=96)return examplePatch(which);
+    if(which>=97&&which<=102)return prophetPatch(which);
     if(which==74||which==75)return spansStarter(which);
     if(which==72||which==73)return estuaryStarter(which);
     if(which==70||which==71)return marblesStarter(which);

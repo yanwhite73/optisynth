@@ -56,3 +56,37 @@ Listening is Yan's. The measurements only show whether a patch is moving towards
 - The ladder filter self-oscillates, loses bass as resonance rises, saturates smoothly, and tracks the keyboard.
 - Levels are at the house level (about 0.03 rms) in the native suite.
 - Yan judges the sound.
+
+## First batch: Prophet-5 (6 December)
+
+**Tools.** `tools/reference_render/`:
+- `patch_render`: renders a text patch with a note list.
+- `fit_patch.py`: a bounded coordinate search over a template's slots.
+- `analyse.py compare`: compares two renders.
+
+The fit measures distance on three things:
+- the level curve;
+- brightness (log centroid), counted only where the reference is within 45 dB of its peak;
+- octave-band balance where the reference is within 6 dB of its peak.
+
+Earlier versions of the fitter compared brightness during silence and took the balance after a decaying sound had ended. Both are fixed.
+
+**References.** Offline renders of the original programmes in Arturia Prophet V3: a held C4, and a held C3–E3–G3–C4 chord. No sockets opened. Each programme's pitch was read from its spectrum first. Brass, Sync 1 and UniGlide sound an octave below the key; Clangerous Bells is inharmonic (partials at 100, 262 and 362 Hz).
+
+| Factory patch | Programme | Fit distance (level, brightness, balance) | Departures from the fit |
+| --- | --- | --- | --- |
+| 97 Prophet / Brass | 11-Brass | 16.0 (10.8, 3.4, 1.8) | Release 0.12 s instead of the original's instant cut |
+| 98 Prophet / Low strings | 12-LowStrings | 22.0 (4.0, 10.3, 7.7) | — |
+| 99 Prophet / Sync lead | 17-Sync1 | 7.3 (0.4, 5.6, 1.3) | — |
+| 100 Prophet / Electric piano | 33-ElectricPiano | 45.3 (25.6, 0.4, 19.3) | Amp attack 4 ms: the fit chose 0.23 s, against the reference's 0.02 s |
+| 101 Prophet / Clangerous bells | 48-ClangerousBells | 11.3 (1.0, 7.4, 2.9) | Amp attack 2 ms |
+| 102 Prophet / Unison glide lead | 21-UniGlideWithRes | Not fitted | The reference's held note glides up from about 25 Hz for a second, so it measures the glide. Set by design: five-voice unison, glide 0.25 s, resonant filter. |
+
+**Playing.**
+- **Keyboard and voices:** every patch plays from the keyboard with five voices.
+- **Mod wheel:** vibrato, from an LFO scaled by the wheel through the CV Polarizer, onto both oscillators' fine tuning.
+- **Velocity:** light, except on the electric piano.
+- **Effects:** a little reverb.
+- **Level:** 0.030 rms in the native suite.
+
+**Next:** Oberheim (Matrix-12 Vintage Factory and SEM V2 references), then Moog, which needs a ladder filter first.
