@@ -16,6 +16,8 @@ The bundle identifier is `com.yanwhite.optisynth.modular`, the manufacturer code
 
 ## Build and qualification
 
+The standalone and VST3 have separate build scripts, installers and version numbers. Building the standalone alone leaves the installed VST3 at its previous version. For shared DSP or editor changes, check delivery status for both formats and identify the installed versions in the handoff. Edits to individual files in the shared preset library are available to both browsers immediately on a fresh load. Existing tracks recall the rack stored in the Set until the player reloads a preset.
+
 Use the project workload launcher. Stage the factory drum resources with the existing standalone resource workflow. A worktree may point `OPTISYNTH_DRUM_RESOURCES` at the main checkout's already-staged `build/optidrummer-bundle/Optidrummer` directory.
 
 ```sh

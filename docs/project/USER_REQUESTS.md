@@ -3021,3 +3021,11 @@ https://cdm.link/learn-mutable-instruments-plaits/
 ```text
 11 is a barely audible thud
 ```
+
+## 321 — VST3 release cadence
+
+```text
+also is the vst being updated with each release or does that need to be specified?
+```
+
+The standalone and VST3 have separate build and delivery steps. Both browsers read the shared preset library. Installed versions on 6 December were standalone 0.0.101 and VST3 0.1.6. [Hosted preset loading and delivery](../architecture/MODULAR_VST3.md)
