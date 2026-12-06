@@ -1,0 +1,137 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.51,
+  "tempo": 87,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 11 - Cistern",
+    "description": "A spaced-out high line strikes Weft\u2019s particle engine with FM amount fully negative. Rochefsky\u2019s Red 3 water drip uses a trigger. Vary the gaps or drop the register.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "weft",
+      "drips",
+      "rochefsky"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "drops",
+      "type": "seq.pattern",
+      "parameters": {
+        "length": 16,
+        "division": 2,
+        "gate": 0.54,
+        "velocity": 1,
+        "step1_pitch": 79,
+        "step1_on": 1,
+        "step1_velocity": 0.92,
+        "step2_pitch": 48,
+        "step2_on": 0,
+        "step2_velocity": 0.55,
+        "step3_pitch": 48,
+        "step3_on": 0,
+        "step3_velocity": 0.63,
+        "step4_pitch": 86,
+        "step4_on": 1,
+        "step4_velocity": 0.74,
+        "step5_pitch": 48,
+        "step5_on": 0,
+        "step5_velocity": 0.59,
+        "step6_pitch": 48,
+        "step6_on": 0,
+        "step6_velocity": 0.83,
+        "step7_pitch": 48,
+        "step7_on": 0,
+        "step7_velocity": 0.62,
+        "step8_pitch": 48,
+        "step8_on": 0,
+        "step8_velocity": 0.51,
+        "step9_pitch": 48,
+        "step9_on": 0,
+        "step9_velocity": 0.92,
+        "step10_pitch": 83,
+        "step10_on": 1,
+        "step10_velocity": 0.55,
+        "step11_pitch": 48,
+        "step11_on": 0,
+        "step11_velocity": 0.63,
+        "step12_pitch": 48,
+        "step12_on": 0,
+        "step12_velocity": 0.74,
+        "step13_pitch": 76,
+        "step13_on": 1,
+        "step13_velocity": 0.59,
+        "step14_pitch": 48,
+        "step14_on": 0,
+        "step14_velocity": 0.83,
+        "step15_pitch": 48,
+        "step15_on": 0,
+        "step15_velocity": 0.62,
+        "step16_pitch": 48,
+        "step16_on": 0,
+        "step16_velocity": 0.51
+      }
+    },
+    {
+      "id": "drip",
+      "type": "osc.macro",
+      "parameters": {
+        "model": 18,
+        "harmonics": 0,
+        "timbre": 0,
+        "morph": 0.55,
+        "fm_amt": -1,
+        "decay": 0.38
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "drops",
+        "port": "notes"
+      },
+      "to": {
+        "node": "drip",
+        "port": "notes"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "drip",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "DROPS",
+        "controls": [
+          {
+            "node": "drip",
+            "parameter": "morph",
+            "label": "Resonance"
+          },
+          {
+            "node": "drip",
+            "parameter": "fm_amt",
+            "label": "Pitch envelope"
+          },
+          {
+            "node": "drip",
+            "parameter": "decay",
+            "label": "Decay"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,337 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.95,
+  "tempo": 68,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 05 - Fifth in the mist",
+    "description": "A sparse Murmur phrase crosses two clocked loops. Two parallel shimmer returns lift the echoes a fifth and an octave. Their levels are independent. A variation on 4ms Ensemble Chaos.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "murmur",
+      "twin loops",
+      "shimmer"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "call",
+      "type": "seq.pattern",
+      "parameters": {
+        "length": 16,
+        "division": 2,
+        "gate": 0.54,
+        "velocity": 1,
+        "step1_pitch": 48,
+        "step1_on": 1,
+        "step1_velocity": 0.87,
+        "step2_pitch": 48,
+        "step2_on": 0,
+        "step2_velocity": 0.55,
+        "step3_pitch": 48,
+        "step3_on": 0,
+        "step3_velocity": 0.58,
+        "step4_pitch": 55,
+        "step4_on": 1,
+        "step4_velocity": 0.62,
+        "step5_pitch": 48,
+        "step5_on": 0,
+        "step5_velocity": 0.7,
+        "step6_pitch": 48,
+        "step6_on": 0,
+        "step6_velocity": 0.5,
+        "step7_pitch": 48,
+        "step7_on": 0,
+        "step7_velocity": 0.59,
+        "step8_pitch": 48,
+        "step8_on": 0,
+        "step8_velocity": 0.44,
+        "step9_pitch": 50,
+        "step9_on": 1,
+        "step9_velocity": 0.87,
+        "step10_pitch": 48,
+        "step10_on": 0,
+        "step10_velocity": 0.55,
+        "step11_pitch": 48,
+        "step11_on": 0,
+        "step11_velocity": 0.58,
+        "step12_pitch": 48,
+        "step12_on": 0,
+        "step12_velocity": 0.62,
+        "step13_pitch": 53,
+        "step13_on": 1,
+        "step13_velocity": 0.7,
+        "step14_pitch": 48,
+        "step14_on": 0,
+        "step14_velocity": 0.5,
+        "step15_pitch": 48,
+        "step15_on": 0,
+        "step15_velocity": 0.59,
+        "step16_pitch": 48,
+        "step16_on": 0,
+        "step16_velocity": 0.44
+      }
+    },
+    {
+      "id": "ensemble",
+      "type": "osc.murmur",
+      "parameters": {
+        "keys": 1,
+        "oscillators": 5,
+        "root": 0.45,
+        "spread": 0.26,
+        "balance": 0.46,
+        "cross_fm": 0.07,
+        "warp": 0.08,
+        "twist": 0.05,
+        "detune": 0.09,
+        "attack": 24,
+        "decay": 620,
+        "sustain": 0.47,
+        "release": 520,
+        "level": 1
+      }
+    },
+    {
+      "id": "loops",
+      "type": "fx.twin_loops",
+      "parameters": {
+        "a_time": 3,
+        "b_time": 5,
+        "a_mix": 0.37,
+        "b_mix": 0.44,
+        "a_feedback": 0.33,
+        "b_feedback": 0.39
+      }
+    },
+    {
+      "id": "fifthsend",
+      "type": "utility.stereo",
+      "parameters": {}
+    },
+    {
+      "id": "fifth",
+      "type": "fx.prism_tank",
+      "parameters": {
+        "mix": 1,
+        "size": 0.62,
+        "decay": 0.68,
+        "pitch": 7,
+        "shift": 0.83,
+        "rate": 0.19,
+        "motion": 0.18,
+        "tone": -0.47,
+        "predelay": 57,
+        "echo": 0,
+        "tank": 1
+      }
+    },
+    {
+      "id": "octavesend",
+      "type": "utility.stereo",
+      "parameters": {}
+    },
+    {
+      "id": "octave",
+      "type": "fx.prism_tank",
+      "parameters": {
+        "mix": 1,
+        "size": 0.62,
+        "decay": 0.68,
+        "pitch": 12,
+        "shift": 0.83,
+        "rate": 0.11,
+        "motion": 0.18,
+        "tone": -0.47,
+        "predelay": 57,
+        "echo": 0,
+        "tank": 1
+      }
+    },
+    {
+      "id": "returns",
+      "type": "utility.stereo_mix",
+      "parameters": {
+        "gain_a": 0.49,
+        "gain_b": 0.35
+      }
+    },
+    {
+      "id": "mix",
+      "type": "utility.stereo_mix",
+      "parameters": {
+        "gain_a": 1.55,
+        "gain_b": 1.5
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "call",
+        "port": "notes"
+      },
+      "to": {
+        "node": "ensemble",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "ensemble",
+        "port": "out"
+      },
+      "to": {
+        "node": "loops",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "loops",
+        "port": "send_a"
+      },
+      "to": {
+        "node": "fifthsend",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "node": "loops",
+        "port": "send_a"
+      },
+      "to": {
+        "node": "fifthsend",
+        "port": "right"
+      }
+    },
+    {
+      "from": {
+        "node": "fifthsend",
+        "port": "out"
+      },
+      "to": {
+        "node": "fifth",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "loops",
+        "port": "send_b"
+      },
+      "to": {
+        "node": "octavesend",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "node": "loops",
+        "port": "send_b"
+      },
+      "to": {
+        "node": "octavesend",
+        "port": "right"
+      }
+    },
+    {
+      "from": {
+        "node": "octavesend",
+        "port": "out"
+      },
+      "to": {
+        "node": "octave",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "fifth",
+        "port": "out"
+      },
+      "to": {
+        "node": "returns",
+        "port": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "octave",
+        "port": "out"
+      },
+      "to": {
+        "node": "returns",
+        "port": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "loops",
+        "port": "out"
+      },
+      "to": {
+        "node": "mix",
+        "port": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "returns",
+        "port": "out"
+      },
+      "to": {
+        "node": "mix",
+        "port": "b"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "mix",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "ENSEMBLE AND RETURNS",
+        "controls": [
+          {
+            "node": "ensemble",
+            "parameter": "spread",
+            "label": "Chord spread"
+          },
+          {
+            "node": "mix",
+            "parameter": "gain_a",
+            "label": "Direct and loops"
+          },
+          {
+            "node": "mix",
+            "parameter": "gain_b",
+            "label": "Shimmer return"
+          },
+          {
+            "node": "returns",
+            "parameter": "gain_a",
+            "label": "Fifth"
+          },
+          {
+            "node": "returns",
+            "parameter": "gain_b",
+            "label": "Octave"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.83,
+  "tempo": 80,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 10 - Wind glass",
+    "description": "Untriggered high-Q particles from Rochefsky\u2019s wind-chime recipe. Compare with Rising water. The same engine becomes sparse and pitched by lowering Timbre and pushing Morph to the end.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "weft",
+      "chimes",
+      "rochefsky"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "wind",
+      "type": "osc.macro",
+      "parameters": {
+        "model": 18,
+        "keys": 1,
+        "frequency": 0.5,
+        "harmonics": 0.5,
+        "timbre": 0.2,
+        "morph": 1
+      }
+    }
+  ],
+  "connections": [],
+  "outputs": [
+    {
+      "node": "wind",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "CHIMES",
+        "controls": [
+          {
+            "node": "wind",
+            "parameter": "timbre",
+            "label": "Density"
+          },
+          {
+            "node": "wind",
+            "parameter": "harmonics",
+            "label": "Pitch scatter"
+          },
+          {
+            "node": "wind",
+            "parameter": "morph",
+            "label": "Resonance"
+          },
+          {
+            "node": "wind",
+            "parameter": "frequency",
+            "label": "Register"
+          }
+        ]
+      }
+    ]
+  }
+}

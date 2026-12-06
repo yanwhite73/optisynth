@@ -1,0 +1,333 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.48,
+  "tempo": 130,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 02 - Seven lanterns",
+    "description": "Fourteen sixteenths in E minor. The accents fall 2+2+3 eighths. A dry bass keeps its place while the higher line answers itself in stereo. After SATURATA\u2019s 7/8 ostinato.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "ostinato",
+      "7/8",
+      "weft"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "treble",
+      "type": "seq.pattern",
+      "parameters": {
+        "length": 14,
+        "division": 1,
+        "gate": 0.54,
+        "velocity": 1,
+        "step1_pitch": 64,
+        "step1_on": 1,
+        "step1_velocity": 0.94,
+        "step2_pitch": 48,
+        "step2_on": 0,
+        "step2_velocity": 0.53,
+        "step3_pitch": 71,
+        "step3_on": 1,
+        "step3_velocity": 0.67,
+        "step4_pitch": 67,
+        "step4_on": 1,
+        "step4_velocity": 0.46,
+        "step5_pitch": 48,
+        "step5_on": 0,
+        "step5_velocity": 0.89,
+        "step6_pitch": 74,
+        "step6_on": 1,
+        "step6_velocity": 0.61,
+        "step7_pitch": 71,
+        "step7_on": 1,
+        "step7_velocity": 0.58,
+        "step8_pitch": 48,
+        "step8_on": 0,
+        "step8_velocity": 0.52,
+        "step9_pitch": 67,
+        "step9_on": 1,
+        "step9_velocity": 0.98,
+        "step10_pitch": 48,
+        "step10_on": 0,
+        "step10_velocity": 0.54,
+        "step11_pitch": 78,
+        "step11_on": 1,
+        "step11_velocity": 0.7,
+        "step12_pitch": 76,
+        "step12_on": 1,
+        "step12_velocity": 0.49,
+        "step13_pitch": 48,
+        "step13_on": 0,
+        "step13_velocity": 0.62,
+        "step14_pitch": 71,
+        "step14_on": 1,
+        "step14_velocity": 0.44
+      }
+    },
+    {
+      "id": "floor",
+      "type": "seq.pattern",
+      "parameters": {
+        "length": 14,
+        "division": 1,
+        "gate": 0.54,
+        "velocity": 1,
+        "step1_pitch": 40,
+        "step1_on": 1,
+        "step1_velocity": 0.98,
+        "step2_pitch": 48,
+        "step2_on": 0,
+        "step2_velocity": 0.7,
+        "step3_pitch": 48,
+        "step3_on": 0,
+        "step3_velocity": 0.68,
+        "step4_pitch": 48,
+        "step4_on": 0,
+        "step4_velocity": 0.5,
+        "step5_pitch": 40,
+        "step5_on": 1,
+        "step5_velocity": 0.98,
+        "step6_pitch": 48,
+        "step6_on": 0,
+        "step6_velocity": 0.7,
+        "step7_pitch": 48,
+        "step7_on": 0,
+        "step7_velocity": 0.68,
+        "step8_pitch": 48,
+        "step8_on": 0,
+        "step8_velocity": 0.5,
+        "step9_pitch": 35,
+        "step9_on": 1,
+        "step9_velocity": 0.98,
+        "step10_pitch": 48,
+        "step10_on": 0,
+        "step10_velocity": 0.7,
+        "step11_pitch": 48,
+        "step11_on": 0,
+        "step11_velocity": 0.68,
+        "step12_pitch": 38,
+        "step12_on": 1,
+        "step12_velocity": 0.5,
+        "step13_pitch": 48,
+        "step13_on": 0,
+        "step13_velocity": 0.98,
+        "step14_pitch": 48,
+        "step14_on": 0,
+        "step14_velocity": 0.7
+      }
+    },
+    {
+      "id": "lamp",
+      "type": "osc.macro",
+      "parameters": {
+        "model": 10,
+        "harmonics": 0.44,
+        "timbre": 0.21,
+        "morph": 0.27,
+        "decay": 0.32,
+        "lpg_colour": 0.48
+      }
+    },
+    {
+      "id": "bass",
+      "type": "osc.macro",
+      "parameters": {
+        "model": 8,
+        "harmonics": 0.25,
+        "timbre": 0.21,
+        "morph": 0.32,
+        "decay": 0.34,
+        "lpg_colour": 0.48
+      }
+    },
+    {
+      "id": "shade",
+      "type": "mutable.lowpass",
+      "parameters": {
+        "cutoff_hz": 3300,
+        "resonance": 0.8
+      }
+    },
+    {
+      "id": "send",
+      "type": "utility.stereo",
+      "parameters": {}
+    },
+    {
+      "id": "anchor",
+      "type": "utility.stereo",
+      "parameters": {}
+    },
+    {
+      "id": "echo",
+      "type": "fx.delay",
+      "parameters": {
+        "time_l_ms": 346.154,
+        "time_r_ms": 230.769,
+        "feedback": 0.37,
+        "mix": 0.38,
+        "highpass_hz": 350,
+        "lowpass_hz": 3600
+      }
+    },
+    {
+      "id": "mix",
+      "type": "utility.stereo_mix",
+      "parameters": {
+        "gain_a": 0.84,
+        "gain_b": 0.66
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "treble",
+        "port": "notes"
+      },
+      "to": {
+        "node": "lamp",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "floor",
+        "port": "notes"
+      },
+      "to": {
+        "node": "bass",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "lamp",
+        "port": "out"
+      },
+      "to": {
+        "node": "shade",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "shade",
+        "port": "out"
+      },
+      "to": {
+        "node": "send",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "node": "shade",
+        "port": "out"
+      },
+      "to": {
+        "node": "send",
+        "port": "right"
+      }
+    },
+    {
+      "from": {
+        "node": "bass",
+        "port": "out"
+      },
+      "to": {
+        "node": "anchor",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "node": "bass",
+        "port": "out"
+      },
+      "to": {
+        "node": "anchor",
+        "port": "right"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "port": "out"
+      },
+      "to": {
+        "node": "echo",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "echo",
+        "port": "out"
+      },
+      "to": {
+        "node": "mix",
+        "port": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "anchor",
+        "port": "out"
+      },
+      "to": {
+        "node": "mix",
+        "port": "b"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "mix",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "OSTINATO AND BASS",
+        "controls": [
+          {
+            "node": "mix",
+            "parameter": "gain_a",
+            "label": "Upper line"
+          },
+          {
+            "node": "mix",
+            "parameter": "gain_b",
+            "label": "Dry bass"
+          },
+          {
+            "node": "echo",
+            "parameter": "mix",
+            "label": "Echo"
+          },
+          {
+            "node": "echo",
+            "parameter": "feedback",
+            "label": "Repeats"
+          },
+          {
+            "node": "shade",
+            "parameter": "cutoff_hz",
+            "label": "Upper cutoff"
+          }
+        ]
+      }
+    ]
+  }
+}

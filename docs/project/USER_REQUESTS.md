@@ -2965,3 +2965,41 @@ you may also be able to check the compiled code of various vcv rack devices
 ```text
 what can you find about reference, example or tutorial patches for mutable and other devices online?
 ```
+
+## 316 — Hear the reference patches as presets
+
+```text
+let me hear these as presets
+```
+
+## 317 — Mutable patch recipes and their sources
+
+```text
+You can start with practical patch recipes and tutorials for Mutable Instruments modules across hardware and VCV Rack equivalents, such as pairing Marbles, Braids, and Clouds for ambient soundscapes or dialing in specific sound-design settings on Plaits. Browse the Plaits patch recipes guide on CDM for structured knob recipes across modes.
+
+Generative & Ambient Patches
+
+• Marbles + Braids + Clouds Ambient Patch: Use Marbles to generate quantized pitch and trigger rhythms, feed Braids as the voice, and route into Clouds for texture and granular wash to build evolving ambient parts from scratch.
+• Marbles Clock & Scale Shaping: Use the rate knob as an internal clock or clock divider/multiplier, adjust spread to shape scale note distribution (from a single note to wider or octave-heavy ranges), and use bias to shift between lower and upper octaves while using deja vu for pattern repetition or variation.
+• Stages Multi-Function Patches: Patch Stages segments to act as LFOs, envelopes, step sequencers, sample-and-hold, or sequential switches, including in VCV Rack tutorials.
+
+Sound Design & Resonator Recipes
+
+• Plaits Trombone & Percussion Recipes: Dial in Plaits settings—such as setting harmonics and morph around 9 o'clock, timbre near center, and adjusting decay via the left button—to get brassy tones like trombone or percussive plucks.
+• Plaits Texture & Noise Without Triggers: Adjust harmonics, timbre, and morph on particle/noise models to create bubbling liquid effects, wind chimes, or dripping water without needing an external trigger.
+• Rings Modulation & Drone Patches: Send sequences into the structure input for melodic shifts, use an LFO or envelope to modulate brightness and position, or try FM mode with high damping for four-note drone chords.
+• Elements Plucks & Bass: Pair bowed/blown excitation with resonator brightness envelopes for glassy strings or plucked zither-style sounds, or modulate with LFOs and sample-and-hold for bass and textured noise.
+Watch this step-by-step walkthrough to see how an ambient patch comes together from scratch with Marbles, Braids, and Clouds:
+23:49
+Ambient Patch from Scratch with MARBLES, BRAIDS & CLOUDS
+18k views · 2 years ago
+YouTube · koma2000
+If you'd like to narrow down specific patches, share:
+• Which modules you have in your rack or software setup
+• The style of sound you're aiming for (such as ambient, percussion, bass, or generative melodies)
+• Whether you're using hardware or a software equivalent like VCV Rack
+```
+
+```text
+https://cdm.link/learn-mutable-instruments-plaits/
+```

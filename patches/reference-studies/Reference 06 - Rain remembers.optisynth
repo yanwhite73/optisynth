@@ -1,0 +1,199 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.89,
+  "tempo": 76,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 06 - Rain remembers",
+    "description": "Agate clocks and pitches a single Skein pluck. Cumulus catches its tail, with occasional freezes from the complementary rhythm. After koma2000\u2019s Marbles, Braids and Clouds walkthrough.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "agate",
+      "skein",
+      "cumulus",
+      "ambient"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "pulse",
+      "type": "seq.pattern",
+      "parameters": {
+        "length": 2,
+        "division": 1,
+        "gate": 0.54,
+        "velocity": 1,
+        "step1_pitch": 48,
+        "step1_on": 1,
+        "step1_velocity": 1,
+        "step2_pitch": 48,
+        "step2_on": 1,
+        "step2_velocity": 1,
+        "step1_cv1": 1,
+        "step2_cv1": 0
+      }
+    },
+    {
+      "id": "memory",
+      "type": "mod.random_sampler",
+      "parameters": {
+        "rate": 0.5,
+        "t_bias": 0.66,
+        "jitter": 0.03,
+        "t_deja_vu": 1,
+        "x_deja_vu": 1,
+        "deja_vu": 0.38,
+        "length": 0.44,
+        "spread": 0.39,
+        "x_bias": 0.43,
+        "steps": 0.83,
+        "x_range": 0,
+        "scale": 2,
+        "gate_length": 0.41
+      }
+    },
+    {
+      "id": "string",
+      "type": "osc.skein",
+      "parameters": {
+        "model": 28,
+        "octave": 1,
+        "timbre": 0.54,
+        "color": 0.38
+      }
+    },
+    {
+      "id": "cloud",
+      "type": "fx.granular_texture",
+      "parameters": {
+        "position": 0.39,
+        "size": 0.57,
+        "density": 0.63,
+        "texture": 0.62,
+        "dry_wet": 0.44,
+        "spread": 0.7,
+        "feedback": 0.21,
+        "reverb": 0.26
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "pulse",
+        "port": "cv1"
+      },
+      "to": {
+        "node": "memory",
+        "port": "t_clock"
+      }
+    },
+    {
+      "from": {
+        "node": "memory",
+        "port": "x1"
+      },
+      "to": {
+        "node": "string",
+        "port": "v_oct"
+      }
+    },
+    {
+      "from": {
+        "node": "memory",
+        "port": "t1"
+      },
+      "to": {
+        "node": "string",
+        "port": "trig"
+      }
+    },
+    {
+      "from": {
+        "node": "memory",
+        "port": "t3"
+      },
+      "to": {
+        "node": "cloud",
+        "port": "freeze"
+      }
+    },
+    {
+      "from": {
+        "node": "string",
+        "port": "out"
+      },
+      "to": {
+        "node": "cloud",
+        "port": "in_l"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "cloud",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "NOTE CHOICES",
+        "controls": [
+          {
+            "node": "memory",
+            "parameter": "spread",
+            "label": "Pitch spread"
+          },
+          {
+            "node": "memory",
+            "parameter": "x_bias",
+            "label": "Register"
+          },
+          {
+            "node": "memory",
+            "parameter": "deja_vu",
+            "label": "Recall"
+          },
+          {
+            "node": "memory",
+            "parameter": "t_bias",
+            "label": "Rhythmic balance"
+          }
+        ]
+      },
+      {
+        "title": "STRING AND CLOUD",
+        "controls": [
+          {
+            "node": "string",
+            "parameter": "timbre",
+            "label": "String damping"
+          },
+          {
+            "node": "cloud",
+            "parameter": "dry_wet",
+            "label": "Grains"
+          },
+          {
+            "node": "cloud",
+            "parameter": "feedback",
+            "label": "Returns"
+          },
+          {
+            "node": "cloud",
+            "parameter": "reverb",
+            "label": "Space"
+          }
+        ]
+      }
+    ]
+  }
+}

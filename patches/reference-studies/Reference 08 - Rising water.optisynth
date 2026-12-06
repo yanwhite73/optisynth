@@ -1,0 +1,74 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.45,
+  "tempo": 80,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 08 - Rising water",
+    "description": "Rochefsky\u2019s bubbling liquid, Red 3. Weft runs without triggers or a sequencer. Main output only. Move Timbre to thin out or thicken the stream.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "weft",
+      "water",
+      "texture",
+      "rochefsky"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "water",
+      "type": "osc.macro",
+      "parameters": {
+        "model": 18,
+        "keys": 1,
+        "frequency": 0.46,
+        "harmonics": 0.5,
+        "timbre": 0.6,
+        "morph": 0.65
+      }
+    }
+  ],
+  "connections": [],
+  "outputs": [
+    {
+      "node": "water",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "PARTICLES",
+        "controls": [
+          {
+            "node": "water",
+            "parameter": "timbre",
+            "label": "Density"
+          },
+          {
+            "node": "water",
+            "parameter": "harmonics",
+            "label": "Pitch scatter"
+          },
+          {
+            "node": "water",
+            "parameter": "morph",
+            "label": "Resonance"
+          },
+          {
+            "node": "water",
+            "parameter": "frequency",
+            "label": "Register"
+          }
+        ]
+      }
+    ]
+  }
+}

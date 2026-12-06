@@ -1,0 +1,171 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.53,
+  "tempo": 82,
+  "usePatchTempo": true,
+  "view": "panel",
+  "info": {
+    "name": "Reference 07 - Low brass call",
+    "description": "Rochefsky\u2019s Green 5 brass recipe in Weft. Harmonics and Morph near nine, Timbre centred, negative FM envelope, with main and auxiliary blended. An unaccompanied low-register answer.",
+    "category": "Sequence",
+    "tags": [
+      "reference",
+      "weft",
+      "brass",
+      "rochefsky"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "breath",
+      "type": "seq.pattern",
+      "parameters": {
+        "length": 16,
+        "division": 2,
+        "gate": 0.54,
+        "velocity": 1,
+        "step1_pitch": 46,
+        "step1_on": 1,
+        "step1_velocity": 0.89,
+        "step2_pitch": 48,
+        "step2_on": 0,
+        "step2_velocity": 0.53,
+        "step3_pitch": 53,
+        "step3_on": 1,
+        "step3_velocity": 0.74,
+        "step4_pitch": 51,
+        "step4_on": 1,
+        "step4_velocity": 0.58,
+        "step5_pitch": 48,
+        "step5_on": 0,
+        "step5_velocity": 0.7,
+        "step6_pitch": 48,
+        "step6_on": 1,
+        "step6_velocity": 0.64,
+        "step7_pitch": 48,
+        "step7_on": 0,
+        "step7_velocity": 0.51,
+        "step8_pitch": 48,
+        "step8_on": 0,
+        "step8_velocity": 0.4,
+        "step9_pitch": 46,
+        "step9_on": 1,
+        "step9_velocity": 0.89,
+        "step10_pitch": 48,
+        "step10_on": 0,
+        "step10_velocity": 0.53,
+        "step11_pitch": 41,
+        "step11_on": 1,
+        "step11_velocity": 0.74,
+        "step12_pitch": 48,
+        "step12_on": 0,
+        "step12_velocity": 0.58,
+        "step13_pitch": 44,
+        "step13_on": 1,
+        "step13_velocity": 0.7,
+        "step14_pitch": 46,
+        "step14_on": 1,
+        "step14_velocity": 0.64,
+        "step15_pitch": 48,
+        "step15_on": 0,
+        "step15_velocity": 0.51,
+        "step16_pitch": 48,
+        "step16_on": 0,
+        "step16_velocity": 0.4
+      }
+    },
+    {
+      "id": "brass",
+      "type": "osc.macro",
+      "parameters": {
+        "model": 12,
+        "harmonics": 0.2,
+        "timbre": 0.5,
+        "morph": 0.2,
+        "fm_amt": -1,
+        "decay": 0.41,
+        "lpg_colour": 0.53
+      }
+    },
+    {
+      "id": "blend",
+      "type": "utility.mix",
+      "parameters": {
+        "gain_a": 0.8,
+        "gain_b": 0.44
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "breath",
+        "port": "notes"
+      },
+      "to": {
+        "node": "brass",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "brass",
+        "port": "out"
+      },
+      "to": {
+        "node": "blend",
+        "port": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "brass",
+        "port": "aux"
+      },
+      "to": {
+        "node": "blend",
+        "port": "b"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "blend",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "BRASS",
+        "controls": [
+          {
+            "node": "brass",
+            "parameter": "harmonics",
+            "label": "Harmonics"
+          },
+          {
+            "node": "brass",
+            "parameter": "morph",
+            "label": "Morph"
+          },
+          {
+            "node": "brass",
+            "parameter": "decay",
+            "label": "Decay"
+          },
+          {
+            "node": "blend",
+            "parameter": "gain_b",
+            "label": "Aux body"
+          }
+        ]
+      }
+    ]
+  }
+}

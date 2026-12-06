@@ -32,3 +32,23 @@ Research for request 315, 6 December 2026. These links lead to the patch author 
 ## Building a listening baseline
 
 Begin with the Rings snare for timbre and the 4ms harp for timing. Preserve the dry input, sample rate, module version, parameter settings and wet capture for each host. For a varying or random patch, a shared recorded gate/CV sequence makes differences repeatable. A creator's performance is evidence of phrasing and arrangement. A claim about DSP fidelity needs a matched stimulus and an isolated output. [Existing Optisynth diagnostic patches and measured baselines](../../verification/DIAGNOSTIC_PATCHES.md)
+
+## Playable Optisynth editions
+
+Open **Browse**, search for **Reference**, and turn off **Keep the current sequence when loading** to recall each score. The eleven editable presets share a folder. Each has a small panel for the controls that make the reference technique audible. The audio excerpts use the installed app’s offline transport at each patch’s saved tempo. [Preset files](../../../patches/reference-studies/) · [Audio previews](../../../build/auditions/Reference%20studies/)
+
+| Preset | Source and adaptation |
+| --- | --- |
+| 01 Spring wire | Holding’s sympathetic-string spring, with a new syncopated snare rhythm. Mute the dry snare to hear the resonator. |
+| 02 Seven lanterns | A new 14-sixteenth E-minor phrase after SATURATA’s 7/8 example. The upper line has dotted-eighth and eighth-note echoes. A separately sequenced dry bass marks the accents. |
+| 03 Six leaves | Plantay’s chord-to-resonator routing. A six-step Spans pattern changes Halo Structure against an eight-step chord phrase. Set Six-step depth to zero to isolate that movement. |
+| 04 Two spools | The 4ms two-memory method with a synthesised pluck as the common input. The sequence switches B’s direction after it has recorded. Hold captures what is currently in its memory. |
+| 05 Fifth in the mist | A slower, sparser take on Ensemble Chaos. Twin Loops sends feed parallel fifth and octave shimmer returns, with independent panel levels. The 4ms original puts its pitch shifters inside the feedback loops. |
+| 06 Rain remembers | After koma2000’s three-module walkthrough. Agate drives Skein pitch and trigger. The complementary gate freezes Cumulus. Compare the isolated pluck and granular return using Grains. [Tutorial](https://www.youtube.com/watch?v=r09V2PxgLXc) · [Artist’s companion patch and recording](https://patchstorage.com/peace-ambient-recording-29/) |
+| 07 Low brass call | Rochefsky’s Green 5 trombone recipe, including the negative FM envelope and a blend of main and auxiliary outputs. The phrase and blend are ours. |
+| 08 Rising water | Rochefsky’s continuous bubbling recipe. Weft Particle Noise runs without a trigger and feeds the output directly. |
+| 09 Reed and wire | An Aether study in strike and air excitation. A separate envelope brightens each attack. Change Bright attack to distinguish the brightness decay from the resonator tail. |
+| 10 Wind glass | The same free-running particle model as Rising water, with lower density and longer ringing. Compare the two with reverb absent from both. |
+| 11 Cistern | Rochefsky’s high-register drip, built with a gapped trigger phrase and negative FM envelope. The published recipe uses a trigger here. |
+
+The model numbers, trigger conditions, outputs and knob positions for 07, 08, 10 and 11 come from rows 66, 9, 12 and 13 respectively of Rochefsky’s cookbook. Clock-face positions are approximate in the software, and each triggered study has an original score. These are playable interpretations. Comparing fidelity to the hardware would require matched hardware captures. [CDM guide](https://cdm.link/learn-mutable-instruments-plaits/) · [Rochefsky’s workbook](https://docs.google.com/spreadsheets/d/1dRfHovtpSsfLHN1WJhJI7sm5KOQZMe6Uwe0KR7WJ87I/edit)

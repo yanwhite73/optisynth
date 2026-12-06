@@ -2557,3 +2557,7 @@ Installed six editable patches in the Diagnostics subfolder of the preset librar
 ### 6 December 2026 — Published patch references (315)
 
 Catalogued creator-supplied patches, recordings and manufacturer recipes, including a Rings module preset and a DLD example with a specified harp input. Each entry identifies what is available and what can be isolated or listened for in Optisynth. The source pages were checked. Playback and matching captures remain open. [Patch references](../research/modules/PATCH_REFERENCES.md)
+
+### 6 December 2026 — Reference studies in the preset library (316–317)
+
+Installed eleven editable presets in Reference Studies in the user’s Optisynth library and verified their bytes against the source patches. The installed standalone rendered every saved graph for 15 seconds. Peak levels ranged from −13.87 to −3.61 dBFS. The Spans clock, independent bass and both shimmer branches produced measurable output changes when isolated. For Two spools, starting B in reverse produced little change on empty memory. Moving the reversal to a sequencer edge after recording produced a −30.17 dBFS RMS difference. The source harp is replaced by a synthesised pluck. The two existing Mala presets were rendered for comparison. Hardware timbre matching remains unverified. [Preset guide](../research/modules/PATCH_REFERENCES.md#playable-optisynth-editions) · [Render measurements](../../build/logs/reference-316-render.log)
