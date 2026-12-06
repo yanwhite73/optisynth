@@ -28,7 +28,7 @@ The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records t
 
 ## 0.0.102 — Prophet-5 playable patches
 
-Request 324. Offline and native checks only; Yan has not yet played them.
+Request 324. Delivered from main (executable SHA-256 `0873abcf27ae24c2…`). Offline and native checks only; Yan has not yet played them.
 
 In Browse, search **Prophet**. Six patches play from the keyboard with five voices, after the Prophet-5's factory programmes:
 - **Brass**
