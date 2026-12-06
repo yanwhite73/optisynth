@@ -3053,3 +3053,11 @@ we will need some much better playable patches that approach classic synths like
 ```
 
 Research first: the signature sounds of each instrument, documented factory programmes and patch sheets, and the voice architecture behind them. Compare that with the rack's analogue modules, name any missing parts, then build and measure the patches.
+
+## 325 — Sources for the classic patches
+
+```text
+you can look at arturia, other installed vst, open source, schematics, manuals etc
+```
+
+Extends request 324. Installed references include Arturia Mini V3, Modular V3, ARP 2600 V3, Prophet V3, SEM V2, Matrix-12 V2, Jup-8 V3, CS-80 V3 and Solina V2; u-he TyrellN6; Surge XT; and Cardinal. Open source and schematics remain study sources; GPL code is study only. Each new plug-in gets a pre-use record before its first offline render.
