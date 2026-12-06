@@ -3069,3 +3069,11 @@ review the claude work :
 ```
 
 Yan supplied Claude’s delivery report for factory presets 97–102 and asked for an independent review before repeating the method on the Oberheim and Moog sets.
+
+## 327 — Assess the underlying Prophet voice components
+
+```text
+I am more iterested in knowing that osc, filters, envelopes etc have been accurately and faithfully recreated
+```
+
+Assess Rev 3 oscillator, mixer, filter, envelope and amplifier behaviour individually. Use whole-preset comparisons as a secondary check.
