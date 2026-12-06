@@ -3108,3 +3108,17 @@ focus on the synth voices for now - oberheim, prophet, moog, and then buchla mod
 ```text
 dont assume I have a perfect idea of what the patch should sound like. I dont own these instruments, only vst recreations. You could use those to a/b
 ```
+
+Yan’s listening feedback on the SEM V2 comparison:
+
+```text
+pretty close to my ears
+```
+
+## 333 — Continue the classic voice comparisons
+
+```text
+just continue
+```
+
+Next comparison from request 332: SEM amplitude envelopes, including short gates and early release.

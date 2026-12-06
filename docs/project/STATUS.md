@@ -14,6 +14,8 @@
 
 **Reference listening (request 332).** Use Yan’s installed synth recreations for matched offline A/Bs. Supply both sounds and measured differences. Yan can judge musical preference without needing to recognise a vintage instrument from memory. [First SEM V2 A/B](../research/instruments/ARTURIA_REFERENCE_COMPARISON.md#sem-v2-listening-ab-request-332)
 
+**SEM envelope comparison (request 333).** Reference Studies now contains two keyboard patches, **SEM contour - Short keys** and **SEM contour - Slow swell**, with timing calibrated to Arturia SEM V2. [Listen and compare](../research/instruments/ARTURIA_REFERENCE_COMPARISON.md#sem-amplitude-contour-request-333)
+
 **Standing programme:** faithful reproductions of sophisticated modules. See
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).
