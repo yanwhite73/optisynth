@@ -26,6 +26,20 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 The [2 December drum review and queue](OPTIDRUMMER_REVIEW_20261202.md) records the drum work queue and the methods to adapt from the related projects.
 
+## 0.0.102 — Prophet-5 playable patches
+
+Request 324. Offline and native checks only; Yan has not yet played them.
+
+In Browse, search **Prophet**. Six patches play from the keyboard with five voices, after the Prophet-5's factory programmes:
+- **Brass**
+- **Low strings**
+- **Sync lead:** hard sync swept by the filter envelope.
+- **Electric piano:** velocity-sensitive.
+- **Clangerous bells:** poly-mod FM.
+- **Unison glide lead:** five stacked voices with glide.
+
+The mod wheel adds vibrato on all of them. Each was fitted to an offline render of the matching original programme in Arturia Prophet V3, and the deliberate departures are recorded. [Method, fits and departures](../research/instruments/CLASSIC_PLAYABLE_PATCHES.md). Oberheim and Moog patches follow; Moog needs a ladder filter first.
+
 ## Vary with modulation of an LFO
 
 Vary can reroll a generated LFO's output when a sequencer or another modulator controls that LFO. A declined wiring proposal keeps the existing routing and allows other edits to proceed.
