@@ -105,3 +105,15 @@ analysis resolution: no per-voice variation by default. Optisynth at drift
    from −59.5 dB to SEM's ≈ −71 dB, and inharmonic energy at C7 at or below
    −48 dB.
 2. Profile the Optisynth voice. SEM shows about 0.45% per voice is achievable.
+
+## Pre-use record for three more instruments (6 December 2026, request 324)
+
+Recorded before their first load. They are used the same way as the three above: offline rendering in `AVAudioEngine` through `render_au`, with whole factory presets loaded into the in-memory state, no audio or MIDI device, and `lsof` checks for sockets.
+
+| Instrument | Component | Bundle version | Same profile as above |
+| --- | --- | --- | --- |
+| Mini V3 | `aumu` `MIN3` `Artu` | 199680 | Yes: Arturia AU instrument, presets under `/Library/Arturia/Presets/Mini V3` |
+| Jup-8 V3 | `aumu` `JUP3` `Artu` | 198147 | Yes |
+| CS-80 V3 | `aumu` `CSV3` `Artu` | 199169 | Yes |
+
+Read only from the bundles: the `Info.plist` component entries. The writes, network and MIDI behaviour are assumed to match the three instruments documented above (same vendor, same framework), and the `lsof` and file checks will confirm it on the first render. Risk if that assumption is wrong: the same as above.
