@@ -3009,3 +3009,15 @@ https://cdm.link/learn-mutable-instruments-plaits/
 ```text
 02 seems to have something weird with volume going on, its almost silent until I boost mbp volume one step and then it suddenly wakes up
 ```
+
+## 319 — Rain remembers falls quiet
+
+```text
+06 falls quiet after one note
+```
+
+## 320 — Cistern sounds like a barely audible thud
+
+```text
+11 is a barely audible thud
+```

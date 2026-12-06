@@ -1,13 +1,13 @@
 {
   "format": "optisynth.rack",
   "version": 6,
-  "gain": 0.51,
+  "gain": 0.65,
   "tempo": 87,
   "usePatchTempo": true,
   "view": "panel",
   "info": {
     "name": "Reference 11 - Cistern",
-    "description": "A spaced-out high line strikes Weft\u2019s particle engine with FM amount fully negative. Rochefsky\u2019s Red 3 water drip uses a trigger. Vary the gaps or drop the register.",
+    "description": "A high-register particle drip after Rochefsky\u2019s Red 3 recipe. A shallow pitch envelope and a short ringing body carry each impact above the bass range. The pauses belong to the saved phrase.",
     "category": "Sequence",
     "tags": [
       "reference",
@@ -83,10 +83,11 @@
       "parameters": {
         "model": 18,
         "harmonics": 0,
-        "timbre": 0,
-        "morph": 0.55,
-        "fm_amt": -1,
-        "decay": 0.38
+        "timbre": 0.18,
+        "morph": 0.82,
+        "fm_amt": -0.2,
+        "decay": 0.76,
+        "frequency": 0.57
       }
     }
   ],
@@ -129,6 +130,16 @@
             "node": "drip",
             "parameter": "decay",
             "label": "Decay"
+          },
+          {
+            "node": "drip",
+            "parameter": "frequency",
+            "label": "Register"
+          },
+          {
+            "node": "drip",
+            "parameter": "timbre",
+            "label": "Particle density"
           }
         ]
       }
