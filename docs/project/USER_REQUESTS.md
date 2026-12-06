@@ -3003,3 +3003,9 @@ If you'd like to narrow down specific patches, share:
 ```text
 https://cdm.link/learn-mutable-instruments-plaits/
 ```
+
+## 318 — Seven lanterns volume jump
+
+```text
+02 seems to have something weird with volume going on, its almost silent until I boost mbp volume one step and then it suddenly wakes up
+```
