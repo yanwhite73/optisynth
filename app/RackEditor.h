@@ -3729,6 +3729,7 @@ private:
     struct InputRow { Label label;ComboBox choice;std::vector<Endpoint> ports; };
     HostedRack* hosted;
     uint64_t hostRevision=0;
+    bool hostAudioFlowing=false;
     bool bindingHost=false;
     void recordHostEdit(){
         if(hosted && !bindingHost)hosted->edit(hostRevision,document,presetKey,presetDirty);
@@ -4519,7 +4520,7 @@ private:
         return .15f;
     }
     std::optional<MovementSample> movementOffset(const MovementLink& link){
-        if(!running||!link.lfo)return {};
+        if(!link.lfo || !(hosted ? hostAudioFlowing : running))return {};
         const auto it=handles.find(link.source);if(it==handles.end()||!it->second)return {};
         const auto& source=*it->second;
         if(source.bypassed.load(std::memory_order_relaxed))return {};
@@ -5440,6 +5441,7 @@ private:
         if(count!=lastCallbacks){lastCallbacks=count;lastCallbackAt=now;}
         const bool flowing=(hosted||running)&&count>0&&now-lastCallbackAt<500;
         if(hosted){
+            hostAudioFlowing=flowing;
             tempoSource.setToggleState(document.usePatchTempo,dontSendNotification);
             tempo.setEnabled(document.usePatchTempo);
             tempo.setValue(displayTempo(),dontSendNotification);

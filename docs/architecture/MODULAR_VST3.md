@@ -6,6 +6,8 @@ The tempo field follows the host by default. Enable **Use patch tempo** beside i
 
 The Favourites collection uses the standalone library’s existing one-, two- and three-star ratings. Opening Browse refreshes the ratings and library folders. A multi has its own rating in the standalone’s Multis tab. The plug-in opens single patches. Hosted star edits are stored by preset ID, with the original rating, so older standalone builds can continue writing their preferences. The shared browser reads those edits on its next scan. Existing VST3-only ratings migrate on first use.
 
+A knob’s movement marker follows its LFO while the host processes audio, including when the song transport is stopped. If the host suspends audio processing, the movement editor shows **Audio idle**.
+
 ## Implementation
 
 The plug-in constructs the same Runtime and Player as the standalone. Loading and validating a document, preparing its reachable modules, reading samples and publishing the replacement run outside the audio callback. Each instance owns its Player, rate converter, keys and clock. The callback consumes host MIDI at its block offsets, renders stereo at the host rate and sets the rack clock from tempo, meter, play state and quarter-note position. A discontinuity in the reported position triggers a seek. Each module retains its own traversal and random restart behaviour.

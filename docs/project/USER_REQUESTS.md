@@ -3029,3 +3029,13 @@ also is the vst being updated with each release or does that need to be specifie
 ```
 
 The standalone and VST3 have separate build and delivery steps. Both browsers read the shared preset library. Installed versions on 6 December were standalone 0.0.101 and VST3 0.1.6. [Hosted preset loading and delivery](../architecture/MODULAR_VST3.md)
+
+## 322 — LFO assignment in the hosted Sine Ensemble
+
+```text
+\in sine ensemble vst adding lfos is not working
+```
+
+```text
+it appears but doesnt move
+```

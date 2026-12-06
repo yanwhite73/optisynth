@@ -69,6 +69,20 @@ public:
         require([button accessibilityPerformPress],"Filter bypass button did not accept a press");
         dispatchFor(.08);
     }
+    Image knobImage(){
+        id slider=findControl(@"cluster.level / double-click to reset",NSAccessibilitySliderRole);
+        const NSRect knob=[slider accessibilityFrame];
+        NSView* view=(NSView*)surface.getPeer()->getNativeHandle();
+        const NSRect frame=view.window.frame;
+        const auto shot=createSnapshotOfNativeWindow(view);
+        require(shot.isValid() && knob.size.width>0 && knob.size.height>0,"Cannot capture Sine ensemble knob");
+        const double scale=shot.getWidth()/frame.size.width;
+        const juce::Rectangle<int> area(juce::roundToInt((NSMinX(knob)-NSMinX(frame))*scale),
+                                        juce::roundToInt((NSMaxY(frame)-NSMaxY(knob))*scale),
+                                        juce::roundToInt(knob.size.width*scale),juce::roundToInt(knob.size.height*scale));
+        require(shot.getBounds().contains(area),"Knob outside editor capture");
+        return shot.getClippedImage(area);
+    }
     void capture(const File& output){
         auto image=createSnapshotOfNativeWindow(surface.getPeer()->getNativeHandle());
         require(image.isValid(),"Native editor capture failed");
@@ -140,4 +154,56 @@ void checkHostWindow(juce::AudioPluginInstance& plugin,const juce::File& folder,
     }
     std::cout<<"PASS native editor attachment, patch tempo selection and BPM recall, resize, filter bypass, gain edit "<<initialGain<<" -> "<<editedGain
              <<", close/reopen and live rack state restore\n";
+}
+
+void assignMovementInWindow(juce::AudioPluginInstance& plugin){
+    Window window(plugin);
+    id wave=window.findControl(@"Add movement to Level");
+    require([wave accessibilityPerformPress],"Cannot assign movement to the Sine ensemble level");
+    dispatchFor(.2);
+}
+void checkMovementWindow(juce::AudioPluginInstance& plugin,const juce::var& saved,const juce::File& folder,std::function<void(int)> render){
+    Window window(plugin);
+    window.findControl(@"Edit Level movement");
+    const auto routes=saved["modulations"];
+    require(routes.size()==1 && routes[0]["to"]["node"].toString()=="cluster" &&
+            routes[0]["to"]["port"].toString()=="level","Assigned LFO missing from VST3 state");
+    const auto source=routes[0]["from"]["node"].toString();
+    float hz=0;
+    for(const auto& node:*saved["nodes"].getArray())
+        if(node["id"].toString()==source && node["type"].toString()=="mod.lfo")
+            hz=float(node["parameters"]["rate"]);
+    require(hz>0,"Assigned LFO has no rate");
+    // Give both UI timers several turns while audio callbacks are arriving.
+    auto playAndDispatch=[&](int frames){
+        for(int i=0;i<8;++i){
+            render(std::max(1,frames/8));
+            dispatchFor(.04);
+        }
+    };
+    playAndDispatch(6000);
+    auto first=window.knobImage();
+    auto changedPixels=[](const juce::Image& a,const juce::Image& b){
+        require(a.getBounds()==b.getBounds(),"Knob changed size during comparison");
+        int count=0;
+        for(int y=0;y<a.getHeight();++y)for(int x=0;x<a.getWidth();++x)
+            if(a.getPixelAt(x,y)!=b.getPixelAt(x,y))++count;
+        return count;
+    };
+    // The panel stays open at a fixed base value. Only its white movement marker should travel.
+    playAndDispatch(std::max(8,int(48000.0/(4*hz))));
+    const auto second=window.knobImage();
+    for(const auto& entry:{std::make_pair("level-start.png",first),std::make_pair("level-quarter-cycle.png",second)}){
+        juce::FileOutputStream out(folder.getChildFile(entry.first));
+        out.setPosition(0);out.truncate();
+        require(juce::PNGImageFormat().writeImageToStream(entry.second,out),"Cannot save knob comparison");
+    }
+    const int changed=changedPixels(first,second);
+    require(changed>=8,"Sine ensemble knob marker stayed fixed through a quarter LFO cycle");
+    dispatchFor(.8);
+    const auto idle=window.knobImage();
+    require(changedPixels(idle,second)>=8,"Suspended host left a stale live marker");
+    dispatchFor(.2);
+    require(changedPixels(idle,window.knobImage())==0,"Knob moved while host audio was suspended");
+    std::cout<<"PASS Sine ensemble Level marker moved ("<<changed<<" changed pixels) with transport stopped; suspended audio cleared it\n";
 }

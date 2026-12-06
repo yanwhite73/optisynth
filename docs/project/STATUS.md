@@ -1,6 +1,8 @@
-# Optisynth status — 5 December 2026
+# Optisynth status — 6 December 2026
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
+
+**VST3 0.1.7 (322).** Hosted knobs show their live LFO position whenever the host is processing audio. Verified on Sine ensemble Level with the song transport stopped. [Installed check](../../build/reviews/vst3-movement-322/installed.log)
 
 **Reference Studies (316–317).** Eleven editable presets are installed in the preset library. Rain remembers now self-clocks and Cistern has a brighter, longer drip (319–320). Search for **Reference** in Browse. [Patch guide](../research/modules/PATCH_REFERENCES.md#playable-optisynth-editions) · [Listen to all eleven](../../build/auditions/Reference%20studies/Reference%20studies%20-%20eleven%20excerpts.wav)
 

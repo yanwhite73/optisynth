@@ -4,6 +4,8 @@
 #include "../../app/PresetRatings.h"
 using namespace juce;
 void checkHostWindow(AudioPluginInstance&,const File&,std::function<var()>,std::function<void()>,int);
+void assignMovementInWindow(AudioPluginInstance&);
+void checkMovementWindow(AudioPluginInstance&,const var&,const File&,std::function<void(int)>);
 namespace {
 void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
 void checkRatings(){
@@ -103,6 +105,46 @@ double rms(const std::vector<float>& x) {
     for(float y:x)sum+=y*y;
     return std::sqrt(sum/x.size());
 }
+void checkMovementRecall(VST3PluginFormat& format,PluginDescription& type,const var& routeState){
+    Session moving(format,type,48000),fixed(format,type,48000);
+    auto recall=routeState.clone();
+    // Measure one repeatable cycle from the saved assignment at a 1 Hz test rate.
+    const auto source=recall["modulations"][0]["from"]["node"].toString();
+    for(auto& node:*recall["nodes"].getArray())if(node["id"].toString()==source)
+        node["parameters"].getDynamicObject()->setProperty("rate",1.0);
+    moving.state(patchState(JSON::toString(recall)));
+    recall["modulations"][0].getDynamicObject()->setProperty("bypassed",true);
+    fixed.state(patchState(JSON::toString(recall)));
+    auto levelRatio=[](Session& session){
+        session.play(48000+9600,false);
+        const double crest=rms(session.play(4800,false));
+        session.play(19200,false);
+        const double trough=rms(session.play(4800,false));
+        check(trough>.001,"Sine ensemble comparison is silent");
+        return crest/trough;
+    };
+    const double active=levelRatio(moving),bypassed=levelRatio(fixed);
+    std::cout<<"Recalled Sine ensemble level, crest/trough RMS ratio: "<<active<<" active, "<<bypassed<<" bypassed\n";
+    check(active>bypassed*1.1 && std::abs(bypassed-1)<.1,"Sine ensemble level does not follow the assigned LFO");
+}
+void checkHostedMovement(VST3PluginFormat& format,PluginDescription& type,const File& folder){
+    check(folder.createDirectory().wasOk(),"Cannot create movement capture folder");
+    Session editor(format,type,48000);
+    auto fixture=JSON::parse(rackState(*editor.rack));
+    auto& doc=*fixture.getDynamicObject();
+    doc.setProperty("nodes",JSON::parse(R"([{"id":"cluster","type":"osc.murmur","parameters":{"keys":0,"level":0.5,"oscillators":1}}])"));
+    doc.setProperty("connections",Array<var>{});
+    doc.setProperty("modulations",Array<var>{});
+    doc.setProperty("outputs",JSON::parse(R"([{"node":"cluster","port":"out"}])"));
+    doc.setProperty("view","panel");
+    doc.setProperty("panel",JSON::parse(R"({"style":"graphite","sections":[{"title":"Ensemble","controls":[{"node":"cluster","parameter":"level","label":"Level"}]}]})"));
+    editor.state(patchState(JSON::toString(fixture)));
+    assignMovementInWindow(*editor.rack);
+    const auto saved=JSON::parse(rackState(*editor.rack));
+    check(saved["modulations"].size()==1,"Sine ensemble wave button did not create a route");
+    checkMovementRecall(format,type,saved);
+    checkMovementWindow(*editor.rack,saved,folder,[&](int frames){editor.play(frames,false);});
+}
 void checkDelayTempo(VST3PluginFormat& format,PluginDescription& type){
     Session host(format,type,48000),local(format,type,48000);
     auto rack=JSON::parse(rackState(*host.rack));
@@ -147,6 +189,7 @@ int main(int argc,char** argv) {
         checkRatings();
         checkDelayTempo(format,*types[0]);
         if(argc>=4){
+            checkHostedMovement(format,*types[0],File::getCurrentWorkingDirectory().getChildFile(argv[3]));
             Session editor(format,*types[0],48000);
             checkHostWindow(*editor.rack,File::getCurrentWorkingDirectory().getChildFile(argv[3]),
                 [&]{return JSON::parse(rackState(*editor.rack));},[&]{editor.state(patchState(patch));},argc==5?String(argv[4]).getIntValue():-1);
