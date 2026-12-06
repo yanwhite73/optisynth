@@ -3122,3 +3122,15 @@ just continue
 ```
 
 Next comparison from request 332: SEM amplitude envelopes, including short gates and early release.
+
+## 334 — Continue the voice work and leave presets for later review
+
+```text
+just continue I will review more presets later
+```
+
+## 335 — Install reference presets in their own folder
+
+```text
+dont need to ask about installing presets, but reference presets could have theirown folder
+```

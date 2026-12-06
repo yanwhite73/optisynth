@@ -16,6 +16,8 @@
 
 **SEM envelope comparison (request 333).** Reference Studies now contains two keyboard patches, **SEM contour - Short keys** and **SEM contour - Slow swell**, with timing calibrated to Arturia SEM V2. [Listen and compare](../research/instruments/ARTURIA_REFERENCE_COMPARISON.md#sem-amplitude-contour-request-333)
 
+**SEM filter-envelope presets (334–335).** Copper tongue and Opening reed are installed with the earlier studies in `Reference Studies/Oberheim SEM`. The fast bass tracks the reference through repeated notes. The slow reed still differs when played twice in quick succession. [Measurements and A/B](../research/instruments/ARTURIA_REFERENCE_COMPARISON.md#sem-filter-envelope-and-repeated-notes-requests-334335)
+
 **Standing programme:** faithful reproductions of sophisticated modules. See
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).

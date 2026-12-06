@@ -1,0 +1,219 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.28,
+  "tempo": 120,
+  "view": "panel",
+  "info": {
+    "name": "SEM - Opening reed",
+    "category": "Lead",
+    "description": "Hold a note to hear the upper harmonics bloom and recede while the body stays level. Short taps catch only the start of the sweep.",
+    "tags": [
+      "Oberheim",
+      "SEM",
+      "filter envelope",
+      "classic voices"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "saw",
+      "type": "analog.vco",
+      "parameters": {
+        "saw": 1,
+        "pulse": 0,
+        "triangle": 0,
+        "drift": 0,
+        "level": 0.5
+      }
+    },
+    {
+      "id": "filter",
+      "type": "analog.filter",
+      "parameters": {
+        "cutoff_hz": 287,
+        "mode": 0,
+        "poles": 0,
+        "resonance": 0,
+        "drive": 0,
+        "env_octaves": 3,
+        "key_track": 0
+      }
+    },
+    {
+      "id": "contour",
+      "type": "analog.env",
+      "parameters": {
+        "attack": 0.275,
+        "decay": 0.74125,
+        "sustain": 0.125,
+        "release": 0.72,
+        "velocity": 0
+      }
+    },
+    {
+      "id": "env",
+      "type": "analog.env",
+      "parameters": {
+        "attack": 0.002,
+        "decay": 0.44,
+        "sustain": 1,
+        "release": 0.388,
+        "velocity": 0
+      }
+    },
+    {
+      "id": "vca",
+      "type": "analog.vca",
+      "parameters": {
+        "drive": 0,
+        "level": 1
+      }
+    },
+    {
+      "id": "voices",
+      "type": "voice.mix",
+      "parameters": {
+        "voices": 1,
+        "level": 1,
+        "spread": 0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "saw",
+        "port": "out"
+      },
+      "to": {
+        "node": "filter",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "contour",
+        "port": "out"
+      },
+      "to": {
+        "node": "filter",
+        "port": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "filter",
+        "port": "out"
+      },
+      "to": {
+        "node": "vca",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "env",
+        "port": "out"
+      },
+      "to": {
+        "node": "vca",
+        "port": "cv"
+      }
+    },
+    {
+      "from": {
+        "node": "vca",
+        "port": "out"
+      },
+      "to": {
+        "node": "voices",
+        "port": "in"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "voices",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "FILTER",
+        "controls": [
+          {
+            "node": "filter",
+            "parameter": "cutoff_hz",
+            "label": "Cutoff"
+          },
+          {
+            "node": "filter",
+            "parameter": "resonance",
+            "label": "Resonance"
+          },
+          {
+            "node": "filter",
+            "parameter": "env_octaves",
+            "label": "Sweep depth"
+          }
+        ]
+      },
+      {
+        "title": "FILTER ENVELOPE",
+        "controls": [
+          {
+            "node": "contour",
+            "parameter": "attack",
+            "label": "Attack"
+          },
+          {
+            "node": "contour",
+            "parameter": "decay",
+            "label": "Decay"
+          },
+          {
+            "node": "contour",
+            "parameter": "sustain",
+            "label": "Sustain"
+          },
+          {
+            "node": "contour",
+            "parameter": "release",
+            "label": "Release"
+          }
+        ]
+      },
+      {
+        "title": "AMPLITUDE ENVELOPE",
+        "controls": [
+          {
+            "node": "env",
+            "parameter": "attack",
+            "label": "Attack"
+          },
+          {
+            "node": "env",
+            "parameter": "decay",
+            "label": "Decay"
+          },
+          {
+            "node": "env",
+            "parameter": "sustain",
+            "label": "Sustain"
+          },
+          {
+            "node": "env",
+            "parameter": "release",
+            "label": "Release"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -2595,3 +2595,9 @@ On the installed 0.1.8 bundle, the isolated host pressed Matrix, opened Movement
 ## 6 December 2026 — Review of the playable Prophet presets (request 326)
 
 Compared six shipping graphs with twelve saved Prophet V3 reference renders. The piano inherited two saw waves excluded from its fit. The bell fit passed despite missing the reference’s dominant inharmonic partial. Future comparisons should exercise the final factory graph and include a phrase that exposes the target instrument’s defining behaviour. [Measurements and review](../research/instruments/PROPHET_PATCH_REVIEW.md).
+
+## 6 December 2026 — Playable SEM filter envelopes and reference folders (334–335)
+
+Saved Copper tongue and Opening reed, fitted to the SEM V2 filter envelope. Each passed native loading, the held-note and interrupted-note comparison, and a separate repeated-key phrase. The slow reed diverges on a fast retrigger. Retained the measured difference for the next component test. [Measurements and A/B](../research/instruments/ARTURIA_REFERENCE_COMPARISON.md#sem-filter-envelope-and-repeated-notes-requests-334335)
+
+The preset catalogue scans subdirectories and keys user ratings by absolute filename. Checked the existing SEM files against the tracked presets and looked for references in ratings, settings and multis before moving them. All five installed files match their sources. The dedicated installer keeps an edited or referenced legacy file in place and preserves an existing destination. Use it for subsequent SEM study deliveries.

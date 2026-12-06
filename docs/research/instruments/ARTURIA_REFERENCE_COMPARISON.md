@@ -143,3 +143,22 @@ At Arturia’s displayed 242 ms decay, entering 0.242 s on both rack controls br
 A single time multiplier failed at a second setting. The comparison tool now measures decay halfway to sustain and the time for a 20 dB drop at release. It uses three reference control positions (0.35, 0.55, 0.65) to interpolate timings within that range. Four additional positions exercised the interpolation. Across the seven tested positions, the largest observed differences were 5 ms for decay and 8 ms for release in the final run. This characterises the amplitude contour of the software voices at A4 and velocity 100. Envelope 2 driving filter cutoff, retrigger behaviour, and the ends of the time-control range remain open.
 
 Run [the envelope comparison](../../../tools/reference_render/sem_envelope_ab.py) with `--sweep` to reproduce the listening files, raw levels and timing checks. The native standalone parsed both saved racks, and both installed files matched their checked source bytes. Receipts are in `build/studies/sem-env-333/`.
+
+## SEM filter envelope and repeated notes (requests 334–335)
+
+**Copper tongue** is a keyboard bass. A quick filter sweep gives the note a bright edge that falls back into the fundamental. **Opening reed** has a steady amp envelope so holding a key brings out the slower change in brightness. Each rack exposes cutoff, resonance, sweep depth, filter ADSR and amplitude ADSR. The installed files are in `Reference Studies/Oberheim SEM` alongside the three earlier studies.
+
+[Listen to the four A/B pairs](../../../build/auditions/sem-filter-env-334/SEM%20filter%20contours.wav). Each pair plays SEM V2 followed by the saved Optisynth rack. Copper tongue plays a held A3 then a short repeated D3 phrase ending on A3. Opening reed plays the same two gestures. One gain per instrument, fixed at Copper tongue's held level, preserves the level difference across presets and gestures.
+
+The SEM V2 parameter display confirmed ENV2 as the modulation source. Starting from the factory single saw, the render selected low-pass, zero resonance, forward allocation and board 1 enabled with boards 2–8 switched off. Copper tongue used the displayed 208 Hz resting cutoff, +60% modulation and normalised ENV2 attack/decay/sustain of 0.12/0.50/0.18. Opening reed used 287 Hz, +52% and 0.50/0.55/0.30. A separate neutral-depth render confirmed that the moving filter accounted for changes of up to 28 and 26 dB respectively in harmonic balance.
+
+The fit keeps the resting cutoff fixed and adjusts sweep depth, attack, decay and sustain on the sounding Optisynth graph. Release is fitted separately by letting go 160 ms into a note. The comparison measures the fourth and eighth harmonics relative to the fundamental in 40 ms windows. The repeated-note phrase uses D3, a pitch excluded from the fit, and gaps of 32 ms and 256 ms.
+
+| Mean absolute difference in harmonic balance | Held A3 | Release during sweep | Repeated phrase |
+|---|---:|---:|---:|
+| Copper tongue | 0.57 dB | 0.45 dB | 0.47 dB |
+| Opening reed | 0.60 dB | 0.51 dB | 3.17 dB |
+
+On Opening reed, the first 16–48 ms of the second D3 was 2.63 dB quieter than the first in SEM V2 and 1.61 dB louder in the rack. An open-filter control reduced the discrepancy (−1.15 and −0.24 dB respectively). The rack envelope starts its next attack from the level it reached during release. The recordings measure the combined voice and cannot establish the reference's internal reset law. The next useful component check is to isolate voice reassignment from residual envelope level with separated and overlapping notes before changing shared DSP.
+
+The [comparison tool](../../../tools/reference_render/sem_filter_envelope_ab.py) renders the actual saved graphs and checks the harmonic differences. Its optional `--fit` prints candidate settings. Render receipts, results and native patch-load checks are under `build/studies/sem-filter-env-334/`. These are offline comparisons with Arturia's software instrument.

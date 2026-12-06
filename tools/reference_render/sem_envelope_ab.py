@@ -65,19 +65,25 @@ def render_case(name, settings, gate_time):
         if label == "nominal":
             env.update(attack=attack_s, decay=decay_s, release=decay_s, sustain=10 ** (sustain_db / 20))
         graph = STUDY / f"{name}-{label}.txt"
-        lines = []
-        for node in doc["nodes"]:
-            values = " ".join(f"{key}={value}" for key, value in node["parameters"].items())
-            lines.append(f"node {node['id']} {node['type']} {values}")
-        for cable in doc["connections"]:
-            lines.append(f"link {endpoint(cable['from'])} {endpoint(cable['to'])}")
-        for out in doc["outputs"]:
-            lines.append(f"out {endpoint(out)}")
-        graph.write_text("\n".join(lines) + "\n")
+        write_graph(doc, graph)
         output = STUDY / f"{name} - Optisynth {label}.wav"
         subprocess.run([RENDER, graph, output, str(duration), notes], check=True)
         pair.append(read_audio(output, duration) * doc["gain"])
     return pair, report
+
+
+def write_graph(doc, graph):
+    if doc.get("modulations") or doc.get("samples") or doc.get("spectral"):
+        raise ValueError("This comparison supports cable-only analog racks")
+    lines = []
+    for node in doc["nodes"]:
+        values = " ".join(f"{key}={value}" for key, value in node["parameters"].items())
+        lines.append(f"node {node['id']} {node['type']} {values}")
+    for cable in doc["connections"]:
+        lines.append(f"link {endpoint(cable['from'])} {endpoint(cable['to'])}")
+    for out in doc["outputs"]:
+        lines.append(f"out {endpoint(out)}")
+    graph.write_text("\n".join(lines) + "\n")
 
 
 def endpoint(port):
