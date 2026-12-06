@@ -40,6 +40,8 @@ In Browse, search **Prophet**. Six patches play from the keyboard with five voic
 
 The mod wheel adds vibrato on all of them. Each was fitted to an offline render of the matching original programme in Arturia Prophet V3, and the deliberate departures are recorded. [Method, fits and departures](../research/instruments/CLASSIC_PLAYABLE_PATCHES.md). Oberheim and Moog patches follow; Moog needs a ladder filter first.
 
+**Classic instrument architectures (request 328, design).** The proposed library adds source-named modules, playable hardware architectures and sounds within each architecture. Prophet-5 Rev 3 is the first case. The six shipped sounds are currently ordinary racks. [Design and recall criteria](../architecture/ARCHITECTURE.md#instrument-architectures-and-classic-synth-recreations-request-328)
+
 ## Vary with modulation of an LFO
 
 Vary can reroll a generated LFO's output when a sequencer or another modulator controls that LFO. A declined wiring proposal keeps the existing routing and allows other edits to proceed.

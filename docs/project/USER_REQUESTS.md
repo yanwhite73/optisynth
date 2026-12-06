@@ -3077,3 +3077,9 @@ I am more iterested in knowing that osc, filters, envelopes etc have been accura
 ```
 
 Assess Rev 3 oscillator, mixer, filter, envelope and amplifier behaviour individually. Use whole-preset comparisons as a secondary check.
+
+## 328 — Source-named modules and classic instrument architectures
+
+```text
+those can be compnents that are named according to their source, and arranged in presets that represent recreations of classic hardware synths - so both instruments with a pre-arranged architecture and modules. This would represent another layer of presets, eg architecture/classic synth recreation
+```

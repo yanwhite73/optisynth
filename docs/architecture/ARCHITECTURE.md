@@ -167,6 +167,24 @@ hardware MIDI, polyphony and an agent API remain unimplemented. Core render is
 allocation/lock free in the tested paths; JUCE's outer device manager has its own
 callback synchronization, so this is not a claim about every OS/framework layer.
 
+## Instrument architectures and classic synth recreations (request 328)
+
+Yan wants to be able to pick a component by its source, play a complete instrument built from those components, or design a sound on that instrument. All three operations use the same rack engine and visible signal paths.
+
+| Library choice | What the player gets | Prophet-5 Rev 3 example |
+| --- | --- | --- |
+| Add module | One independently patchable component. Name the source chip or circuit, its function and, where relevant, its instrument revision. | CEM3310 envelope. Use it in a Prophet voice or patch its output into a different resonator. |
+| Architectures → Classic synth recreations | A playable initial sound with the instrument’s components already wired, its voice allocation set, and its instrument controls exposed. | Prophet-5 Rev 3. Two oscillators per voice, oscillator mix, four-pole filter, separate filter and amp envelopes, VCA, per-voice Poly-Mod and shared wheel modulation. |
+| Sounds within an architecture | A named set of control positions and switch settings on that instrument. | Brass and Sync lead select different waveform, envelope and modulation settings on the same Prophet architecture. |
+
+A source name identifies the design being modelled. Record which behaviour is confirmed, what is approximated and where the comparison came from. Distinguish reusable chip behaviour from the circuitry around it. For example, the Prophet oscillator mixer and its Poly-Mod taps belong to that voice design. A generic oscillator’s name alone cannot supply that wiring. See the [component fidelity review](../research/instruments/PROPHET_PATCH_REVIEW.md).
+
+**Playing and editing.** Selecting an architecture should make it playable immediately. Selecting a sound should recall the original instrument’s switchable paths, including hard sync, within that architecture. Opening the rack should reveal the actual modules and connections. Replacing the filter or inserting a resonator creates a custom derivative the player can save, reuse as an architecture, and make sounds for. The original architecture remains independently available.
+
+**Recall.** Give the architecture a stable identity and revision, and stable identities to module roles such as oscillator A and filter envelope. Save each sound with its resolved rack so a later revision or missing library architecture cannot silently change an existing performance. Existing patches without an architecture continue to load as ordinary racks.
+
+**First case.** The six existing Prophet patches are complete racks with known departures from the Rev 3. The first architecture implementation should expose an initialised Rev 3 voice and two contrasting sounds from the same definition. Verify that loading a sound directly produces the same graph settings and audio as choosing the architecture and then that sound. Check standalone and VST3 recall, and confirm that its component modules can also be used in an unrelated rack.
+
 ## Proposed preset and direct-patching workflow — request 27
 
 Use one saved routing graph for both playable instrument presets and direct
