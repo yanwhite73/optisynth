@@ -231,3 +231,7 @@ The [organic percussion study](modules/ORGANIC_PERCUSSION.md) covers bubble synt
 
 [DRUM_MACHINE_RESEARCH.md](instruments/DRUM_MACHINE_RESEARCH.md) covers Yan's techno sets (layered kicks, hats built from noise-tail and overtone layers, sliced recordings, delay in every set) and his notes. It also draws on study notes from the scanned *Secrets of Techno Production*, the existing Optisynth drum parts, Microtonic, Battery, Grids (GPL, method only), Elektron conditions, tala structure and licences. The design is [DRUM_MACHINE.md](../architecture/DRUM_MACHINE.md).
 
+
+## Patch examples and tutorials
+
+The [module patch reference catalogue](modules/PATCH_REFERENCES.md) links to downloadable Rack and MetaModule examples, hardware patch sheets and recorded performances. It includes a Rings snare comparison, clocked delays, Berlin-school ostinatos and examples of sequencing timbre independently of pitch.

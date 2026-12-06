@@ -2959,3 +2959,9 @@ And also some diagnostic patches starting from simple to building a more complex
 ```text
 you may also be able to check the compiled code of various vcv rack devices
 ```
+
+## 315 — Online patch examples and tutorials
+
+```text
+what can you find about reference, example or tutorial patches for mutable and other devices online?
+```

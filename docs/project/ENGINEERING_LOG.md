@@ -2553,3 +2553,7 @@ Ran the default suite against main at `0ccb385`. It exited successfully with 1,1
 ### 6 December 2026 — Diagnostic listening patches and VCV comparison (313–314)
 
 Installed six editable patches in the Diagnostics subfolder of the preset library. They progress from A3 to a clocked stereo call and response. The installed app rendered all six. The right answer's delay measured 125.00 ms and its filter sweep 24.4 dB. Removing the right cable preserved the left audio. The independent reference for the final patch agreed within 0.19 dB on settled note levels. The VCV comparison includes two host patches and read-only measurements of the installed Audible Instruments binary. A full Rack host capture remains unverified. [Guide, audio and reproduction](../verification/DIAGNOSTIC_PATCHES.md)
+
+### 6 December 2026 — Published patch references (315)
+
+Catalogued creator-supplied patches, recordings and manufacturer recipes, including a Rings module preset and a DLD example with a specified harp input. Each entry identifies what is available and what can be isolated or listened for in Optisynth. The source pages were checked. Playback and matching captures remain open. [Patch references](../research/modules/PATCH_REFERENCES.md)
