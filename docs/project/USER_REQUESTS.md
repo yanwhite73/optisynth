@@ -3134,3 +3134,9 @@ just continue I will review more presets later
 ```text
 dont need to ask about installing presets, but reference presets could have theirown folder
 ```
+
+## 336 — How Arturia and u-he model voltage behaviour
+
+```text
+how much do you think sampling and modeling of complex voltage behaviour is used by arturia/u-he and how can we approach that
+```
