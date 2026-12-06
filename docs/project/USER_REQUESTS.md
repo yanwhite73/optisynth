@@ -3096,3 +3096,9 @@ I would also add to that a contenter for something like chromaphone, pigments or
 and some kind of sample playback instrument too, which contains good electric pianos
 the drum machine voices also need a ton of work
 ```
+
+## 331 — Focus on the classic synth voices, then Buchla wavefolding
+
+```text
+focus on the synth voices for now - oberheim, prophet, moog, and then buchla modules with wavefolding
+```

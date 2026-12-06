@@ -50,6 +50,10 @@ build/test_graph_asan: src/modular/graph.cpp src/modular/graph.h tests/test_grap
 asan-graph: build/test_graph_asan
 	./build/test_graph_asan
 
+build/reference/patch_render: $(MODULAR) $(MODHEADERS) tools/reference_render/patch_render.cpp | build
+	mkdir -p build/reference
+	$(CXX) $(CXXFLAGS) $(MODFLAGS) -o $@ $(MODULAR) tools/reference_render/patch_render.cpp
+
 build/test_modular: $(MODULAR) $(MODHEADERS) tests/test_modular.cpp tests/sample_checks.h | build
 	$(CXX) $(CXXFLAGS) $(MODFLAGS) -o $@ $(MODULAR) tests/test_modular.cpp
 

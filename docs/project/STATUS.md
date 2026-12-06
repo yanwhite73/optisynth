@@ -10,6 +10,8 @@
 
 **Open playback report (311).** Applying a Probability variation produced one audible note in Yan’s session. A four-loop test of the pictured variation produced 14 measured pitches. The affected rack has yet to be identified. [Investigation](ENGINEERING_LOG.md#5-december-2026--audible-pitches-after-probability-apply-311)
 
+**Active voice work (request 331).** Oberheim first, then Prophet-5 Rev 3, Moog and Buchla wavefolding modules. The sampled keyboard and drum-voice plans are parked for now. The first Oberheim filter study is playable from Browse under **SEM filter study - Reed pair**. [Order, measurements and next comparison](../research/instruments/CLASSIC_PLAYABLE_PATCHES.md#component-work-in-playing-order-request-331)
+
 **Standing programme:** faithful reproductions of sophisticated modules. See
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).

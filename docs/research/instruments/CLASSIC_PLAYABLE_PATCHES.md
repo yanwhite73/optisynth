@@ -92,3 +92,18 @@ Earlier versions of the fitter compared brightness during silence and took the b
 **Next:** Oberheim (Matrix-12 Vintage Factory and SEM V2 references), then Moog, which needs a ladder filter first.
 
 The [independent review of the shipped Prophet patches](PROPHET_PATCH_REVIEW.md) compares these template distances with the final dry and wet graphs and identifies two timbre mismatches.
+
+## Component work in playing order (request 331)
+
+1. **Oberheim.** Start with the SEM-1A two-pole multimode filter. Compare oscillator waveform mixing and the discrete envelopes with release following decay as the voice takes shape. Keep the Xpander/Matrix-12 work distinct. Its CEM3372 filter with selectable pole combinations and its digital envelopes are a different architecture. [Circuit studies by instrument](CLASSIC_PAD_ARCHITECTURE.md)
+2. **Prophet-5 Rev 3.** Resolve the oscillator B audio and Poly-Mod mixes and cutoff-CV response. Verify oscillator, mixer, filter and envelopes individually before calibrating additional sound presets. [Component review](PROPHET_PATCH_REVIEW.md)
+3. **Moog.** Use the Minimoog Model D signal path for the first voice. Establish the mixer input levels and transistor ladder response, resonance and overload before fitting bass or lead programmes. The ladder remains a separate patchable module.
+4. **Buchla.** Start with the 259 timbre circuit as a patchable wavefolder, then use it in a complex oscillator voice. Compare the input/output curve, fold thresholds, harmonic growth and aliasing as the input level increases. The paper models five parallel folding stages and a direct path. [Esqueda et al., Virtual Analog Buchla 259 Wavefolder](https://dafx.de/paper-archive/2017/papers/DAFx17_paper_82.pdf)
+
+### First Oberheim filter check
+
+The standalone’s **SEM filter study - Reed pair** uses a dry, monophonic saw and pulse to audition the rack’s existing SEM-style filter. The panel puts the mode sweep, band-pass switch, cutoff, resonance and filter envelope together. The rack oscillators supply an audition signal. The patch does not establish a discrete SEM oscillator or envelope recreation. The installed standalone parsed the saved rack offline. Three keyboard pitches produced audio through all four settings, with peaks of 0.059–0.145 after patch gain. [Playable rack](../../../patches/classic-voices/SEM%20filter%20study%20-%20Reed%20pair.optisynth)
+
+The separate [filter probe](../../../tools/reference_render/sem_filter_probe.py) compares steady sine fundamentals with and without the filter at 48 kHz. It measures 48 filtered cases, covering four modes, three pitches, two input levels and two resonance settings. Cutoff is 880 Hz, quality is 2×, drive is zero and tracking and modulation are disabled. At resonance zero and input 0.01, low-pass gain at 110/880/7040 Hz was −0.13/−6.02/−36.56 dB; high-pass was −36.26/−6.02/−0.13 dB. The centre notch at 880 Hz was −108.31 dB on this coherent sine. With resonance at 0.8 it was −32.61 dB at input 0.01, then −8.29 dB at input 0.5. These figures measure the fundamental; harmonics from nonlinear operation are outside that bin.
+
+Reproduce with `make build/reference/patch_render` followed by `python3 tools/reference_render/sem_filter_probe.py` under the workload launcher. Receipts are in `build/reviews/classic-voices-331/`. Next compare the response and harmonics at matched levels on a known SEM, or on an explicitly identified software reference. The measurements here characterise Optisynth alone.

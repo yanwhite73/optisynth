@@ -1,0 +1,243 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.32,
+  "tempo": 120,
+  "view": "panel",
+  "info": {
+    "name": "SEM filter study - Reed pair",
+    "description": "Dry monophonic study of the SEM-style two-pole filter. Hold a note and sweep Mode through the centre notch. Band-pass selects the separate band output. Two rack oscillators supply the test voice.",
+    "category": "Keys",
+    "tags": [
+      "Oberheim",
+      "SEM",
+      "filter study",
+      "classic voices"
+    ]
+  },
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "saw",
+      "type": "analog.vco",
+      "parameters": {
+        "saw": 1,
+        "drift": 0.08,
+        "level": 0.48
+      }
+    },
+    {
+      "id": "pulse",
+      "type": "analog.vco",
+      "parameters": {
+        "saw": 0,
+        "pulse": 1,
+        "pulse_width": 0.37,
+        "fine": 3,
+        "drift": 0.08,
+        "level": 0.36
+      }
+    },
+    {
+      "id": "mix",
+      "type": "utility.mix",
+      "parameters": {
+        "gain_a": 0.62,
+        "gain_b": 0.55
+      }
+    },
+    {
+      "id": "filter",
+      "type": "analog.filter",
+      "parameters": {
+        "poles": 0,
+        "mode": 0.08,
+        "band": 0,
+        "cutoff_hz": 820,
+        "resonance": 0.37,
+        "drive": 0,
+        "env_octaves": 1.3,
+        "key_track": 0.45
+      }
+    },
+    {
+      "id": "contour",
+      "type": "analog.env",
+      "parameters": {
+        "attack": 0.035,
+        "decay": 0.28,
+        "sustain": 0.2,
+        "release": 0.28,
+        "velocity": 0
+      }
+    },
+    {
+      "id": "amp",
+      "type": "analog.env",
+      "parameters": {
+        "attack": 0.018,
+        "decay": 0.19,
+        "sustain": 0.76,
+        "release": 0.19,
+        "velocity": 0.22
+      }
+    },
+    {
+      "id": "vca",
+      "type": "analog.vca",
+      "parameters": {
+        "level": 0.85,
+        "drive": 0
+      }
+    },
+    {
+      "id": "voices",
+      "type": "voice.mix",
+      "parameters": {
+        "voices": 1,
+        "level": 1,
+        "spread": 0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "saw",
+        "port": "out"
+      },
+      "to": {
+        "node": "mix",
+        "port": "a"
+      }
+    },
+    {
+      "from": {
+        "node": "pulse",
+        "port": "out"
+      },
+      "to": {
+        "node": "mix",
+        "port": "b"
+      }
+    },
+    {
+      "from": {
+        "node": "mix",
+        "port": "out"
+      },
+      "to": {
+        "node": "filter",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "contour",
+        "port": "out"
+      },
+      "to": {
+        "node": "filter",
+        "port": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "filter",
+        "port": "out"
+      },
+      "to": {
+        "node": "vca",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "amp",
+        "port": "out"
+      },
+      "to": {
+        "node": "vca",
+        "port": "cv"
+      }
+    },
+    {
+      "from": {
+        "node": "vca",
+        "port": "out"
+      },
+      "to": {
+        "node": "voices",
+        "port": "in"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "node": "voices",
+      "port": "out"
+    }
+  ],
+  "modulations": [],
+  "panel": {
+    "style": "slate",
+    "sections": [
+      {
+        "title": "FILTER",
+        "controls": [
+          {
+            "node": "filter",
+            "parameter": "mode",
+            "label": "LP / Notch / HP"
+          },
+          {
+            "node": "filter",
+            "parameter": "band",
+            "label": "Band-pass"
+          },
+          {
+            "node": "filter",
+            "parameter": "cutoff_hz",
+            "label": "Cutoff"
+          },
+          {
+            "node": "filter",
+            "parameter": "resonance",
+            "label": "Resonance"
+          },
+          {
+            "node": "filter",
+            "parameter": "env_octaves",
+            "label": "Envelope amount"
+          }
+        ]
+      },
+      {
+        "title": "OSCILLATOR MIX",
+        "controls": [
+          {
+            "node": "mix",
+            "parameter": "gain_a",
+            "label": "Saw level"
+          },
+          {
+            "node": "mix",
+            "parameter": "gain_b",
+            "label": "Pulse level"
+          },
+          {
+            "node": "pulse",
+            "parameter": "pulse_width",
+            "label": "Pulse width"
+          },
+          {
+            "node": "pulse",
+            "parameter": "fine",
+            "label": "Detune"
+          }
+        ]
+      }
+    ]
+  }
+}
