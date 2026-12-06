@@ -11,6 +11,8 @@ Optidrummer, the drum machine (requests 224, 227–230): [concept, prototype des
 
 [Independent musical roadmap review](project/MUSICAL_ROADMAP_20261129.md) covers the next playable patch studies, module priorities, sequencer instruments and percussion comparisons.
 
+[Diagnostic listening patches](verification/DIAGNOSTIC_PATCHES.md) cover tuning, note events, gates, stereo branches, delay and modulation, with VCV companion patches.
+
 App delivery uses one stable location; the workflow and request 53 correction are
 in [AGENTS](../AGENTS.md#build-delivery-discipline) and
 [the engineering log](project/ENGINEERING_LOG.md#request-53-inconsistent-app-delivery--19-november-2026).

@@ -1,0 +1,349 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.35,
+  "tempo": 120,
+  "usePatchTempo": true,
+  "info": {
+    "name": "Diagnostic 06 - Breathing answer",
+    "category": "Sequence",
+    "description": "The right offbeat answer dulls and brightens over four seconds. The low left voice holds steady. Bypass the filter movement to hear its fixed cutoff.",
+    "tags": [
+      "diagnostic",
+      "signal-flow"
+    ]
+  },
+  "view": "modular",
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "sequence",
+      "type": "seq.probability",
+      "parameters": {
+        "length": 4,
+        "division": 2,
+        "scale": 2,
+        "root": 9,
+        "octave": 4,
+        "gate": 1,
+        "swing": 0,
+        "density": 1,
+        "step1_weight1": 100,
+        "step1_weight2": 0,
+        "step1_weight3": 0,
+        "step1_weight4": 0,
+        "step1_weight5": 0,
+        "step1_weight6": 0,
+        "step1_weight7": 0,
+        "step1_weight8": 0,
+        "step1_weight9": 0,
+        "step1_weight10": 0,
+        "step1_weight11": 0,
+        "step1_weight12": 0,
+        "step1_weight13": 0,
+        "step1_weight14": 0,
+        "step1_weight15": 0,
+        "step1_weight16": 0,
+        "step1_velocity": 1,
+        "step1_chance": 1,
+        "step1_gate": 0.32,
+        "step2_weight1": 0,
+        "step2_weight2": 0,
+        "step2_weight3": 100,
+        "step2_weight4": 0,
+        "step2_weight5": 0,
+        "step2_weight6": 0,
+        "step2_weight7": 0,
+        "step2_weight8": 0,
+        "step2_weight9": 0,
+        "step2_weight10": 0,
+        "step2_weight11": 0,
+        "step2_weight12": 0,
+        "step2_weight13": 0,
+        "step2_weight14": 0,
+        "step2_weight15": 0,
+        "step2_weight16": 0,
+        "step2_velocity": 1,
+        "step2_chance": 1,
+        "step2_gate": 0.32,
+        "step3_weight1": 0,
+        "step3_weight2": 0,
+        "step3_weight3": 0,
+        "step3_weight4": 0,
+        "step3_weight5": 100,
+        "step3_weight6": 0,
+        "step3_weight7": 0,
+        "step3_weight8": 0,
+        "step3_weight9": 0,
+        "step3_weight10": 0,
+        "step3_weight11": 0,
+        "step3_weight12": 0,
+        "step3_weight13": 0,
+        "step3_weight14": 0,
+        "step3_weight15": 0,
+        "step3_weight16": 0,
+        "step3_velocity": 1,
+        "step3_chance": 1,
+        "step3_gate": 0.32,
+        "step4_weight1": 0,
+        "step4_weight2": 0,
+        "step4_weight3": 100,
+        "step4_weight4": 0,
+        "step4_weight5": 0,
+        "step4_weight6": 0,
+        "step4_weight7": 0,
+        "step4_weight8": 0,
+        "step4_weight9": 0,
+        "step4_weight10": 0,
+        "step4_weight11": 0,
+        "step4_weight12": 0,
+        "step4_weight13": 0,
+        "step4_weight14": 0,
+        "step4_weight15": 0,
+        "step4_weight16": 0,
+        "step4_velocity": 1,
+        "step4_chance": 1,
+        "step4_gate": 0.32
+      }
+    },
+    {
+      "id": "lower",
+      "type": "osc.sine",
+      "parameters": {
+        "level": 0.4
+      }
+    },
+    {
+      "id": "envelope",
+      "type": "spectral.adsr",
+      "parameters": {
+        "attack": 0.006,
+        "decay": 0.015,
+        "sustain": 0.85,
+        "release": 0.035
+      }
+    },
+    {
+      "id": "low_vca",
+      "type": "utility.vca",
+      "parameters": {}
+    },
+    {
+      "id": "upper",
+      "type": "osc.sine",
+      "parameters": {
+        "transpose": 12,
+        "level": 0.26
+      }
+    },
+    {
+      "id": "high_vca",
+      "type": "utility.vca",
+      "parameters": {}
+    },
+    {
+      "id": "breath",
+      "type": "mod.lfo",
+      "parameters": {
+        "rate": 0.25,
+        "depth": 1
+      }
+    },
+    {
+      "id": "filter",
+      "type": "filter.morph",
+      "parameters": {
+        "cutoff_hz": 450,
+        "resonance": 0.707,
+        "morph": 0
+      }
+    },
+    {
+      "id": "answer",
+      "type": "fx.delay",
+      "parameters": {
+        "mix": 1,
+        "time_l_ms": 125,
+        "time_r_ms": 125,
+        "feedback": 0
+      }
+    },
+    {
+      "id": "send",
+      "type": "utility.stereo",
+      "parameters": {}
+    },
+    {
+      "id": "return",
+      "type": "utility.downmix",
+      "parameters": {}
+    },
+    {
+      "id": "stereo",
+      "type": "utility.stereo",
+      "parameters": {}
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "sequence",
+        "port": "notes"
+      },
+      "to": {
+        "node": "lower",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "sequence",
+        "port": "notes"
+      },
+      "to": {
+        "node": "envelope",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "lower",
+        "port": "out"
+      },
+      "to": {
+        "node": "low_vca",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "envelope",
+        "port": "out"
+      },
+      "to": {
+        "node": "low_vca",
+        "port": "gain"
+      }
+    },
+    {
+      "from": {
+        "node": "sequence",
+        "port": "notes"
+      },
+      "to": {
+        "node": "upper",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "upper",
+        "port": "out"
+      },
+      "to": {
+        "node": "high_vca",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "envelope",
+        "port": "out"
+      },
+      "to": {
+        "node": "high_vca",
+        "port": "gain"
+      }
+    },
+    {
+      "from": {
+        "node": "high_vca",
+        "port": "out"
+      },
+      "to": {
+        "node": "filter",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "filter",
+        "port": "out"
+      },
+      "to": {
+        "node": "send",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "node": "filter",
+        "port": "out"
+      },
+      "to": {
+        "node": "send",
+        "port": "right"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "port": "out"
+      },
+      "to": {
+        "node": "answer",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "answer",
+        "port": "out"
+      },
+      "to": {
+        "node": "return",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "low_vca",
+        "port": "out"
+      },
+      "to": {
+        "node": "stereo",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "node": "return",
+        "port": "out"
+      },
+      "to": {
+        "node": "stereo",
+        "port": "right"
+      }
+    }
+  ],
+  "modulations": [
+    {
+      "from": {
+        "node": "breath",
+        "port": "out"
+      },
+      "to": {
+        "node": "filter",
+        "port": "cutoff_hz"
+      },
+      "amount": 0.21
+    }
+  ],
+  "outputs": [
+    {
+      "node": "stereo",
+      "port": "out"
+    }
+  ]
+}

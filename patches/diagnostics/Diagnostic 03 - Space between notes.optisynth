@@ -1,0 +1,182 @@
+{
+  "format": "optisynth.rack",
+  "version": 6,
+  "gain": 0.35,
+  "tempo": 120,
+  "usePatchTempo": true,
+  "info": {
+    "name": "Diagnostic 03 - Space between notes",
+    "category": "Sequence",
+    "description": "The same four pitches with a short attack and a clear gap after each. The note gate drives the shared ADSR and VCA.",
+    "tags": [
+      "diagnostic",
+      "signal-flow"
+    ]
+  },
+  "view": "modular",
+  "samples": {},
+  "spectral": {},
+  "nodes": [
+    {
+      "id": "sequence",
+      "type": "seq.probability",
+      "parameters": {
+        "length": 4,
+        "division": 2,
+        "scale": 2,
+        "root": 9,
+        "octave": 4,
+        "gate": 1,
+        "swing": 0,
+        "density": 1,
+        "step1_weight1": 100,
+        "step1_weight2": 0,
+        "step1_weight3": 0,
+        "step1_weight4": 0,
+        "step1_weight5": 0,
+        "step1_weight6": 0,
+        "step1_weight7": 0,
+        "step1_weight8": 0,
+        "step1_weight9": 0,
+        "step1_weight10": 0,
+        "step1_weight11": 0,
+        "step1_weight12": 0,
+        "step1_weight13": 0,
+        "step1_weight14": 0,
+        "step1_weight15": 0,
+        "step1_weight16": 0,
+        "step1_velocity": 1,
+        "step1_chance": 1,
+        "step1_gate": 0.32,
+        "step2_weight1": 0,
+        "step2_weight2": 0,
+        "step2_weight3": 100,
+        "step2_weight4": 0,
+        "step2_weight5": 0,
+        "step2_weight6": 0,
+        "step2_weight7": 0,
+        "step2_weight8": 0,
+        "step2_weight9": 0,
+        "step2_weight10": 0,
+        "step2_weight11": 0,
+        "step2_weight12": 0,
+        "step2_weight13": 0,
+        "step2_weight14": 0,
+        "step2_weight15": 0,
+        "step2_weight16": 0,
+        "step2_velocity": 1,
+        "step2_chance": 1,
+        "step2_gate": 0.32,
+        "step3_weight1": 0,
+        "step3_weight2": 0,
+        "step3_weight3": 0,
+        "step3_weight4": 0,
+        "step3_weight5": 100,
+        "step3_weight6": 0,
+        "step3_weight7": 0,
+        "step3_weight8": 0,
+        "step3_weight9": 0,
+        "step3_weight10": 0,
+        "step3_weight11": 0,
+        "step3_weight12": 0,
+        "step3_weight13": 0,
+        "step3_weight14": 0,
+        "step3_weight15": 0,
+        "step3_weight16": 0,
+        "step3_velocity": 1,
+        "step3_chance": 1,
+        "step3_gate": 0.32,
+        "step4_weight1": 0,
+        "step4_weight2": 0,
+        "step4_weight3": 100,
+        "step4_weight4": 0,
+        "step4_weight5": 0,
+        "step4_weight6": 0,
+        "step4_weight7": 0,
+        "step4_weight8": 0,
+        "step4_weight9": 0,
+        "step4_weight10": 0,
+        "step4_weight11": 0,
+        "step4_weight12": 0,
+        "step4_weight13": 0,
+        "step4_weight14": 0,
+        "step4_weight15": 0,
+        "step4_weight16": 0,
+        "step4_velocity": 1,
+        "step4_chance": 1,
+        "step4_gate": 0.32
+      }
+    },
+    {
+      "id": "lower",
+      "type": "osc.sine",
+      "parameters": {
+        "level": 0.4
+      }
+    },
+    {
+      "id": "envelope",
+      "type": "spectral.adsr",
+      "parameters": {
+        "attack": 0.006,
+        "decay": 0.015,
+        "sustain": 0.85,
+        "release": 0.035
+      }
+    },
+    {
+      "id": "low_vca",
+      "type": "utility.vca",
+      "parameters": {}
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "sequence",
+        "port": "notes"
+      },
+      "to": {
+        "node": "lower",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "sequence",
+        "port": "notes"
+      },
+      "to": {
+        "node": "envelope",
+        "port": "notes"
+      }
+    },
+    {
+      "from": {
+        "node": "lower",
+        "port": "out"
+      },
+      "to": {
+        "node": "low_vca",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "node": "envelope",
+        "port": "out"
+      },
+      "to": {
+        "node": "low_vca",
+        "port": "gain"
+      }
+    }
+  ],
+  "modulations": [],
+  "outputs": [
+    {
+      "node": "low_vca",
+      "port": "out"
+    }
+  ]
+}

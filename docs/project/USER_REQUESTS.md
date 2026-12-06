@@ -2947,3 +2947,15 @@ i clicked apply and then could hear only one note
 ```text
 are there reliable tests for all modules, functionality and routing?
 ```
+
+## 313 — Graduated diagnostic patches and independent listening references
+
+```text
+And also some diagnostic patches starting from simple to building a more complex patch with some kind of baseline for what it should sound like, eg comparing to vcv rack
+```
+
+## 314 — Inspect compiled VCV devices as reference evidence
+
+```text
+you may also be able to check the compiled code of various vcv rack devices
+```
