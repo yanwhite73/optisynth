@@ -117,3 +117,15 @@ Recorded before their first load. They are used the same way as the three above:
 | CS-80 V3 | `aumu` `CSV3` `Artu` | 199169 | Yes |
 
 Read only from the bundles: the `Info.plist` component entries. The writes, network and MIDI behaviour are assumed to match the three instruments documented above (same vendor, same framework), and the `lsof` and file checks will confirm it on the first render. Risk if that assumption is wrong: the same as above.
+
+## SEM V2 listening A/B (request 332)
+
+Yan has the software recreations and wants the comparison to be part of development. His feedback can address which sounds he would use. Supply both sides when judging fidelity. SEM V2, Matrix-12 V2, Prophet V3, Mini V3, Modular V3 and Buchla Easel V were present as VST3 bundles. This study ran SEM V2 through its installed Audio Unit with the existing offline host. Easel V is a reference for the Music Easel. The planned 259 wavefolder has its own circuit reference.
+
+[Play the five A/B pairs](../../../build/auditions/sem-ab-332/SEM%20V2%20and%20Optisynth.wav). Arturia plays first and Optisynth second in every pair. Pair starts are 0.00 s (open saw), 5.63 s (low-pass), 11.26 s (notch region), 16.90 s (high-pass) and 22.53 s (band-pass). Each side plays C3, E3, G3 and held B3 at velocity 100. The recording is stereo, 48 kHz, 24-bit. Gain was matched once using the open saw’s held B3 and retained through all modes. Files are local listening material.
+
+The offline host loaded the whole Arturia factory programme *Init Voice 1 (Sawtooth Wave)*, verified the returned name and set filter controls in memory. Its own parameter display maps 0.55 cutoff to 992 Hz. Optisynth used a single saw, the rack’s two-pole filter, an amp envelope and a VCA. Resonance was zero and filter modulation neutral. A single oscillator keeps the source and filter differences easier to hear than in the two-oscillator Reed pair preset. The source and amp still belong to each instrument. These are complete voice outputs.
+
+On held B3, the twelfth harmonic (about 2.96 kHz) in low-pass fell 24 dB in SEM V2 and 20 dB in Optisynth relative to each instrument’s open setting. In the notch-region pair the fourth harmonic (about 988 Hz) fell about 22 dB in SEM V2 and 39 dB in Optisynth. Effective knob alignment matters. A 21-setting SEM V2 sweep found about 34 dB of attenuation at this same harmonic. [Play the closer notch comparison](../../../build/auditions/sem-ab-332/Notch%20comparison.wav). This second clip chooses the tested reference setting closest on that one partial. It does not optimise the rest of the phrase or establish deepest possible notch.
+
+Reproduce with the [SEM A/B script](../../../tools/reference_render/sem_ab.py) using `--sweep` under the workload launcher. Per-condition recordings, parameter-display probes, host receipts and the latest comparison values live in `build/studies/sem-ab-332/`. The approved host opens no audio device. Its socket checks at mid-render and at completion observed no sockets. [Arturia SEM V main panel and filter controls](https://downloads.arturia.net/products/sem-v/manual/SEM_V_Manual_3_0_0_EN.pdf#page=39)

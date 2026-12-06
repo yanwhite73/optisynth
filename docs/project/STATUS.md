@@ -12,6 +12,8 @@
 
 **Active voice work (request 331).** Oberheim first, then Prophet-5 Rev 3, Moog and Buchla wavefolding modules. The sampled keyboard and drum-voice plans are parked for now. The first Oberheim filter study is playable from Browse under **SEM filter study - Reed pair**. [Order, measurements and next comparison](../research/instruments/CLASSIC_PLAYABLE_PATCHES.md#component-work-in-playing-order-request-331)
 
+**Reference listening (request 332).** Use Yan’s installed synth recreations for matched offline A/Bs. Supply both sounds and measured differences. Yan can judge musical preference without needing to recognise a vintage instrument from memory. [First SEM V2 A/B](../research/instruments/ARTURIA_REFERENCE_COMPARISON.md#sem-v2-listening-ab-request-332)
+
 **Standing programme:** faithful reproductions of sophisticated modules. See
 [MODULE_PROGRAMME.md](MODULE_PROGRAMME.md) for the order, the criteria for done,
 and the current status. It is not cancelled by later requests (request 136).

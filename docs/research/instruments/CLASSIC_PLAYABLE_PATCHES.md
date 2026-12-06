@@ -39,7 +39,7 @@ For each target:
    - stereo width and level.
 4. **Adjust and repeat.** Record the remaining differences rather than hide them.
 
-Listening is Yan's. The measurements only show whether a patch is moving towards the reference.
+Use Yan’s installed recreations as the practical reference. Render the same notes on both instruments, explain the level match and compare the results before asking for a musical preference. Where they differ, identify the setting and sound in question. Label measurements from hardware separately if any become available. [SEM V2 listening A/B](ARTURIA_REFERENCE_COMPARISON.md#sem-v2-listening-ab-request-332)
 
 ## Module gaps
 

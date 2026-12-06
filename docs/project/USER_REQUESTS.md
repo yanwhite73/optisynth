@@ -3102,3 +3102,9 @@ the drum machine voices also need a ton of work
 ```text
 focus on the synth voices for now - oberheim, prophet, moog, and then buchla modules with wavefolding
 ```
+
+## 332 — Use the installed synth recreations for A/B comparisons
+
+```text
+dont assume I have a perfect idea of what the patch should sound like. I dont own these instruments, only vst recreations. You could use those to a/b
+```
