@@ -3083,3 +3083,9 @@ Assess Rev 3 oscillator, mixer, filter, envelope and amplifier behaviour individ
 ```text
 those can be compnents that are named according to their source, and arranged in presets that represent recreations of classic hardware synths - so both instruments with a pre-arranged architecture and modules. This would represent another layer of presets, eg architecture/classic synth recreation
 ```
+
+## 329 — Pre-arranged contemporary instruments
+
+```text
+I would also add to that a contenter for something like chromaphone, pigments or some other advanced granular synthesizer with pre-arranged modules
+```

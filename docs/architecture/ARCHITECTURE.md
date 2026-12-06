@@ -185,6 +185,18 @@ A source name identifies the design being modelled. Record which behaviour is co
 
 **First case.** The six existing Prophet patches are complete racks with known departures from the Rev 3. The first architecture implementation should expose an initialised Rev 3 voice and two contrasting sounds from the same definition. Verify that loading a sound directly produces the same graph settings and audio as choosing the architecture and then that sound. Check standalone and VST3 recall, and confirm that its component modules can also be used in an unrelated rack.
 
+### Original Optisynth instruments (request 329)
+
+A second branch under Architectures holds contemporary instruments designed for Optisynth. Each has a prewired rack, an instrument-specific playing panel, its own sound presets, and a way to open the modules and cables. The following are candidate architectures. The manufacturer references describe design precedents.
+
+| Instrument | Playing surface and signal path | Existing parts and work to establish |
+| --- | --- | --- |
+| Acoustic resonators | Mix a mallet and noise exciter into two tuned bodies. Expose hardness, strike position, damping, tuning and coupling. Let the player hear each body alone. | Aether and Halo provide starting points for excitation and resonance. Chromaphone models energy transfer in both directions between coupled bodies. That requires a coupled model with verified decay and energy exchange. Two rack resonators in series only model one-way excitation. [AAS manual, resonator module](https://www.applied-acoustics.com/chromaphone-3/manual/) |
+| Hybrid keyboard synth | Two selectable engines share the keyboard. Blend them, route them through two filters in series or parallel, and show modulation depths on the selected engine’s controls. | Start with a Grain sampler for a recorded attack and an analogue or Weft voice for the sustain. The front panel should follow each engine selection and keep the mix and modulation controls in place. [Pigments architecture](https://www.arturia.com/store/us/software-instruments/arturia-originals/pigments) |
+| Granular instrument | Two independent grain streams read a recording. Show their playheads on the waveform. Give each stream position, scan speed, grain size, density, pitch and spread. Crossfade the streams and optionally send one through a resonator. | Two Grain sampler instances provide the existing per-voice grain scheduling and sample playback. The instrument needs a shared sample-selection workflow, a two-stream display and a polyphony/CPU check. Only active streams and processors should run. [Grain sampler contract](GRAIN_SAMPLER.md) · [Steinberg Padshop manual](https://download.steinberg.net/downloads_software/VSTi_Padshop/1.1.0.134/Operation_Manual.pdf) · [Kaivo signal flow](https://madronalabs.com/media/kaivo/KaivoManual.pdf#page=35) |
+
+The granular candidate can demonstrate the architecture layer using a single supplied or user-owned recording. One preset should give a struck sound with a brief pitched decay. Another should scan the same recording slowly into a sustained pad. The player can solo either stream, hear what each control changes, open the rack and save a derivative. Keep the classic recreation and contemporary instrument work independently selectable.
+
 ## Proposed preset and direct-patching workflow — request 27
 
 Use one saved routing graph for both playable instrument presets and direct
