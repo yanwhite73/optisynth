@@ -2941,3 +2941,9 @@ The screenshot reads “Kept current patch: Unknown modulation destination.”
 ```text
 i clicked apply and then could hear only one note
 ```
+
+## 312 — Reliability of module, functionality and routing tests
+
+```text
+are there reliable tests for all modules, functionality and routing?
+```
