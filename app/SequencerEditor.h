@@ -58,7 +58,7 @@ public:
     bool performanceHasFocus()const{return fullEditor_&&fullEditor_->hasKeyboardFocus(true);}
     PatternEditor* openPerformanceEditor(bool visible=true){
         if(type_!="seq.pattern")return nullptr;
-        if(!window_){fullEditor_=new PatternEditor(values_,handle_,[this](const std::string& id,float value){change(id,value);});fullEditor_->getTempo=[this]{return getTempo?getTempo():120.;};fullEditor_->changeTempo=[this](double v){if(changeTempo)changeTempo(v);};fullEditor_->onPlay=[this]{if(onPlay)onPlay();};fullEditor_->onRestart=[this]{if(onRestart)onRestart();};window_=std::make_unique<PatternWindow>(fullEditor_);}
+        if(!window_){fullEditor_=new PatternEditor(values_,handle_,[this](const std::string& id,float value){change(id,value);});fullEditor_->getTempo=[this]{return getTempo?getTempo():120.;};fullEditor_->changeTempo=[this](double v){if(changeTempo)changeTempo(v);};fullEditor_->onPlay=[this]{if(onPlay)onPlay();};fullEditor_->onRestart=[this]{if(onRestart)onRestart();};window_=std::make_unique<PatternWindow>(*this,fullEditor_);}
         fullEditor_->setTempoDisplay(getTempo?getTempo():120.);fullEditor_->setTransportActive(transportActive_);window_->setVisible(visible);if(visible)window_->toFront(true);return fullEditor_;
     }
     void resized()override{

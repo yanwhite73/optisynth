@@ -1,4 +1,5 @@
 #pragma once
+#include "RackToolWindow.h"
 #include "Theme.h"
 #include "PlayingKeys.h"
 #include <JuceHeader.h>
@@ -189,10 +190,9 @@ private:
     void timerCallback()override{if(getTempo)setTempo(getTempo());repaint();}
 };
 
-class ReferenceSequenceWindow final:public juce::DocumentWindow {
+class ReferenceSequenceWindow final:public optiui::RackToolWindow {
 public:
-    ReferenceSequenceWindow(const juce::String& title,ReferenceSequencerEditor* editor):DocumentWindow(title,juce::Colour(0xff131e28),DocumentWindow::closeButton){setUsingNativeTitleBar(true);setContentOwned(editor,true);setResizable(true,false);setResizeLimits(1120,820,1800,1200);centreWithSize(1220,860);}
-    void closeButtonPressed()override{setVisible(false);}
+    ReferenceSequenceWindow(juce::Component& opener, const juce::String& title,ReferenceSequencerEditor* editor): RackToolWindow(opener,title,juce::Colour(0xff131e28)){setContentOwned(editor,true);setResizable(true,false);setResizeLimits(1120,820,1800,1200);positionTool(1220,860);}
 };
 class ReferenceSequenceLauncher final:public juce::Component,private juce::Timer {
 public:
@@ -204,7 +204,7 @@ public:
     void setActive(bool a){active_=a;if(editor_)editor_->setActive(a);repaint();}
     bool isEditorOpen() const { return window_ && window_->isVisible(); }
     bool hasEditorFocus()const{return editor_&&editor_->hasKeyboardFocus(true);}
-    ReferenceSequencerEditor* openEditor(){if(!window_){editor_=new ReferenceSequencerEditor(type_,values_,controls_);editor_->parameterChanged=[this](const std::string& id,float v){values_[id]=v;if(parameterChanged)parameterChanged(id,v);};editor_->onPlay=[this]{if(onPlay)onPlay();};editor_->getTempo=[this]{return getTempo?getTempo():120.;};editor_->changeTempo=[this](double v){if(changeTempo)changeTempo(v);};window_=std::make_unique<ReferenceSequenceWindow>(type_=="seq.orbit"?"Optisynth / Orbit":"Optisynth / Probability",editor_);}editor_->setActive(active_);editor_->setTempo(getTempo?getTempo():120.);window_->setVisible(true);window_->toFront(true);return editor_;}
+    ReferenceSequencerEditor* openEditor(){if(!window_){editor_=new ReferenceSequencerEditor(type_,values_,controls_);editor_->parameterChanged=[this](const std::string& id,float v){values_[id]=v;if(parameterChanged)parameterChanged(id,v);};editor_->onPlay=[this]{if(onPlay)onPlay();};editor_->getTempo=[this]{return getTempo?getTempo():120.;};editor_->changeTempo=[this](double v){if(changeTempo)changeTempo(v);};window_=std::make_unique<ReferenceSequenceWindow>(*this,type_=="seq.orbit"?"Optisynth / Orbit":"Optisynth / Probability",editor_);}editor_->setActive(active_);editor_->setTempo(getTempo?getTempo():120.);window_->setVisible(true);window_->toFront(true);return editor_;}
     void resized()override{open_.setBounds(5,getHeight()-40,getWidth()-10,35);}
     void paint(juce::Graphics& g)override{
         g.fillAll(juce::Colour(0xff14232b));const auto display=controls_?controls_->referenceSequence:nullptr;

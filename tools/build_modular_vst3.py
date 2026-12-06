@@ -18,7 +18,7 @@ project_dir = out / ('host-project' if args.host else 'project')
 project_dir.mkdir(parents=True, exist_ok=True)
 app = ET.parse(root / 'app/OptisynthApp.jucer').getroot()
 project = ET.Element('JUCERPROJECT', id='OsmH01' if args.host else 'OsmV01', name=name,
-                     projectType='consoleapp' if args.host else 'audioplug', version='0.1.7',
+                     projectType='consoleapp' if args.host else 'audioplug', version='0.1.8',
                      companyName='Yan White', bundleIdentifier='com.yanwhite.optisynth.' + ('hostcheck' if args.host else 'modular'),
                      useAppConfig='0', addUsingNamespaceToJuceHeader='0', cppLanguageStandard='17',
                      jucerFormatVersion='1')

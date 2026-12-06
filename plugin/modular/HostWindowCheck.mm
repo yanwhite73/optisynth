@@ -58,6 +58,10 @@ public:
         }
         throw std::runtime_error("Accessible rack control missing");
     }
+    void press(NSString* title){
+        require([findControl(title) accessibilityPerformPress],"Control rejected a press");
+        dispatchFor(.12);
+    }
     void setGain(double gain){
         id slider=findControl(@"Selected patch volume",NSAccessibilitySliderRole);
         require([[slider accessibilityRole] isEqualToString:NSAccessibilitySliderRole],"Gain control is missing");
@@ -154,6 +158,40 @@ void checkHostWindow(juce::AudioPluginInstance& plugin,const juce::File& folder,
     }
     std::cout<<"PASS native editor attachment, patch tempo selection and BPM recall, resize, filter bypass, gain edit "<<initialGain<<" -> "<<editedGain
              <<", close/reopen and live rack state restore\n";
+}
+
+void checkRackTools(juce::AudioPluginInstance& plugin,const juce::File& folder,std::function<juce::var()> state){
+    Window window(plugin);
+    window.press(@"Modular rack: every module, socket and route");
+    window.press(@"Matrix");
+    window.press(@"Movements");
+    window.findControl(@"Cables");
+    window.capture(folder.getChildFile("matrix.png"));
+    window.press(@"Close Optisynth patch matrix");
+    window.press(@"Open the sequencer window (the first sequencer in this patch)");
+    window.findControl(@"New melody");
+    window.resize(760,540);
+    window.findControl(@"Protect steps");
+    window.capture(folder.getChildFile("sequencer-minimum.png"));
+    window.press(@"Close Optisynth / Pattern editor");
+    window.resize(1320,840);
+    window.press(@"Multi");
+    window.press(@"Layer B: empty. Select it, then load a preset to play it here.");
+    require(int(state()["selected"])==1 && bool(state()["layers"][0]["used"]),"Selecting empty B lost A");
+    window.press(@"A");
+    window.press(@"Browse presets: collections, categories, tags, favourites and search");
+    window.press(@"Multis");
+    window.findControl(@"Save multi...");
+    std::cout<<"PASS hosted Matrix and Sequencer open, resize and close inside the instrument; Multi selects layers and the browser opens Multis\n";
+}
+
+void checkInlineSequencer(juce::AudioPluginInstance& plugin){
+    Window window(plugin);
+    window.press(@"Open the sequencer window (the first sequencer in this patch)");
+    id focus=window.findControl(@"Focus module");
+    require([[focus accessibilityValue] isEqual:@YES] || [[focus accessibilityValue] isEqual:@"On"],
+            "Memory loom shortcut did not focus its module editor");
+    std::cout<<"PASS Memory loom Sequencer shortcut opens its module controls\n";
 }
 
 void assignMovementInWindow(juce::AudioPluginInstance& plugin){

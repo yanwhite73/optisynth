@@ -80,31 +80,33 @@ public:
     }
     void getStateInformation(MemoryBlock& out) override {
         String text;
-        RackDocument doc;
+        var saved;
         {
             const ScopedLock guard(stateLock);
             text=unavailableState;
-            if(text.isEmpty())doc=state.document;
+            if(text.isEmpty())saved=layeredState ? multiState() : rackJSON(state.document);
         }
-        if(text.isEmpty())text=JSON::toString(rackJSON(doc),true);
+        if(text.isEmpty())text=JSON::toString(saved,true);
         out.replaceAll(text.toRawUTF8(),text.getNumBytesAsUTF8());
     }
     void setStateInformation(const void* bytes, int size) override {
         try {
-            if (bytes == nullptr || size <= 0 || size > maxPatchBytes) throw std::invalid_argument("Invalid patch state size");
+            if (bytes == nullptr || size <= 0 || size > 16*1024*1024) throw std::invalid_argument("Invalid patch state size");
             auto text = String::fromUTF8(static_cast<const char*>(bytes), size);
-            auto doc = readRack(JSON::parse(text));
+            const auto root=JSON::parse(text);
+            if(root["format"].toString()=="optisynth-set"){
+                auto next=parseMulti(root,File{});
+                try{installMulti(std::move(next),root);}
+                catch(const std::exception& e){preserveUnavailable(text,e.what());}
+                return;
+            }
+            if(size>maxPatchBytes)throw std::invalid_argument("Rack state too large");
+            auto doc=readRack(root);
             try {
                 install(doc);
             } catch (const std::exception& e) {
                 // Preserve a valid session document even if its external WAV is offline.
-                const ScopedLock guard(stateLock);
-                player.clearLayer(0);
-                state={};
-                state.document=std::move(doc);
-                state.error="Patch unavailable: " + String(e.what());
-                unavailableState=std::move(text);
-                state.revision=++generation;
+                preserveUnavailable(text,e.what(),std::move(doc));
             }
         } catch (const std::exception& e) { showError(e.what()); }
     }
@@ -131,6 +133,26 @@ public:
         player.gain=doc.gain;
         notifyHost=true;
     }
+    void layout(uint64_t seen,int layer,bool multi,const Layers& others,const StoredLayer& active,
+                const PresetInfo& info,const std::string& key) override {
+        const ScopedLock guard(stateLock);
+        if(state.revision!=seen || unavailableState.isNotEmpty())return;
+        layeredState|=multi;
+        state.layer=layer;
+        state.multi=multi;
+        state.layers=others;
+        state.layers[size_t(layer)]={};
+        state.multiInfo=info;
+        state.multiKey=key;
+        bindActive(state,active);
+        tempoChoice.store({active.document.tempo,active.document.usePatchTempo});
+        notifyHost=true;
+    }
+    void loadMulti(const var& root,const File& file) override {
+        auto next=parseMulti(root,file);
+        installMulti(std::move(next),root);
+        notifyHost=true;
+    }
     bool publish(uint64_t generationSeen,const RackDocument& doc,const Handles& handles,
                  std::shared_ptr<RouteControls> routes,std::unique_ptr<Runtime> runtime,bool movement) override {
         const ScopedLock guard(stateLock);
@@ -151,6 +173,97 @@ private:
         player.collect();
         if(notifyHost.exchange(false))updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
     }
+    bool layeredState=false;
+    static void bindActive(Snapshot& next,const StoredLayer& active){
+        next.document=active.document;
+        next.handles=active.handles;
+        next.routes=active.routes;
+        next.active=active.activeCount;
+        next.preset=active.presetKey;
+        next.edited=active.presetDirty;
+    }
+    var multiState(){
+        Array<var> rows;
+        for(int i=0;i<Player::layerCount;++i){
+            const auto& other=state.layers[size_t(i)];
+            const auto& doc=i==state.layer?state.document:other.document;
+            const bool used=i==state.layer?!doc.graph.nodes.empty():other.used;
+            auto* row=new DynamicObject;
+            row->setProperty("used",used);
+            if(used){
+                row->setProperty("patch",rackJSON(doc));
+                row->setProperty("preset",String(i==state.layer?state.preset:other.presetKey));
+            }
+            row->setProperty("mix",layerMixJSON(player.mix(i)));
+            rows.add(var(row));
+        }
+        auto* root=new DynamicObject;
+        root->setProperty("format","optisynth-set");root->setProperty("version",1);
+        root->setProperty("selected",state.layer);root->setProperty("layers",rows);
+        root->setProperty("usePatchTempo",state.document.usePatchTempo);
+        root->setProperty("multiMode",state.multi);root->setProperty("multiKey",String(state.multiKey));
+        root->setProperty("info",multiInfoJSON(state.multiInfo));root->setProperty("tempo",state.document.tempo);
+        return var(root);
+    }
+    static Snapshot parseMulti(const var& root,const File& file){
+        const auto* rows=root["layers"].getArray();
+        const int index=int(root["selected"]);
+        if(root["format"].toString()!="optisynth-set" || int(root["version"])!=1 || !rows ||
+           rows->size()!=Player::layerCount || index<0 || index>=Player::layerCount)
+            throw std::invalid_argument("Invalid four-layer multi");
+        Snapshot next;
+        next.layer=index;
+        next.multi=bool(root.getProperty("multiMode",true));
+        next.multiKey=file==File{}?root["multiKey"].toString().toStdString():"user:"+file.getFullPathName().toStdString();
+        next.multiInfo=readMultiInfo(root,file);
+        const float tempo=std::clamp(float(double(root.getProperty("tempo",120))),20.f,300.f);
+        for(int i=0;i<Player::layerCount;++i){
+            const auto& row=(*rows)[i];
+            auto& l=next.layers[size_t(i)];
+            l.used=bool(row["used"]);
+            if(l.used)l.document=readRack(row["patch"]);
+            l.document.tempo=tempo;
+            l.presetKey=row["preset"].toString().toStdString();
+        }
+        auto& selected=next.layers[size_t(index)].document;
+        selected.usePatchTempo=bool(root.getProperty("usePatchTempo",selected.usePatchTempo));
+        return next;
+    }
+    void installMulti(Snapshot next,const var& root){
+        std::array<std::unique_ptr<Runtime>,Player::layerCount> runtimes;
+        for(int i=0;i<Player::layerCount;++i){
+            auto& l=next.layers[size_t(i)];
+            if(!l.used)continue;
+            prepareSamples(l.document);
+            auto& rt=runtimes[size_t(i)];
+            rt=std::make_unique<Runtime>(l.document.graph,sampleBank(l.document),l.document.spectral);
+            for(const auto& n:l.document.graph.nodes)l.handles[n.id]=rt->controls(n.id);
+            l.routes=rt->routeControls();
+            l.activeCount=int(rt->activeModules());
+        }
+        bindActive(next,next.layers[size_t(next.layer)]);
+        const ScopedLock guard(stateLock);
+        player.selectLayer(next.layer);
+        player.selectedOnly=!next.multi;
+        for(int i=0;i<Player::layerCount;++i){
+            restoreLayerMix(player.mix(i),root["layers"][i]["mix"]);
+            player.setLayerGain(i,next.layers[size_t(i)].document.gain);
+            if(runtimes[size_t(i)])player.publish(i,std::move(runtimes[size_t(i)]));
+            else player.clearLayer(i);
+        }
+        next.layers[size_t(next.layer)]={};
+        player.gain=next.document.gain;
+        tempoChoice.store({next.document.tempo,next.document.usePatchTempo});
+        unavailableState.clear();layeredState=true;
+        next.revision=++generation;state=std::move(next);
+    }
+    void preserveUnavailable(const String& text,const char* reason,RackDocument doc={}){
+        const ScopedLock guard(stateLock);
+        for(int i=0;i<Player::layerCount;++i)player.clearLayer(i);
+        player.selectLayer(0);player.selectedOnly=true;
+        state={};state.document=std::move(doc);state.error="Patch unavailable: "+String(reason);
+        unavailableState=text;state.revision=++generation;
+    }
     void install(RackDocument doc) {
         prepareSamples(doc);
         auto runtime=std::make_unique<Runtime>(doc.graph,sampleBank(doc),doc.spectral);
@@ -160,6 +273,11 @@ private:
         next.active=int(runtime->activeModules());
         next.document=std::move(doc);
         const ScopedLock guard(stateLock);
+        player.selectLayer(0);player.selectedOnly=true;layeredState=false;
+        for(int i=0;i<Player::layerCount;++i){
+            if(i>0 && player.mix(i).loaded.load())player.clearLayer(i);
+            restoreLayerMix(player.mix(i),var{});
+        }
         player.gain=next.document.gain;
         tempoChoice.store({next.document.tempo,next.document.usePatchTempo});
         player.publish(std::move(runtime));

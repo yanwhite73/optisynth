@@ -1,4 +1,5 @@
 #pragma once
+#include "RackToolWindow.h"
 #include "PlayingKeys.h"
 #include <JuceHeader.h>
 #include "../src/modular/pattern.h"
@@ -167,9 +168,8 @@ private:
         float value=row==0?36+48*norm:d.minimum+(d.maximum-d.minimum)*norm;if(d.step>=1)value=std::round(value);change(key,value);selected_=s;selection_.insert(s);refresh();}
     void timerCallback()override{if(getTempo)tempo_.value.setValue(getTempo(),juce::dontSendNotification);repaint();}
 };
-class PatternWindow final:public juce::DocumentWindow {
+class PatternWindow final:public optiui::RackToolWindow {
 public:
-    PatternWindow(PatternEditor* editor):DocumentWindow("Optisynth / Pattern editor",juce::Colour(0xff192729),DocumentWindow::closeButton){setUsingNativeTitleBar(true);setContentOwned(editor,true);setResizable(true,false);setResizeLimits(1120,800,1800,1200);centreWithSize(1220,850);}
-    void closeButtonPressed()override{setVisible(false);}
+    PatternWindow(juce::Component& opener, PatternEditor* editor): RackToolWindow(opener,"Optisynth / Pattern editor",juce::Colour(0xff192729)){setContentOwned(editor,true);setResizable(true,false);setResizeLimits(1120,800,1800,1200);positionTool(1220,850);}
 };
 }

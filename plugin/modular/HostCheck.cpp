@@ -4,6 +4,8 @@
 #include "../../app/PresetRatings.h"
 using namespace juce;
 void checkHostWindow(AudioPluginInstance&,const File&,std::function<var()>,std::function<void()>,int);
+void checkInlineSequencer(AudioPluginInstance&);
+void checkRackTools(AudioPluginInstance&,const File&,std::function<var()>);
 void assignMovementInWindow(AudioPluginInstance&);
 void checkMovementWindow(AudioPluginInstance&,const var&,const File&,std::function<void(int)>);
 namespace {
@@ -54,7 +56,8 @@ String rackState(AudioPluginInstance& p) {
     check(inner.fromBase64Encoding(xml->getChildByName("IComponent")->getAllSubText()), "Malformed component state");
     // JUCE appends its private binary block after the rack JSON and a NUL.
     auto state=String::fromUTF8(static_cast<const char*>(inner.getData()));
-    check(JSON::parse(state)["format"].toString()=="optisynth.rack", "Missing rack document");
+    const auto format=JSON::parse(state)["format"].toString();
+    check(format=="optisynth.rack" || format=="optisynth-set","Missing instrument state");
     return state;
 }
 struct Session {
@@ -145,6 +148,47 @@ void checkHostedMovement(VST3PluginFormat& format,PluginDescription& type,const 
     checkMovementRecall(format,type,saved);
     checkMovementWindow(*editor.rack,saved,folder,[&](int frames){editor.play(frames,false);});
 }
+void checkHostedMulti(VST3PluginFormat& format,PluginDescription& type,const String& patch,const File& folder){
+    Session editor(format,type,48000);
+    editor.state(patchState(patch));
+    checkRackTools(*editor.rack,folder,[&]{return JSON::parse(rackState(*editor.rack));});
+    auto multi=JSON::parse(rackState(*editor.rack));
+    auto* rows=multi["layers"].getArray();
+    check(rows && rows->size()==4 && bool(multi["multiMode"]),"Multi mode missing from track state");
+    rows->set(1,(*rows)[0].clone());
+    (*rows)[1]["mix"].getDynamicObject()->setProperty("pan",1.0);
+    (*rows)[0]["mix"].getDynamicObject()->setProperty("pan",-1.0);
+    Session both(format,type,48000);
+    both.state(patchState(JSON::toString(multi)));
+    const auto rendered=both.play(96000,true);
+    auto recalled=JSON::parse(rackState(*both.rack));
+    check(bool(recalled["layers"][1]["used"]) && double(recalled["layers"][1]["mix"]["pan"])==1,
+          "Second layer and pan were lost on recall");
+    Session repeated(format,type,48000);
+    repeated.state(patchState(JSON::toString(recalled)));
+    check(rendered==repeated.play(96000,true),"Fresh multi recall changed stereo audio");
+    (*rows)[1]["mix"].getDynamicObject()->setProperty("mute",true);
+    Session muted(format,type,48000);
+    muted.state(patchState(JSON::toString(multi)));
+    const auto leftOnly=muted.play(96000,true);
+    auto power=[](const std::vector<float>& sound,int channel){
+        double sum=0;for(size_t i=24000+channel;i<sound.size();i+=2)sum+=sound[i]*sound[i];return sum;
+    };
+    check(power(rendered,0)>1 && power(rendered,1)>1 && power(leftOnly,1)<power(rendered,1)*.0001 &&
+          power(leftOnly,0)>.9*power(rendered,0),"Multi did not render both layers with independent level control");
+    both.state(patchState(patch));
+    check(JSON::parse(rackState(*both.rack))["format"].toString()=="optisynth.rack","Single-rack recall retained old layers");
+    auto memory=JSON::parse(patch);
+    for(auto& node:*memory["nodes"].getArray())if(node["id"].toString()=="sequence"){
+        node.getDynamicObject()->setProperty("type","seq.memory");
+        node.getDynamicObject()->setProperty("parameters",var(new DynamicObject));
+    }
+    // The pattern fixture also exposes gate/pitch signals, which Memory loom provides.
+    both.state(patchState(JSON::toString(memory)));
+    check(JSON::parse(rackState(*both.rack))["nodes"][0]["type"].toString()=="seq.memory","Memory loom fixture failed to load");
+    checkInlineSequencer(*both.rack);
+    std::cout<<"PASS four-layer track state, independent A/B audio, pan, mute, fresh stereo recall and single-rack restore\n";
+}
 void checkDelayTempo(VST3PluginFormat& format,PluginDescription& type){
     Session host(format,type,48000),local(format,type,48000);
     auto rack=JSON::parse(rackState(*host.rack));
@@ -190,6 +234,7 @@ int main(int argc,char** argv) {
         checkDelayTempo(format,*types[0]);
         if(argc>=4){
             checkHostedMovement(format,*types[0],File::getCurrentWorkingDirectory().getChildFile(argv[3]));
+            checkHostedMulti(format,*types[0],patch,File::getCurrentWorkingDirectory().getChildFile(argv[3]));
             Session editor(format,*types[0],48000);
             checkHostWindow(*editor.rack,File::getCurrentWorkingDirectory().getChildFile(argv[3]),
                 [&]{return JSON::parse(rackState(*editor.rack));},[&]{editor.state(patchState(patch));},argc==5?String(argv[4]).getIntValue():-1);

@@ -1,4 +1,5 @@
 #pragma once
+#include "RackToolWindow.h"
 #include "Panel.h"
 #include "PatchIO.h"
 #include "PatchMatrix.h"
@@ -86,14 +87,13 @@ public:
 private:
     TextButton cablesTab{"Cables"},movementsTab{"Movements"};Viewport view;
 };
-class MatrixWindow final:public DocumentWindow {
+class MatrixWindow final:public optiui::RackToolWindow {
 public:
     ModulationEditor* editor;PatchMatrix* cables;MatrixTabs* tabs;
-    MatrixWindow():DocumentWindow("Optisynth patch matrix",ink,DocumentWindow::closeButton){
-        setUsingNativeTitleBar(true);tabs=new MatrixTabs;editor=&tabs->movements;cables=&tabs->grid;
-        setContentOwned(tabs,true);setResizable(true,false);centreWithSize(980,620);
+    MatrixWindow(juce::Component& opener): RackToolWindow(opener,"Optisynth patch matrix",ink){
+        tabs=new MatrixTabs;editor=&tabs->movements;cables=&tabs->grid;
+        setContentOwned(tabs,true);setResizable(true,false);positionTool(980,620);
     }
     void refresh(const RackDocument& d){editor->refresh(d);cables->refresh(d);}
-    void closeButtonPressed() override {setVisible(false);}
 };
 }

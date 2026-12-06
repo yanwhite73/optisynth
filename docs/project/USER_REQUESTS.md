@@ -3040,6 +3040,12 @@ The standalone and VST3 have separate build and delivery steps. Both browsers re
 it appears but doesnt move
 ```
 
+## 323 — Matrix, Sequencer and Multis in the VST3
+
+```text
+matrix, sequencer, multis buttons dont open in vst
+```
+
 ## 324 — Playable patches approaching classic synths
 
 ```text

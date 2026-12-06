@@ -247,10 +247,10 @@ public:
         status.setFont(font(12.5f));status.setColour(Label::textColourId,paper);status.setMinimumHorizontalScale(1.f);
         keyboardHelp.setFont(font(12));keyboardHelp.setColour(Label::textColourId,paper.withAlpha(.8f));
         if(hosted){
-            for(auto* button:{&audio,&restart,&play,&multiButton})button->setEnabled(false);
+            for(auto* button:{&audio,&restart,&play})button->setEnabled(false);
             audio.setTooltip("Audio is supplied by the host");
             play.setTooltip("Use the host transport");
-            multiButton.setTooltip("One rack per instrument track");
+            multiButton.setTooltip("Play up to four layers on this instrument track");
             play.setVisible(false);restart.setVisible(false);
             addAndMakeVisible(tempoSource);
             tempoSource.setClickingTogglesState(true);
@@ -3732,7 +3732,7 @@ private:
     bool hostAudioFlowing=false;
     bool bindingHost=false;
     void recordHostEdit(){
-        if(hosted && !bindingHost)hosted->edit(hostRevision,document,presetKey,presetDirty);
+        if(hosted && !bindingHost && !switchingLayer)hosted->edit(hostRevision,document,presetKey,presetDirty);
     }
     void syncHostedRack(){
         if(hostRevision==hosted->revision())return;
@@ -3740,6 +3740,12 @@ private:
         cancelLoading();
         closeOutputMixer();
         auto state=hosted->snapshot();
+        layer=state.layer;
+        layers=std::move(state.layers);
+        multiMode=state.multi;
+        multiInfo=std::move(state.multiInfo);
+        multiKey=std::move(state.multiKey);
+        multiButton.setToggleState(multiMode,dontSendNotification);
         document=std::move(state.document);
         handles=std::move(state.handles);
         routeHandles=std::move(state.routes);
@@ -3751,6 +3757,7 @@ private:
         gain.setValue(document.gain,dontSendNotification);
         refresh({});
         applyViewPolicy();
+        updateLayerButtons();
         if(matrixWindow)matrixWindow->refresh(document);
         if(flowButton.getToggleState())flow.rebuild(document.graph,registry,selected);
         updatePresetDisplay();
@@ -3801,6 +3808,7 @@ private:
     // Request 241: patches save as patches; with Multi on, Save saves a multi in its own dialog.
     void showSaveForm(){if(multiMode)showMultiSaveDialog();else showPatchSaveForm();}
     void showPatchSaveForm(){
+        hostedSaveDialog.reset();
         if(multiDialog){multiDialog->setVisible(false);delete multiDialog.getComponent();}
         if(layerEmpty()){message("This layer is empty: load a preset or add a module before saving.",true);return;}
         showBrowser(true);browser.showSaveForm(document.info,currentView=="panel");
@@ -3817,6 +3825,7 @@ private:
     void showMultiSaveDialog(){
         if(!otherLayersInUse()&&layerEmpty()){message("Every layer is empty: load patches into the layers before saving a multi.",true);return;}
         showBrowser(false);
+        if(hostedSaveDialog && hostedSaveDialog->isVisible()){hostedSaveDialog->toFront(true);return;}
         if(multiDialog){multiDialog->toFront(true);return;}
         auto dialog=std::make_unique<optiui::MultiSaveDialog>(multiFormInfo(),browser.categoryChoices(),browser.knownTags(),layerSummary(),
                                                               String::charToString(juce_wchar('A'+layer)));
@@ -3824,6 +3833,14 @@ private:
         d->save=[this](const PresetInfo& info,bool overwrite){return saveMultiToLibrary(info,overwrite);};
         d->closed=[this]{MessageManager::callAsync([safe=SafePointer<RackSynth>(this)]{if(safe&&safe->multiDialog){safe->multiDialog->setVisible(false);delete safe->multiDialog.getComponent();}});};
         d->saveLayerAsPatch=[this]{MessageManager::callAsync([safe=SafePointer<RackSynth>(this)]{if(safe)safe->showPatchSaveForm();});};
+        if(hosted){
+            d->closed=[safe=SafePointer<RackSynth>(this)]{MessageManager::callAsync([safe]{if(safe)safe->hostedSaveDialog.reset();});};
+            hostedSaveDialog=std::make_unique<optiui::RackToolWindow>(*this,"Save multi",Colour(0xff1f2427));
+            hostedSaveDialog->setContentOwned(dialog.release(),true);
+            hostedSaveDialog->positionTool(d->getWidth()+8,d->getHeight()+34);
+            hostedSaveDialog->setVisible(true);hostedSaveDialog->toFront(true);
+            return;
+        }
         DialogWindow::LaunchOptions o;o.content.setOwned(dialog.release());o.dialogTitle="Save multi";o.dialogBackgroundColour=Colour(0xff1f2427);
         o.escapeKeyTriggersCloseButton=true;o.useNativeTitleBar=true;o.resizable=false;
         multiDialog=o.launchAsync();
@@ -3833,7 +3850,7 @@ private:
         if(on==multiMode&&multiButton.getToggleState()==on)return;
         multiMode=on;multiButton.setToggleState(on,dontSendNotification);
         player.selectedOnly.store(!on);
-        prefs.set("multiMode",int(on));
+        if(!hosted)prefs.set("multiMode",int(on));
         if(!on&&mixerBox){mixerBox->setVisible(false);mixerBox->dismiss();}
         if(!on&&otherLayersInUse())message("Multi off: only layer "+String::charToString(juce_wchar('A'+layer))+" plays. The other layers are kept for when Multi is on again.");
         else if(on)message("Multi on: layers A to D play together. Save now saves a multi.");
@@ -3866,8 +3883,8 @@ private:
         menu.addItem(30,"Keep the current sequence when loading",true,browser.keepCurrentSequence());
         menu.addItem(31,"Show the preset library folder");
         menu.addSectionHeader("Layers A to D");
-        menu.addItem(50,"Save multi to a file (every layer and the mixer)...",!hosted);
-        menu.addItem(51,"Open a multi file...",!hosted);
+        menu.addItem(50,"Save multi to a file (every layer and the mixer)...");
+        menu.addItem(51,"Open a multi file...");
         menu.addSectionHeader("Backups");
         menu.addItem(52,"Back up presets now");
         menu.addItem(53,"Show preset backups");
@@ -3939,7 +3956,7 @@ private:
         file.getParentDirectory().createDirectory();
         if(!saveSet(file,&info))return "Could not save the multi";
         multiInfo=info;multiKey="user:"+file.getFullPathName().toStdString();
-        browser.rescan();updatePresetDisplay();
+        browser.rescan();updateLayerButtons();updatePresetDisplay();
         message("Saved multi "+String(info.name)+" (every layer and the mixer) to the preset library");return {};
     }
     std::string saveToLibrary(const PresetInfo& info,bool panelView,bool overwrite){
@@ -3974,12 +3991,12 @@ private:
     TextButton seqWindowButton{"Sequencer"},drumWindowButton{"Drums"};   // request 232
     // Request 234: layers A–D. The selected layer lives in document, handles and routeHandles
     // as before; the others are kept here while their runtimes play in the Player.
-    struct StoredLayer { bool used=false; RackDocument document; std::map<std::string,std::shared_ptr<Controls>> handles;
-        std::shared_ptr<RouteControls> routes; std::string presetKey,selected; bool presetDirty=false; int activeCount=0; };
+    using StoredLayer=HostedRack::StoredLayer;
     std::array<StoredLayer,Player::layerCount> layers;int layer=0;bool switchingLayer=false;
     std::array<TextButton,Player::layerCount> layerButtons;TextButton mixButton{"Mix"},outputMixButton{"Output mix"};
     Component::SafePointer<CallOutBox> outputMixBox;
     PresetInfo multiInfo;std::string multiKey;   // request 240: the multi last opened or saved
+    std::unique_ptr<optiui::RackToolWindow> hostedSaveDialog;
     bool multiMode=false;TextButton multiButton{"Multi"};Component::SafePointer<DialogWindow> multiDialog;   // request 241
     Component::SafePointer<CallOutBox> mixerBox;std::unique_ptr<FileChooser> setChooser;
     void showSequenceRoll(){
@@ -4683,7 +4700,7 @@ private:
         reopenMovement(view,dest);
     }
     void showMatrix(){
-        if(!matrixWindow){matrixWindow=std::make_unique<MatrixWindow>();auto* m=matrixWindow->editor;
+        if(!matrixWindow){matrixWindow=std::make_unique<MatrixWindow>(*this);auto* m=matrixWindow->editor;
             matrixWindow->cables->connect=[this](const Endpoint& destination,const Endpoint& source){
                 auto next=document;setRackConnection(next.graph,destination,source);return commit(std::move(next),destination.node);};
             matrixWindow->cables->setOutput=[this](const Endpoint& source){auto next=document;next.graph.outputs={source};return commit(std::move(next),source.node);};
@@ -4827,6 +4844,15 @@ private:
         for(const auto& n:document.graph.nodes)
             if(auto* card=hardware.find(n.id)){
                 if(drums&&card->drum){card->drum->openEditor();return;}
+                if(!drums && hosted && n.type.rfind("seq.",0)==0 &&
+                   !card->referenceSequence && !card->performance && n.type!="seq.pattern"){
+                    // Memory loom, Euclidean and Stage have their editor on the module itself.
+                    setView("modular",true);
+                    focusMode.setToggleState(true,dontSendNotification);
+                    selectNode(n.id);
+                    resized();
+                    return;
+                }
                 if(!drums&&card->isStepSequencer()){card->openSequencerWindow();return;}
             }
     }
@@ -4857,6 +4883,7 @@ private:
         next=std::clamp(next,0,Player::layerCount-1);
         if(next==layer){updateLayerButtons();return;}
         cancelLoading();closeMovement();
+        const bool patchTempo=document.usePatchTempo;
         auto& out=layers[size_t(layer)];
         out.used=!layerEmpty();out.document=document;out.handles=handles;out.routes=routeHandles;
         out.presetKey=presetKey;out.presetDirty=presetDirty;out.activeCount=activeCount;out.selected=selected;
@@ -4876,6 +4903,7 @@ private:
             updatePresetDisplay();
             message("Editing layer "+String::charToString(juce_wchar('A'+next))+": "+layerName(next)+". Every layer keeps playing.");
         }else showEmptyLayer();   // request 239: an empty layer stays empty until a preset is loaded
+        if(hosted && multiMode)document.usePatchTempo=patchTempo;
         switchingLayer=false;
         updateLayerButtons();
     }
@@ -4890,6 +4918,10 @@ private:
         updateLayerButtons();
     }
     void updateLayerButtons(){
+        if(hosted && !bindingHost && !switchingLayer){
+            StoredLayer active{!layerEmpty(),document,handles,routeHandles,presetKey,selected,presetDirty,activeCount};
+            hosted->layout(hostRevision,layer,multiMode,layers,active,multiInfo,multiKey);
+        }
         for(int i=0;i<Player::layerCount;++i){
             auto& b=layerButtons[size_t(i)];
             const bool used=layerUsed(i);
@@ -4964,10 +4996,11 @@ private:
         auto mixer=std::make_unique<optiui::LayerMixer>(player);
         mixer->layerName=[this](int i){return layerName(i);};
         mixer->selectedLayer=[this]{return layer;};
+        if(hosted)mixer->changed=[this]{recordHostEdit();};
         mixer->editLayer=[this](int i){MessageManager::callAsync([safe=SafePointer<RackSynth>(this),i]{if(safe)safe->selectLayer(i);});};
         mixer->clearLayer=[this](int i){clearLayer(i);};
         mixer->refresh();
-        mixerBox=&CallOutBox::launchAsynchronously(std::move(mixer),mixButton.getScreenBounds(),nullptr);
+        mixerBox=&CallOutBox::launchAsynchronously(std::move(mixer),hosted?getLocalArea(&mixButton,mixButton.getLocalBounds()):mixButton.getScreenBounds(),hosted?this:nullptr);
     }
     // A set is every layer's patch, the mixer and the shared tempo.
     bool saveSet(const File& file,const PresetInfo* info=nullptr){
@@ -4980,12 +5013,7 @@ private:
                     o->setProperty("patch",rackJSON(i==layer?document:layers[size_t(i)].document));
                     o->setProperty("preset",String(i==layer?presetKey:layers[size_t(i)].presetKey));
                 }
-                const auto& m=player.mix(i);auto* mix=new DynamicObject;
-                mix->setProperty("level",double(m.level.load()));mix->setProperty("pan",double(m.pan.load()));
-                mix->setProperty("mute",m.mute.load());mix->setProperty("solo",m.solo.load());mix->setProperty("keys",m.keys.load());
-                mix->setProperty("lowCut",m.lowCut.load());mix->setProperty("cutoffHz",double(m.cutoffHz.load()));
-                mix->setProperty("compress",m.compress.load());mix->setProperty("thresholdDb",double(m.thresholdDb.load()));
-                o->setProperty("mix",var(mix));list.add(var(o));
+                o->setProperty("mix",layerMixJSON(player.mix(i)));list.add(var(o));
             }
             auto* root=new DynamicObject;
             root->setProperty("format","optisynth-set");root->setProperty("version",1);
@@ -4998,9 +5026,13 @@ private:
         }catch(const std::exception& e){message(String("Set not saved: ")+e.what(),true);return false;}
     }
     bool openSet(const File& file){
-        if(hosted){message("Load one patch per instrument track",true);return false;}
         try{
             const auto root=JSON::parse(file.loadFileAsString());
+            if(hosted){
+                hosted->loadMulti(root,file);
+                syncHostedRack();
+                return true;
+            }
             if(root["format"].toString()!="optisynth-set"||int(root["version"])!=1)throw std::runtime_error("Not an Optisynth multi");
             const auto* list=root["layers"].getArray();
             if(!list||list->size()!=Player::layerCount)throw std::runtime_error("A set has four layers");
@@ -5016,12 +5048,7 @@ private:
             cancelLoading();closeMovement();
             for(int i=0;i<Player::layerCount;++i){
                 const auto& v=(*list)[i];
-                auto& m=player.mix(i);const auto& mv=v["mix"];
-                m.level=std::clamp(float(double(mv.getProperty("level",1.0))),0.f,1.5f);m.pan=std::clamp(float(double(mv.getProperty("pan",0.0))),-1.f,1.f);
-                m.mute=bool(mv.getProperty("mute",false));m.solo=bool(mv.getProperty("solo",false));m.keys=bool(mv.getProperty("keys",false));
-                m.lowCut=bool(mv.getProperty("lowCut",false));m.compress=bool(mv.getProperty("compress",false));
-                m.cutoffHz=std::clamp(float(double(mv.getProperty("cutoffHz",LayerInserts::defaultCutHz))),20.f,2000.f);
-                m.thresholdDb=std::clamp(float(double(mv.getProperty("thresholdDb",LayerInserts::defaultThresholdDb))),-48.f,0.f);
+                restoreLayerMix(player.mix(i),v["mix"]);
                 if(i==chosen)continue;
                 if(!docs[size_t(i)]){player.clearLayer(i);layers[size_t(i)]=StoredLayer{};continue;}
                 auto& d=*docs[size_t(i)];
@@ -5047,7 +5074,7 @@ private:
     }
     void updateWindowShortcuts(){
         bool steps=false,drums=false;
-        for(const auto& card:hardware.modules){steps|=card->isStepSequencer();drums|=bool(card->drum);}
+        for(const auto& card:hardware.modules){steps|=card->isStepSequencer() || (hosted && card->current.rfind("seq.",0)==0);drums|=bool(card->drum);}
         seqWindowButton.setEnabled(steps);drumWindowButton.setEnabled(drums);
         seqWindowButton.setTooltip(steps?"Open the sequencer window (the first sequencer in this patch)":"No sequencer in this patch");
         drumWindowButton.setTooltip(drums?"Open the Optidrummer window":"No Optidrummer in this patch: add one in the Modular view, or load an Optidrummer preset");

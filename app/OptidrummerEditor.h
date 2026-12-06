@@ -1,4 +1,5 @@
 #pragma once
+#include "RackToolWindow.h"
 // Optidrummer editor (requests 231–232): kit, parts, a 12-lane grid with playheads,
 // the selected lane's generators and macros, and the song. Edits publish whole
 // pattern snapshots; the sound keeps playing. Design: docs/architecture/DRUM_MACHINE.md §8.
@@ -630,15 +631,14 @@ private:
     }
 };
 
-class DrumWindow final : public juce::DocumentWindow {
+class DrumWindow final : public optiui::RackToolWindow {
 public:
-    explicit DrumWindow(DrumEditor* editor)
-        : DocumentWindow("Optisynth " + juce::String(ProjectInfo::versionString) + " / Optidrummer",
-                         drumui::bg(), DocumentWindow::closeButton) {
-        setUsingNativeTitleBar(true); setContentOwned(editor, true); setResizable(true, false);
-        setResizeLimits(1180, 760, 1900, 1300); centreWithSize(1280, 860);
+    explicit DrumWindow(juce::Component& opener, DrumEditor* editor)
+        : RackToolWindow(opener,"Optisynth " + juce::String(ProjectInfo::versionString) + " / Optidrummer",
+                         drumui::bg()) {
+         setContentOwned(editor, true); setResizable(true, false);
+        setResizeLimits(1180, 760, 1900, 1300); positionTool(1280, 860);
     }
-    void closeButtonPressed() override { setVisible(false); }
 };
 
 // The rack card: kit, what plays, lane lights, and the button that opens the editor.
@@ -679,7 +679,7 @@ public:
             editor_->onPlay = [this] { if (onPlay) onPlay(); };
             editor_->getTempo = [this] { return getTempo ? getTempo() : 120.0; };
             editor_->changeTempo = [this](double v) { if (changeTempo) changeTempo(v); };
-            window_ = std::make_unique<DrumWindow>(editor_);
+            window_ = std::make_unique<DrumWindow>(*this,editor_);
         }
         editor_->setTempoDisplay(getTempo ? getTempo() : 120.0); editor_->setActive(active_);
         window_->setVisible(visible); if (visible) window_->toFront(true);

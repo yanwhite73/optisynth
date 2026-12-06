@@ -1,4 +1,5 @@
 #pragma once
+#include "RackToolWindow.h"
 #include "Theme.h"
 #include "PlayingKeys.h"
 #include <JuceHeader.h>
@@ -268,10 +269,9 @@ private:
     }
     void timerCallback()override{if(auto e=exchange())e->collect();if(getTempo)tempo_.slider.setValue(getTempo(),juce::dontSendNotification);repaint();}
 };
-class PerformanceWindow final : public juce::DocumentWindow {
+class PerformanceWindow final : public optiui::RackToolWindow {
 public:
-    explicit PerformanceWindow(PerformanceEditor* editor):DocumentWindow("Optisynth "+juce::String(ProjectInfo::versionString)+" / Performance sequencer",juce::Colour(0xff172326),DocumentWindow::closeButton){setUsingNativeTitleBar(true);setContentOwned(editor,true);setResizable(true,false);setResizeLimits(1120,800,1800,1200);centreWithSize(1260,900);}
-    void closeButtonPressed()override{setVisible(false);}
+    explicit PerformanceWindow(juce::Component& opener, PerformanceEditor* editor): RackToolWindow(opener,"Optisynth "+juce::String(ProjectInfo::versionString)+" / Performance sequencer",juce::Colour(0xff172326)){setContentOwned(editor,true);setResizable(true,false);setResizeLimits(1120,800,1800,1200);positionTool(1260,900);}
 };
 class PerformanceLauncher final : public juce::Component,private juce::Timer {
 public:
@@ -289,7 +289,7 @@ public:
     bool isEditorOpen() const { return window_ && window_->isVisible(); }
     bool hasEditorFocus()const{return editor_&&editor_->hasKeyboardFocus(true);}
     PerformanceEditor* openEditor(bool visible=true){if(!window_){editor_=new PerformanceEditor(data_,controls_,values_);editor_->dataChanged=[this](const PerformanceData& d){data_=d;if(dataChanged)dataChanged(d);};editor_->parameterChanged=[this](const std::string& key,float value){values_[key]=value;if(parameterChanged)parameterChanged(key,value);};
-            editor_->onPlay=[this]{if(onPlay)onPlay();};editor_->onRestart=[this]{if(onRestart)onRestart();};editor_->getTempo=[this]{return getTempo?getTempo():120.;};editor_->changeTempo=[this](double v){if(changeTempo)changeTempo(v);};window_=std::make_unique<PerformanceWindow>(editor_);}
+            editor_->onPlay=[this]{if(onPlay)onPlay();};editor_->onRestart=[this]{if(onRestart)onRestart();};editor_->getTempo=[this]{return getTempo?getTempo():120.;};editor_->changeTempo=[this](double v){if(changeTempo)changeTempo(v);};window_=std::make_unique<PerformanceWindow>(*this,editor_);}
         editor_->setTempoDisplay(getTempo?getTempo():120.);editor_->setActive(active_);window_->setVisible(visible);if(visible)window_->toFront(true);return editor_;}
     void resized()override{open_.setBounds(8,getHeight()-43,getWidth()-16,35);}
     void paint(juce::Graphics& g)override{g.fillAll(juce::Colour(0xff26383b));g.setColour(juce::Colour(0xffeee6cf));g.setFont(juce::Font(juce::FontOptions(13)));

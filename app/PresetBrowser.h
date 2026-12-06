@@ -100,7 +100,6 @@ public:
         closeButton.onClick=[this]{if(close)close();};
         favourites=ratings.read();
         setSortOrder(std::clamp(int(prefs.number("presetSortColumn",6)),0,6),prefs.flag("presetSortAscending",false));
-        multisTab.setEnabled(scanOnOpen);
         if(scanOnOpen)rescan();
     }
     ~PresetBrowser() override {table.setModel(nullptr);collections.setModel(nullptr);categories.setModel(nullptr);}

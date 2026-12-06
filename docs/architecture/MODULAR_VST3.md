@@ -1,12 +1,16 @@
 # Optisynth modular VST3
 
-The Apple silicon VST3 opens the same Panel, Modular and Flow views as the standalone. Each instrument track holds one rack. Use **Browse** for factory and personal presets, or **Import** inside the browser for a saved `.optisynth` file. Module knobs, sockets, the modulation matrix and sequencer editors operate on the track’s patch. The initial sound is the factory VA oscillator and filter. The host supplies MIDI and the sequencer transport. A DAW project stores the rack graph, module settings, modulation assignments, sequence and sample references inside the plug-in state. Keep referenced personal WAV files available at their saved paths. Reopening a rack starts with fresh delay memories.
+The Apple silicon VST3 opens the same Panel, Modular and Flow views as the standalone. Each instrument track can play a single rack or a four-layer Multi. Use **Browse** for factory and personal presets, or **Import** inside the browser for a saved `.optisynth` file. Module knobs, sockets, the modulation matrix and sequencer editors operate on the track’s patch. The initial sound is the factory VA oscillator and filter. The host supplies MIDI and the sequencer transport. A DAW project stores the rack graph, module settings, modulation assignments, sequence and sample references inside the plug-in state. Keep referenced personal WAV files available at their saved paths. Reopening a rack starts with fresh delay memories.
 
 The tempo field follows the host by default. Enable **Use patch tempo** beside it to run synced delays, sequencers and other rack-clock modules at the saved patch BPM. The field then accepts BPM edits. Save the patch to carry that choice to another track, or save the DAW project to recall it on this instance. Earlier patches default to host tempo. Play, stop and timeline navigation continue to come from the DAW. When the host supplies timeline samples or seconds, a seek in patch mode maps elapsed project time to the patch's beat grid. Delays patched to an external Ping still follow that signal.
 
-The Favourites collection uses the standalone library’s existing one-, two- and three-star ratings. Opening Browse refreshes the ratings and library folders. A multi has its own rating in the standalone’s Multis tab. The plug-in opens single patches. Hosted star edits are stored by preset ID, with the original rating, so older standalone builds can continue writing their preferences. The shared browser reads those edits on its next scan. Existing VST3-only ratings migrate on first use.
+The Favourites collection uses the standalone library’s existing one-, two- and three-star ratings. Opening Browse refreshes the ratings and library folders. The Multis tab lists saved four-layer instruments and their ratings in both formats. Hosted star edits are stored by preset ID, with the original rating, so older standalone builds can continue writing their preferences. The shared browser reads those edits on its next scan. Existing VST3-only ratings migrate on first use.
 
 A knob’s movement marker follows its LFO while the host processes audio, including when the song transport is stopped. If the host suspends audio processing, the movement editor shows **Audio idle**.
+
+**Matrix** in Modular view opens Cables and Movements inside the plug-in. **Sequencer** opens the first sequencer in the patch. Models with a dedicated editor open over the rack. Models such as Memory loom open their module controls in Focus view. The button is disabled for patches with no sequencer.
+
+Use **Browse → Multis** for saved instruments or turn on **Multi** to build one on the current track. A–D select the layer to edit. **Mix** has each layer’s level, pan, mute, solo, keyboard routing and inserts. Saving the DAW project stores all layers, their mixer, the selected layer, Multi mode and tempo. Existing single-rack project states load into layer A.
 
 ## Implementation
 
@@ -36,4 +40,4 @@ Pass a review folder as the host check’s third argument to attach the actual V
 
 Version 0.1.1 passed the installed-path host check on 4 December. It exercised a filter bypass, a gain edit from 0.25 to 0.78, editor close and reopen, a host restore while the editor was open, and a fresh-instance audio comparison after editing. The normal and minimum captures use 1320 × 840 and 760 × 540 logical points. The executable SHA-256 is `c7c8ce5a1c9a97ca68e06691e4eca97b6caa74ef17f84d567f7316e8de628fa6`. [Installed check](../../build/reviews/vst3-load-291/installed-check.txt) · [Normal window](../../build/reviews/vst3-load-291/installed/rack-normal.png) · [Minimum window](../../build/reviews/vst3-load-291/installed/rack-minimum.png)
 
-Multi files and mixer recall, host automation and Ableton Live qualification remain open. This preview carries a local ad-hoc signature.
+Host automation and Ableton Live qualification remain open. This preview carries a local ad-hoc signature.

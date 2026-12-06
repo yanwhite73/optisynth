@@ -2,6 +2,8 @@
 
 [Listening files](../../build/auditions) · [UI reviews](../../build/reviews) · [Build and test logs](../../build/logs). Requests 153–155 record the repeated file-management issue and its correction in the [engineering log](ENGINEERING_LOG.md#27-november-2026--repeated-failure-to-manage-files-requests-153155).
 
+**VST3 0.1.8 (323).** Matrix and the dedicated sequencer editors open inside the instrument. The Sequencer shortcut focuses the module for inline editors such as Memory loom. **Multi** enables four layers per track. **Browse → Multis** opens saved four-layer instruments. [VST3 guide](../architecture/MODULAR_VST3.md)
+
 **VST3 0.1.7 (322).** Hosted knobs show their live LFO position whenever the host is processing audio. Verified on Sine ensemble Level with the song transport stopped. [Installed check](../../build/reviews/vst3-movement-322/installed.log)
 
 **Reference Studies (316–317).** Eleven editable presets are installed in the preset library. Rain remembers now self-clocks and Cistern has a brighter, longer drip (319–320). Search for **Reference** in Browse. [Patch guide](../research/modules/PATCH_REFERENCES.md#playable-optisynth-editions) · [Listen to all eleven](../../build/auditions/Reference%20studies/Reference%20studies%20-%20eleven%20excerpts.wav)
@@ -18,7 +20,7 @@ Requests 282–283 discuss a paid release. Yan values the patch already playing 
 
 **VST3 0.1.3 patch tempo (request 297).** Each rack can use its saved BPM for clocked delays and sequencers. The transport row’s **Use patch tempo** switch enables BPM editing and travels with the rack and host session. Earlier patches follow the host. Play, stop and seek remain host-controlled. [Installed timing and editor checks](../../build/reviews/vst3-patch-tempo-297/installed.txt)
 
-**VST3 favourites (request 296).** The standalone held 118 ratings while the original VST3 preferences held none. All 118 star values were restored. In the current single-rack plug-in, the Patches tab shows 117 favourites. The remaining favourite is a multi in the standalone. The shared browser refreshes the standalone library ratings and folders on Browse. Individual hosted rating changes persist across plug-in instances. [Installed browser check](../../build/reviews/vst3-favourites-296/installed-check.txt)
+**VST3 favourites (request 296).** The standalone held 118 ratings while the original VST3 preferences held none. All 118 star values were restored. In the earlier single-rack build, the Patches tab showed 117 favourites. The remaining favourite was a multi. The shared browser refreshes the standalone library ratings and folders on Browse. Individual hosted rating changes persist across plug-in instances. [Installed browser check](../../build/reviews/vst3-favourites-296/installed-check.txt)
 
 **Halo delay cascade sympathetic (request 286).** Yan confirmed that Hold on a Dual looping delay caused the live drone. Channel A of delay two was held in the saved patch. A fresh recall has an empty loop, while engaging Hold during playback sustained a captured slice after Stop. [Offline comparison](../../build/studies/playing-tone-286/comparison.txt)
 
